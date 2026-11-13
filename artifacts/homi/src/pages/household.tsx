@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { Check, Copy, Lock, UserPlus } from 'lucide-react';
 import { useListMembers, getListMembersQueryKey, useCreateInvite, type Invite } from '@workspace/api-client-react';
@@ -56,12 +56,16 @@ function InviteCard({ hid }: { hid: string }) {
   const create = useCreateInvite();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const link = invite ? `${window.location.origin}${import.meta.env.BASE_URL}onboarding?token=${encodeURIComponent(invite.token)}` : '';
   const copy = async (what: 'code' | 'link') => {
     if (!invite) return;
     await navigator.clipboard.writeText(what === 'code' ? invite.token : link);
     setCopied(what);
-    setTimeout(() => setCopied(null), 1600);
   };
   return (
     <section className="rise chinook-sky rounded-3xl p-6 text-[hsl(40_50%_97%)]">

@@ -49,7 +49,10 @@ function AppShell({ children }: { children: ReactNode }) {
   const { households, current, select } = useHousehold();
   const { signOut, session } = useAuth();
   const name = (session?.user.user_metadata?.display_name as string | undefined) ?? session?.user.email ?? '';
-  useEffect(() => window.scrollTo(0, 0), [loc]);
+  useEffect(() => {
+    // Some browsers return a Promise here. It is not a React cleanup function.
+    window.scrollTo(0, 0);
+  }, [loc]);
   return (
     <div className="min-h-[100dvh] pb-24 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur">

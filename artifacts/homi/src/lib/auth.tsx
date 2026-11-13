@@ -42,6 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   clearRef.current = clearPrivate;
 
   useEffect(() => {
+    let active = true;
+    let authEventReceived = false;
     if (!client) {
       setAuthTokenGetter(null);
       if (config && !config.configured) setReady(true);
@@ -49,18 +51,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setAuthTokenGetter(async () => (await client.auth.getSession()).data.session?.access_token ?? null);
     const apply = (s: Session | null) => {
+      if (!active) return;
       const uid = s?.user.id ?? null;
       if (lastUser.current !== undefined && lastUser.current !== uid) clearRef.current();
       lastUser.current = uid;
       setSession(s);
       setReady(true);
     };
-    client.auth.getSession().then(({ data }) => apply(data.session));
+    void client.auth.getSession().then(({ data }) => {
+      // A later sign-in/sign-out event must win over the initial async read.
+      if (!authEventReceived) apply(data.session);
+    });
     const { data: sub } = client.auth.onAuthStateChange((event, s) => {
+      if (!active) return;
+      authEventReceived = true;
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       apply(s);
     });
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+      setAuthTokenGetter(null);
+    };
   }, [client, config]);
 
   const value: AuthCtx = {
