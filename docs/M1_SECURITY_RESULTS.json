@@ -1,0 +1,27 @@
+{
+  "testedAt": "2026-11-13T21:52:00.023Z",
+  "target": "The Kensington Crib",
+  "results": [
+    {
+      "label": "Member verified password sign-in",
+      "result": "BLOCKED",
+      "detail": "HTTP 400; unclassified_auth_error"
+    },
+    {
+      "label": "Outsider verified password sign-in",
+      "result": "PASS",
+      "detail": "HTTP 200; confirmed email"
+    },
+    {
+      "label": "Run stopped",
+      "result": "BLOCKED_OR_FAILED",
+      "detail": "Verified member and outsider sign-in required; no household probes performed"
+    },
+    {
+      "label": "Test session local sign-out",
+      "result": "PASS",
+      "detail": "HTTP 204"
+    }
+  ],
+  "completed": false
+}

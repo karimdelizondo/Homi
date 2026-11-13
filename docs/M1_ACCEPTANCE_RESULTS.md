@@ -66,9 +66,32 @@ These observations describe repository code. They do not prove the running
 Supabase schema matches the migration or that there are no other deployed
 policies/grants.
 
-## Remaining security verification — blocked on test sessions
+## Authenticated security attempt — blocked on member sign-in
 
-No verified member/outsider test credentials were available to the agent.
+After the owner supplied credentials securely, the agent ran
+`node scripts/src/check-m1-outsider-security.mjs` against the configured
+development Supabase project:
+
+| Test | Actual result |
+| --- | --- |
+| Member password sign-in | HTTP 400 on initial attempt and one diagnostic retry; no verified member session obtained |
+| Outsider password sign-in | HTTP 200; separate account with confirmed email |
+| Outsider test session local sign-out | HTTP 204 |
+| Target resolution, positive member control, outsider API/RLS/write-denial probes | **Not run**, because member sign-in failed |
+
+No household queries, fixture creation, inventory changes, verification bypass,
+schema changes, password resets, or privileged authentication were performed
+in this authenticated test attempt. The HTTP 400 cause was not conclusively
+classified; it must not be described as a confirmed password or verification
+problem. Correct working member test credentials are needed to continue.
+Redacted machine-readable results: `docs/M1_SECURITY_RESULTS.json`.
+
+The reusable test script creates a uniquely named temporary item only after
+both test sessions and membership are established. It tests API and direct
+Data API reads, direct RPC/table writes using the real fixture UUID, and member
+before/after comparisons; it deletes only its own fixture and retains the audit
+history. **Those planned checks are not passed results.**
+
 Required before reporting the owner's four security requests as satisfied:
 
 - [ ] Member session resolves the existing target by exact name and UUID.
