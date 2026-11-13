@@ -1,0 +1,91 @@
+# Homi M1 setup
+
+## Important status
+
+The agent has prepared code and SQL but **has not applied SQL to Supabase**, created accounts, or verified authenticated household isolation. A read-only check reached Supabase Auth, confirmed email login with email verification, and received `PGRST205` for the five queried Homi tables. That is not a complete privileged schema inspection.
+
+M1 uses the supplied Supabase project. No Replit database or alternate auth provider is used.
+
+## 1. Check configuration
+
+In Replit Secrets, confirm `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` refer to the intended **development** Supabase project. The latter must be a publishable key or legacy anon key. Do not provide a service-role/secret key under that name.
+
+`DISABLE_LIVE_PURCHASING=true` is a non-secret safety setting. M1 also hard-disables purchasing in backend code; setting the flag to false cannot enable checkout.
+
+Supabase's publishable key and URL are browser-visible by design; RLS and restricted database grants provide authorization. Secrets are never logged by the Homi configuration check.
+
+## 2. Review and apply the migration
+
+1. Open the intended Supabase development project, not a production project.
+2. In Supabase SQL Editor, inspect existing `public` tables/functions and policies. Check for name conflicts with `profiles`, `households`, `household_members`, `household_invites`, `inventory_items`, `inventory_events`, `homi_private`, and `homi_*` functions.
+3. Review `supabase/migrations/001_homi_m1.sql` in this repository.
+4. Run the file's **entire contents as one transaction** in SQL Editor with the project owner's privileges.
+5. A name collision or any error must roll back the whole transaction. Do not remove collision checks or replace existing objects without review. Do not repeatedly apply a successful migration.
+6. Confirm RLS is enabled and SELECT grants are household-scoped for the five readable tables; invites have no client read or write grants.
+
+The SQL creates only M1 objects. It does not drop/alter existing app tables, enable purchases, install paid services, or modify `auth.users`. All functions fix their search path. Public RPCs validate `auth.uid()` and membership rather than trusting caller-supplied identity.
+
+The publishable key cannot run DDL; this manual step is intentional least privilege. Do not add a service-role key just to bypass these controls.
+
+## 3. Configure Supabase Auth
+
+Enable email/password Auth (already enabled when checked). Keep email confirmation on unless the team explicitly changes its development policy.
+
+In Supabase Authentication URL Configuration:
+- Set the Site URL to the browser origin used for this app.
+- Add the exact app root URL (including its base path and trailing slash) to the allowed redirects. The frontend uses that same URL for both email confirmation and password recovery, then shows the reset form when Supabase emits `PASSWORD_RECOVERY`.
+- Use the **actual Replit Preview browser URL**, not localhost. Development and any later published domain need their own redirects.
+- Do not add broad wildcard redirect URLs for production.
+
+Use accounts the team controls. Do not publish real roommates' emails or passwords in fixtures. The read-only sample uses fictional display names only, not real accounts.
+
+## 4. Start and check
+
+The managed workflows are `artifacts/homi: web` and `artifacts/api-server: API Server`. Restart after changing secrets. Open Homi Preview.
+
+```sh
+node scripts/src/check-supabase.mjs
+pnpm run typecheck
+```
+
+After migration, an unauthenticated direct table query may return permission denied rather than rows; that's expected. Do not loosen grants to make an anonymous probe read private data.
+
+## 5. Manual M1 acceptance checklist — not yet executed
+
+Use separate browser profiles/private sessions for A, B, C (and D/E for capacity).
+
+### Authentication and households
+- [ ] A signs up, verifies email, signs in, and creates a home.
+- [ ] A is admin. Default currency/split/approval are CAD/equal/admin.
+- [ ] A creates one invite; B signs up and joins using it.
+- [ ] Reusing that invitation fails. An expired invitation fails.
+- [ ] C has a different household and cannot see A/B's home through direct API **or Supabase Data API**, even with a known household/item UUID.
+- [ ] B cannot generate invitations or promote themselves via API, direct table write, or RPC.
+- [ ] Concurrent invitation joins cannot exceed five members.
+
+### Inventory and concurrency
+- [ ] A adds, edits, flags low, consumes, and deletes an item; visible results survive refresh.
+- [ ] B sees A's changes within the polling interval or on refocus/refresh.
+- [ ] Blank names, invalid categories, negative stock, over-consumption, and more than three decimals fail.
+- [ ] Two edits from the same old version cannot silently overwrite each other.
+- [ ] Repeating a consume request with the same key records exactly one decrement and one event.
+- [ ] Reusing a key with a different item/quantity fails.
+- [ ] Deleting an item preserves its event history.
+- [ ] No direct authenticated INSERT/UPDATE/DELETE can bypass RPC rules.
+- [ ] Signing out or changing users clears private cached data.
+- [ ] Network/database errors are explicit, never replaced with sample data or false save success.
+
+### Demo and limits
+- [ ] `/demo` is clearly fictional and read-only, never sends writes, and does not create a Supabase session.
+- [ ] App works on phone and desktop; keyboard users can reach actions and form errors.
+- [ ] No paid APIs, live purchases, test payments, or automatic stock predictions are implied.
+
+Only after these pass can M1 be marked accepted. The screenshot browser cannot sign in, so it cannot verify private screens.
+
+## Demo reset
+
+The public sample endpoint is static and read-only; refresh restores its view. For authenticated demos, create a fresh isolated development household or delete inventory through the UI. Never reset with broad SQL deletion of user data or household membership.
+
+## Publishing
+
+Publishing is not approved yet. Supabase migrations are external and are **not** applied by Replit Publish. Before any publication, complete M1 isolation checks, configure the exact public Auth redirect URLs, review logs and environment settings, and get separate approval.

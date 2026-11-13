@@ -1,0 +1,62 @@
+import { type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { ErrorBoundary } from '@/components/error-boundary';
+import { Toaster } from '@/components/ui/toaster';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { AuthProvider } from '@/lib/auth';
+import { HouseholdProvider } from '@/lib/household';
+import { RequireAuth } from '@/components/shell';
+import NotFound from '@/pages/not-found';
+import AuthPage from '@/pages/auth';
+import Onboarding from '@/pages/onboarding';
+import Dashboard from '@/pages/dashboard';
+import Inventory from '@/pages/inventory';
+import ActivityPage from '@/pages/activity';
+import HouseholdPage from '@/pages/household';
+import Demo from '@/pages/demo';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: (n, e) => n < 1 && (e as { status?: number })?.status !== 401 && (e as { status?: number })?.status !== 403, refetchOnWindowFocus: true } },
+});
+
+function Router() {
+  return (
+    <RoutedErrorBoundary>
+      <Switch>
+        <Route path="/" component={AuthPage} />
+        <Route path="/demo" component={Demo} />
+        <Route path="/onboarding">{() => <RequireAuth needsHousehold={false}><Onboarding /></RequireAuth>}</Route>
+        <Route path="/dashboard">{() => <RequireAuth><Dashboard /></RequireAuth>}</Route>
+        <Route path="/inventory">{() => <RequireAuth><Inventory /></RequireAuth>}</Route>
+        <Route path="/activity">{() => <RequireAuth><ActivityPage /></RequireAuth>}</Route>
+        <Route path="/household">{() => <RequireAuth><HouseholdPage /></RequireAuth>}</Route>
+        <Route component={NotFound} />
+      </Switch>
+    </RoutedErrorBoundary>
+  );
+}
+
+function RoutedErrorBoundary({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <HouseholdProvider>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </HouseholdProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

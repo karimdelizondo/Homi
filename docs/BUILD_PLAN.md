@@ -1,0 +1,75 @@
+# Homi — Replit Build Plan
+
+**Status:** M1 implementation prepared; Supabase SQL application and authenticated acceptance checks pending. Keep acceptance boxes unchecked until tests have been run. Build one tested vertical slice at a time. **Target course submission: 2026-12-02 at 11:59 p.m.**
+
+## M0 — Replit import and plan (first session)
+- [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
+- [ ] Replit Agent Plan Mode: read PRD and decisions, propose scaffold, API routing, schema/RLS and ordered milestones, **without coding**.
+- [ ] Confirm budget/quota and Gemini model; decide team roles, default splits, and approver.
+- [ ] Approve smallest first build: login → household → inventory.
+
+**Acceptance:** Plan reviewed by group; no paid service or real checkout enabled.
+
+## M1 — Login, households and inventory (P0)
+Implementation note: frontend/API and migration have been authored. The read-only Supabase probe reached Auth and reported missing Homi tables. The migration was not applied by the agent. See `docs/SETUP.md`; no authenticated acceptance tests have passed yet.
+
+- [ ] Scaffold React/TypeScript/Tailwind + secure backend.
+- [ ] Connect Supabase Auth using safe session handling.
+- [ ] Propose/apply Supabase SQL migrations; enable and test RLS.
+- [ ] Create/join households, 4 fictional demo roommates, private inventory.
+- [ ] Add/update consumption count, low-stock threshold and history.
+- [ ] Test unauthorized household access, persistence and empty states.
+
+**Acceptance:** Two authenticated demo users access their own shared household; outsider is denied; inventory updates persist.
+
+## M2 — Real Gemini + deterministic workflow (P0)
+- [ ] Configure Gemini server-side key via Replit Secrets (never source).
+- [ ] Test one supported Gemini model and handle rate limits/unavailable quota.
+- [ ] Create structured agent interfaces for Inventory, Purchasing, Finance.
+- [ ] Threshold restock logic with Gemini explanations; one active request per item.
+- [ ] Deterministic CAD split and budget/approval checks.
+
+**Acceptance:** `Run inventory check` produces real Gemini suggestion when available; $24/4 = $6 each; blocked overspend test.
+
+## M3 — Purchase proposals, mocks, history (P0)
+- [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
+- [ ] Compare normalized delivered totals and show quote source/date.
+- [ ] Proposal screen, manual approval, reject and expiry.
+- [ ] MockOrderAdapter with unique idempotency key: never real checkout.
+- [ ] Save simulated orders and order items; require delivery confirmation.
+- [ ] Show previous purchases and `Buy Again` creating a fresh proposal.
+- [ ] Audit which actions were AI suggestions vs validated backend actions.
+
+**Acceptance:** End-to-end demo of sponges/toilet paper: low stock → offer → $24 split → approval → simulated order → history; repeated clicks do not duplicate.
+
+## M4 — Notifications and scheduling (P0/P1)
+- [ ] Notifications table and Supabase Realtime subscription restricted to authenticated members.
+- [ ] Approval/order/restock notifications persist; read/unread actions.
+- [ ] Enable Supabase Cron for daily inventory scanning, or demonstrate manual fallback if blocked by plan.
+- [ ] Make scheduled execution idempotent; do not have cron submit purchases.
+
+**Acceptance:** Connected roommates see safe in-app alerts; repeated scheduled checks do not create duplicate proposals.
+
+## M5 — Optional third-party demonstrations (only if stable)
+- [ ] SerpApi server-side search with Canadian results and mock fallback; verify costs/rate limits.
+- [ ] Stripe Sandbox test checkout **only**, webhook signature verification, test payment status.
+- [ ] Crossmint **research-only / optional spike**: confirm Canada, eligibility, approved budget, safe test environment. Feature flag `DISABLE_LIVE_PURCHASING=true` remains true for school demo.
+
+**Acceptance:** Each optional integration is explicitly labeled live/test/mock; missing providers do not prevent P0 demonstration. If test environment cannot be verified, skip Crossmint coding.
+
+## M6 — Polish, validation and submission
+- [ ] Test success and failure flows; roles; security; duplicate prevention; accessibility and mobile layout.
+- [ ] Demo fixture/reset instruction for 4 roommates.
+- [ ] GitHub repo with readable README, architecture details, license decision, screenshots, no secrets.
+- [ ] Competitive analysis and target roommate interviews (retain consent and aggregate findings).
+- [ ] Public article 1,000–3,000 words with process, AI prompts, interface screenshots, narrated ≤3-minute walkthrough.
+- [ ] Presentation demo and explanation of real AI vs simulated commerce.
+- [ ] Verify D2L contains all four requested links/files.
+
+**Acceptance:** A teammate can rerun the complete demo from docs without relying on the original builder.
+
+## Progress log
+| Date | Milestone | Actual work | Tests executed & results | Limitations | Approval |
+|---|---|---|---|---|---|
+| 2026-11-13 | Documentation | PRD and upload package prepared | Documents reviewed for consistency; no app tests | Not uploaded to Replit or built | Awaiting team/Replit review |
+| 2026-11-13 | M1 first build | Auth, household/inventory UI/API, migration and setup instructions prepared | Workspace typecheck passed; frontend/API started; desktop login and mobile read-only demo rendered without browser errors; Supabase Auth settings reached | SQL not applied; signed-in persistence and RLS not verified; no end-to-end tests run | M1 authorized; acceptance pending setup and checks |

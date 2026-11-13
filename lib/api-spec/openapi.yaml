@@ -1,36 +1,328 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Homi M1 household and inventory API
 servers:
   - url: /api
-    description: Base API path
-tags:
-  - name: health
-    description: Health operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
-      tags: [health]
-      summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
           content:
             application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        "200":
+          description: Browser-safe Supabase configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppConfig" }
+  /households:
+    get:
+      operationId: listHouseholds
+      responses:
+        "200":
+          description: Current user's households
+          content:
+            application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                type: array
+                items: { $ref: "#/components/schemas/Household" }
+    post:
+      operationId: createHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HouseholdInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Household" }
+  /households/join:
+    post:
+      operationId: joinHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InviteInput" }
+      responses:
+        "200":
+          description: Joined household
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Household" }
+  /households/{householdId}/invites:
+    post:
+      operationId: createInvite
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "201":
+          description: Single-use invitation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+  /households/{householdId}/members:
+    get:
+      operationId: listMembers
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Roommates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Member" }
+  /households/{householdId}/summary:
+    get:
+      operationId: getSummary
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Stock health summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Summary" }
+  /households/{householdId}/inventory:
+    get:
+      operationId: listInventory
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Household inventory
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventoryItem" }
+    post:
+      operationId: createItem
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemInput" }
+      responses:
+        "201":
+          description: Created item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryItem" }
+  /households/{householdId}/inventory/{itemId}:
+    patch:
+      operationId: updateItem
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ItemId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItemUpdate" }
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryItem" }
+    delete:
+      operationId: deleteItem
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ItemId" }
+      responses:
+        "204":
+          description: Deleted
+  /households/{householdId}/inventory/{itemId}/consume:
+    post:
+      operationId: consumeItem
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ItemId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsumptionInput" }
+      responses:
+        "200":
+          description: Consumption recorded atomically
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryItem" }
+  /households/{householdId}/activity:
+    get:
+      operationId: listActivity
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Inventory event history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InventoryEvent" }
+  /demo:
+    get:
+      operationId: getDemo
+      responses:
+        "200":
+          description: Read-only fictional sample data, not an authenticated household
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DemoHome" }
 components:
+  parameters:
+    HouseholdId:
+      name: householdId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
-        status:
-          type: string
-      required:
-        - status
-
+        status: { type: string }
+    AppConfig:
+      type: object
+      required: [supabaseUrl, supabasePublishableKey, configured, livePurchasingEnabled, milestone]
+      properties:
+        supabaseUrl: { type: string }
+        supabasePublishableKey: { type: string }
+        configured: { type: boolean }
+        livePurchasingEnabled: { type: boolean }
+        milestone: { type: string }
+    Household:
+      type: object
+      required: [id, name, currency, role, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { type: string, enum: [CAD] }
+        role: { type: string, enum: [admin, member] }
+        createdAt: { type: string }
+    HouseholdInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60 }
+    InviteInput:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 32, maxLength: 256 }
+    Invite:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string }
+    Member:
+      type: object
+      required: [userId, displayName, role, joinedAt]
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [admin, member] }
+        joinedAt: { type: string }
+    ItemInput:
+      type: object
+      required: [name, category, quantity, unit, lowThreshold]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        category: { type: string, enum: [Kitchen, Bathroom, Laundry, Cleaning, Other] }
+        quantity: { type: number, minimum: 0, maximum: 100000 }
+        unit: { type: string, minLength: 1, maxLength: 24 }
+        lowThreshold: { type: number, minimum: 0, maximum: 100000 }
+        runningLow: { type: boolean }
+    ItemUpdate:
+      type: object
+      required: [name, category, quantity, unit, lowThreshold, runningLow, version]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        category: { type: string, enum: [Kitchen, Bathroom, Laundry, Cleaning, Other] }
+        quantity: { type: number, minimum: 0, maximum: 100000 }
+        unit: { type: string, minLength: 1, maxLength: 24 }
+        lowThreshold: { type: number, minimum: 0, maximum: 100000 }
+        runningLow: { type: boolean }
+        version: { type: integer, minimum: 1 }
+    InventoryItem:
+      type: object
+      required: [id, householdId, name, category, quantity, unit, lowThreshold, runningLow, updatedAt, source, version]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        quantity: { type: number }
+        unit: { type: string }
+        lowThreshold: { type: number }
+        runningLow: { type: boolean }
+        updatedAt: { type: string }
+        source: { type: string }
+        version: { type: integer }
+    ConsumptionInput:
+      type: object
+      required: [amount, idempotencyKey]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+        idempotencyKey: { type: string, format: uuid }
+    InventoryEvent:
+      type: object
+      required: [id, itemName, actorName, eventType, delta, unit, createdAt]
+      properties:
+        id: { type: string }
+        itemName: { type: string }
+        actorName: { type: string }
+        eventType: { type: string }
+        delta: { type: number }
+        unit: { type: string }
+        createdAt: { type: string }
+    Summary:
+      type: object
+      required: [totalItems, lowStock, outOfStock, healthyStock, memberCount]
+      properties:
+        totalItems: { type: integer }
+        lowStock: { type: integer }
+        outOfStock: { type: integer }
+        healthyStock: { type: integer }
+        memberCount: { type: integer }
+    DemoHome:
+      type: object
+      required: [household, members, inventory, activity, summary]
+      properties:
+        household: { $ref: "#/components/schemas/Household" }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/Member" }
+        inventory:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryItem" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryEvent" }
+        summary: { $ref: "#/components/schemas/Summary" }

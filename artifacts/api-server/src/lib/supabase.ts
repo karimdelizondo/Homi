@@ -1,0 +1,91 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Request } from "express";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string, public code?: string) {
+    super(message);
+  }
+}
+
+export function publicConfig() {
+  const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  // Never accidentally expose a secret/service key stored under the wrong name.
+  let publishable = key.startsWith("sb_publishable_");
+  if (!publishable && key.split(".").length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(key.split(".")[1]!, "base64url").toString());
+      publishable = payload.role === "anon";
+    } catch { /* Invalid public configuration: fail closed. */ }
+  }
+  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl) && publishable;
+  return {
+    supabaseUrl: configured ? supabaseUrl : "",
+    supabasePublishableKey: configured ? key : "",
+    configured,
+    livePurchasingEnabled: false,
+    milestone: "M1",
+  };
+}
+
+export type AuthContext = { db: SupabaseClient; userId: string };
+export async function authenticate(req: Request): Promise<AuthContext> {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+  if (!token || token.length > 8192) throw new HttpError(401, "Sign in to access your household.");
+  const config = publicConfig();
+  if (!config.configured) throw new HttpError(503, "Supabase configuration is missing or invalid.", "SETUP_REQUIRED");
+  const db = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) throw new HttpError(401, "Your session expired. Please sign in again.");
+  return { db, userId: data.user.id };
+}
+
+export function checkDb(error: { code?: string; message: string } | null): void {
+  if (!error) return;
+  if (["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code ?? "")) {
+    throw new HttpError(503, "Supabase needs the Homi M1 migration. Follow docs/SETUP.md, then retry.", "SETUP_REQUIRED");
+  }
+  if (error.code === "42501") throw new HttpError(403, "You do not have access to this household or action.");
+  if (error.code === "P0002") throw new HttpError(404, "This record is not available in your household.");
+  if (error.code === "40001") throw new HttpError(409, "A roommate changed this item. Refresh and try again.");
+  if (error.code === "23505") throw new HttpError(409, "This action has already been recorded.");
+  if (["22023", "23514", "P0001"].includes(error.code ?? "")) {
+    // SQL raises only these allowlisted user-safe validation messages.
+    const safe = [
+      "This invitation is invalid, expired, or already used.",
+      "This household already has five members.",
+      "You already belong to this household.",
+      "Household name must contain 2 to 60 characters.",
+      "Quantity cannot be negative or exceed 100000.",
+      "Not enough stock to record this consumption.",
+      "Use no more than three decimal places.",
+      "This request key was already used for a different action.",
+      "A household can contain at most 200 inventory items.",
+      "This household has too many active invitations. Wait for one to expire.",
+    ];
+    throw new HttpError(400, safe.includes(error.message) ? error.message : "Some item details are invalid. Check your entries.");
+  }
+  throw new HttpError(502, "Supabase could not complete this request. Please try again.", "DATABASE_ERROR");
+}
+
+export async function requireMember(auth: AuthContext, householdId: string, admin = false) {
+  const { data, error } = await auth.db.from("household_members")
+    .select("role").eq("household_id", householdId).eq("user_id", auth.userId).maybeSingle();
+  checkDb(error);
+  if (!data || (admin && data.role !== "admin")) throw new HttpError(403, "You do not have access to this household or action.");
+  return data;
+}
+
+export function mapHousehold(row: any, role = "admin") {
+  return { id: row.id, name: row.name, currency: row.currency, role, createdAt: row.created_at };
+}
+export function mapItem(row: any) {
+  return {
+    id: row.id, householdId: row.household_id, name: row.name, category: row.category,
+    quantity: Number(row.quantity), unit: row.unit, lowThreshold: Number(row.low_threshold),
+    runningLow: row.running_low, updatedAt: row.updated_at, source: row.source, version: row.version,
+  };
+}

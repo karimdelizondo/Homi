@@ -53,3 +53,9 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Never commit local credentials or generated output.
+.env
+.env.*
+!.env.example
+/generated-artifacts/

@@ -1,0 +1,112 @@
+import { useMemo, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { useListInventory, getListInventoryQueryKey, useCreateItem, type InventoryItem, type ItemInput } from '@workspace/api-client-react';
+import { useHousehold } from '@/lib/household';
+import { CATEGORIES, errMsg, health, usePageMeta } from '@/lib/util';
+import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
+import { ItemCard, ItemDialog, ConsumeDialog, DeleteDialog, useToggleLow, useInvalidateHousehold } from '@/components/items';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
+const SUGGESTED: ItemInput[] = [
+  { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },
+  { name: 'Dish soap', category: 'Kitchen', quantity: 1, unit: 'bottles', lowThreshold: 1 },
+  { name: 'Laundry pods', category: 'Laundry', quantity: 30, unit: 'pods', lowThreshold: 8 },
+  { name: 'Paper towel', category: 'Kitchen', quantity: 4, unit: 'rolls', lowThreshold: 1 },
+  { name: 'Garbage bags', category: 'Cleaning', quantity: 20, unit: 'bags', lowThreshold: 5 },
+  { name: 'Hand soap', category: 'Bathroom', quantity: 2, unit: 'bottles', lowThreshold: 1 },
+];
+
+type Filter = 'All' | 'Needs attention' | (typeof CATEGORIES)[number];
+
+export default function Inventory() {
+  usePageMeta('Shelf', 'Everything your household shares, with live stock levels.');
+  const { current } = useHousehold();
+  const hid = current?.id ?? '';
+  const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
+  const [filter, setFilter] = useState<Filter>('All');
+  const [q, setQ] = useState('');
+  const [editing, setEditing] = useState<InventoryItem | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [consuming, setConsuming] = useState<InventoryItem | null>(null);
+  const [deleting, setDeleting] = useState<InventoryItem | null>(null);
+  const low = useToggleLow(hid);
+
+  const items = useMemo(() => {
+    const all = inv.data ?? [];
+    return all
+      .filter((i) => filter === 'All' || (filter === 'Needs attention' ? health(i) !== 'ok' : i.category === filter))
+      .filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => ['out', 'low', 'ok'].indexOf(health(a)) - ['out', 'low', 'ok'].indexOf(health(b)) || a.name.localeCompare(b.name));
+  }, [inv.data, filter, q]);
+  // keep the open consume dialog pointed at the freshest copy
+  const liveConsuming = consuming ? (inv.data?.find((i) => i.id === consuming.id) ?? consuming) : null;
+
+  return (
+    <>
+      <PageHead eyebrow="The shared shelf" title="Shelf">
+        <Button data-testid="button-add-item" className="rounded-full" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" />Add essential</Button>
+      </PageHead>
+      {inv.isLoading ? <SkeletonRows n={4} /> : inv.error ? <ErrorPanel error={inv.error} onRetry={() => void inv.refetch()} />
+        : inv.data && inv.data.length === 0 ? <EmptyStart hid={hid} onCustom={() => { setEditing(null); setFormOpen(true); }} />
+        : (
+          <>
+            <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {(['All', 'Needs attention', ...CATEGORIES] as Filter[]).map((f) => (
+                  <button key={f} data-testid={`filter-${f}`} onClick={() => setFilter(f)} className={cn('whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm transition', filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-secondary')}>{f}</button>
+                ))}
+              </div>
+              <div className="relative md:ml-auto md:w-60">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input data-testid="input-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item" className="rounded-full bg-card pl-9" />
+              </div>
+            </div>
+            {items.length === 0 ? <p className="py-12 text-center text-sm text-muted-foreground">Nothing matches that filter.</p> : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((i, idx) => (
+                  <ItemCard key={i.id} item={i} index={idx} toggling={low.pendingId === i.id}
+                    onEdit={() => { setEditing(i); setFormOpen(true); }} onConsume={() => setConsuming(i)} onDelete={() => setDeleting(i)} onToggleLow={() => low.toggle(i)} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      <ItemDialog hid={hid} open={formOpen} onOpenChange={setFormOpen} item={editing} />
+      <ConsumeDialog hid={hid} item={liveConsuming} onClose={() => setConsuming(null)} />
+      <DeleteDialog hid={hid} item={deleting} onClose={() => setDeleting(null)} />
+    </>
+  );
+}
+
+function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
+  const create = useCreateItem();
+  const invalidate = useInvalidateHousehold(hid);
+  const { toast } = useToast();
+  const [adding, setAdding] = useState<string | null>(null);
+  return (
+    <EmptyState title="An empty shelf" body="Homi never pre-fills your home. Add your own, or tap a common essential below to add it with a sensible starting count you can edit later.">
+      <div className="flex w-full flex-col items-center gap-5">
+        <div className="flex max-w-xl flex-wrap justify-center gap-2">
+          {SUGGESTED.map((s) => (
+            <button key={s.name} data-testid={`button-suggest-${s.name.replace(/\s/g, '-').toLowerCase()}`} disabled={!!adding}
+              onClick={() => {
+                setAdding(s.name);
+                create.mutate({ householdId: hid, data: s }, {
+                  onSuccess: () => { invalidate(); toast({ title: `${s.name} added` }); },
+                  onError: (e) => toast({ title: 'Could not add', description: errMsg(e), variant: 'destructive' }),
+                  onSettled: () => setAdding(null),
+                });
+              }}
+              className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm transition hover:-translate-y-0.5 hover:border-accent disabled:opacity-50">
+              <Plus className="h-3.5 w-3.5 text-accent" />{adding === s.name ? 'Adding...' : s.name}
+            </button>
+          ))}
+        </div>
+        <Button data-testid="button-add-custom" className="rounded-full" onClick={onCustom}>Add something else</Button>
+      </div>
+    </EmptyState>
+  );
+}

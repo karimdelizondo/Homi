@@ -1,0 +1,7 @@
+We're building Homi for ENTI 333. Read docs/PRD.md, docs/DECISIONS.md, docs/BUILD_PLAN.md, root replit.md, and README.md completely before taking action.
+
+Start in Plan Mode. DO NOT CODE, INSTALL PACKAGES, CALL PAID APIS, ALTER DATABASES, OR DEPLOY YET. Return (1) a requirements summary distinguishing P0/P1/P2, (2) a minimal React/TypeScript + Supabase PostgreSQL/Auth/Realtime/Cron architecture, (3) proposed Supabase schema and row-level security rules isolating households, (4) a dependency-ordered build plan beginning with auth + household + inventory, (5) required Replit Secrets names but no values, (6) milestones with explicit acceptance tests and estimated API-cost exposure, (7) blockers or assumptions requiring our approval.
+
+Treat as selected: Gemini API (3 narrowly scoped roles), Supabase Auth/PostgreSQL/Realtime/Cron, Stripe SANDBOX, SerpApi for product search and Crossmint Agent Checkouts as a prospective future checkout adapter. Crossmint's Canadian support, pricing and safe test environment are not yet verified; NO live retailer orders, money pooling, real cards, or production charges. Use mock checkout for the class MVP. Keep DISABLE_LIVE_PURCHASING=true. Never ask us to paste secrets into chat or code.
+
+Don't silently change providers or scope. Ask our approval before starting the first implementation milestone.

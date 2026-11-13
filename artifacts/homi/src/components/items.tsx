@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Minus, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  useCreateItem, useUpdateItem, useDeleteItem, useConsumeItem,
+  getListInventoryQueryKey, getGetSummaryQueryKey, getListActivityQueryKey,
+  type InventoryItem, type ItemInputCategory,
+} from '@workspace/api-client-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { CATEGORIES, errMsg, fmtQty, health, isConflict } from '@/lib/util';
+import { HealthChip, Meter } from '@/components/homi';
+import { cn } from '@/lib/utils';
+
+export function useInvalidateHousehold(hid: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: getListInventoryQueryKey(hid) });
+    void qc.invalidateQueries({ queryKey: getGetSummaryQueryKey(hid) });
+    void qc.invalidateQueries({ queryKey: getListActivityQueryKey(hid) });
+  };
+}
+
+type CardProps = {
+  item: InventoryItem;
+  readOnly?: boolean;
+  onEdit?: () => void;
+  onConsume?: () => void;
+  onDelete?: () => void;
+  onToggleLow?: () => void;
+  toggling?: boolean;
+  index?: number;
+};
+
+export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, toggling, index = 0 }: CardProps) {
+  const h = health(item);
+  return (
+    <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(228_34%_24%/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{item.category}</p>
+          <h3 data-testid={`text-item-name-${item.id}`} className="mt-0.5 truncate text-lg font-semibold">{item.name}</h3>
+        </div>
+        {!readOnly && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button data-testid={`button-menu-${item.id}`} variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem data-testid={`button-edit-${item.id}`} onClick={onEdit}><Pencil className="mr-2 h-3.5 w-3.5" />Edit</DropdownMenuItem>
+              <DropdownMenuItem data-testid={`button-delete-${item.id}`} onClick={onDelete} className="text-destructive"><Trash2 className="mr-2 h-3.5 w-3.5" />Remove</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <div className="mt-4 flex items-baseline gap-1.5">
+        <span data-testid={`text-qty-${item.id}`} className="font-display text-4xl font-semibold">{fmtQty(item.quantity)}</span>
+        <span className="text-sm text-muted-foreground">{item.unit}</span>
+        <span className="ml-auto"><HealthChip h={h} /></span>
+      </div>
+      <div className="mt-3"><Meter quantity={item.quantity} threshold={item.lowThreshold} h={h} /></div>
+      <p className="mt-2 text-xs text-muted-foreground">Low at {fmtQty(item.lowThreshold)} {item.unit}</p>
+      {!readOnly && (
+        <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
+          <Button data-testid={`button-consume-${item.id}`} size="sm" className="rounded-full" disabled={item.quantity <= 0} onClick={onConsume}>
+            <Minus className="mr-1 h-3.5 w-3.5" />Use some
+          </Button>
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            Flag low
+            <Switch data-testid={`switch-low-${item.id}`} checked={item.runningLow} disabled={toggling} onCheckedChange={onToggleLow} />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Draft = { name: string; category: ItemInputCategory; quantity: string; unit: string; lowThreshold: string; runningLow: boolean };
+const blank: Draft = { name: '', category: 'Kitchen', quantity: '1', unit: 'units', lowThreshold: '1', runningLow: false };
+
+export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; open: boolean; onOpenChange: (o: boolean) => void; item?: InventoryItem | null }) {
+  const [d, setD] = useState<Draft>(blank);
+  const [err, setErr] = useState<string | null>(null);
+  const create = useCreateItem();
+  const update = useUpdateItem();
+  const invalidate = useInvalidateHousehold(hid);
+  const { toast } = useToast();
+  useEffect(() => {
+    if (!open) return;
+    setErr(null);
+    setD(item ? { name: item.name, category: (CATEGORIES as readonly string[]).includes(item.category) ? (item.category as ItemInputCategory) : 'Other', quantity: String(item.quantity), unit: item.unit, lowThreshold: String(item.lowThreshold), runningLow: item.runningLow } : blank);
+  }, [open, item]);
+
+  const q = Number(d.quantity), t = Number(d.lowThreshold);
+  const valid = d.name.trim().length > 0 && d.name.length <= 80 && d.unit.trim().length > 0 && d.unit.length <= 24 && d.quantity !== '' && q >= 0 && q <= 100000 && d.lowThreshold !== '' && t >= 0 && t <= 100000;
+  const pending = create.isPending || update.isPending;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    setErr(null);
+    const base = { name: d.name.trim(), category: d.category, quantity: q, unit: d.unit.trim(), lowThreshold: t, runningLow: d.runningLow };
+    const done = { onSuccess: () => { invalidate(); onOpenChange(false); toast({ title: item ? 'Saved' : `${base.name} is on the shelf` }); }, onError: (e: unknown) => { if (isConflict(e)) invalidate(); setErr(isConflict(e) ? 'A roommate changed this item a moment ago. We refreshed it. Review and save again.' : errMsg(e)); } };
+    if (item) update.mutate({ householdId: hid, itemId: item.id, data: { ...base, version: item.version } }, done);
+    else create.mutate({ householdId: hid, data: base }, done);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">{item ? `Edit ${item.name}` : 'Add an essential'}</DialogTitle>
+          <DialogDescription>Shared with everyone in the household.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-1.5"><Label>Name</Label><Input data-testid="input-item-name" value={d.name} maxLength={80} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Dish soap" autoFocus /></div>
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORIES.map((c) => (
+                <button type="button" key={c} data-testid={`button-category-${c}`} onClick={() => setD({ ...d, category: c })}
+                  className={cn('rounded-full border px-3 py-1 text-sm transition', d.category === c ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-secondary')}>{c}</button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5"><Label>Quantity</Label><Input data-testid="input-item-quantity" type="number" min={0} step="any" value={d.quantity} onChange={(e) => setD({ ...d, quantity: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Unit</Label><Input data-testid="input-item-unit" value={d.unit} maxLength={24} onChange={(e) => setD({ ...d, unit: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Low at</Label><Input data-testid="input-item-threshold" type="number" min={0} step="any" value={d.lowThreshold} onChange={(e) => setD({ ...d, lowThreshold: e.target.value })} /></div>
+          </div>
+          <label className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-3 text-sm">
+            Flag as running low now
+            <Switch data-testid="switch-item-low" checked={d.runningLow} onCheckedChange={(v) => setD({ ...d, runningLow: v })} />
+          </label>
+          {err && <p data-testid="text-item-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</p>}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button data-testid="button-save-item" type="submit" disabled={!valid || pending}>{pending ? 'Saving...' : item ? 'Save changes' : 'Add to shelf'}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ConsumeDialog({ hid, item, onClose }: { hid: string; item: InventoryItem | null; onClose: () => void }) {
+  const [amount, setAmount] = useState('1');
+  const [err, setErr] = useState<string | null>(null);
+  const key = useRef<string>('');
+  const consume = useConsumeItem();
+  const invalidate = useInvalidateHousehold(hid);
+  const { toast } = useToast();
+  useEffect(() => {
+    if (item) { key.current = crypto.randomUUID(); setAmount(item.quantity >= 1 ? '1' : String(item.quantity)); setErr(null); }
+  }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!item) return null;
+  const n = Number(amount);
+  const over = n > item.quantity;
+  const valid = amount !== '' && n > 0 && !over;
+  const step = (dx: number) => setAmount(String(Math.max(0, Math.min(item.quantity, (Number(amount) || 0) + dx))));
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    consume.mutate({ householdId: hid, itemId: item.id, data: { amount: n, idempotencyKey: key.current } }, {
+      onSuccess: () => { invalidate(); toast({ title: `Logged ${fmtQty(n)} ${item.unit} of ${item.name}` }); onClose(); },
+      onError: (e) => { invalidate(); setErr(errMsg(e)); },
+    });
+  };
+  return (
+    <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="rounded-3xl sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Use {item.name}</DialogTitle>
+          <DialogDescription>{fmtQty(item.quantity)} {item.unit} on the shelf. Your roommates will see this.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="flex items-center justify-center gap-3">
+            <Button type="button" variant="outline" size="icon" className="h-12 w-12 rounded-full" onClick={() => step(-1)} data-testid="button-amount-minus"><Minus className="h-4 w-4" /></Button>
+            <Input data-testid="input-consume-amount" type="number" step="any" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} className="font-display h-16 w-28 text-center text-3xl" />
+            <Button type="button" variant="outline" size="icon" className="h-12 w-12 rounded-full" onClick={() => step(1)} data-testid="button-amount-plus"><Plus className="h-4 w-4" /></Button>
+          </div>
+          {over && <p className="text-center text-sm text-destructive">Only {fmtQty(item.quantity)} {item.unit} left.</p>}
+          {err && <p data-testid="text-consume-error" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</p>}
+          <Button data-testid="button-confirm-consume" type="submit" className="w-full rounded-full" disabled={!valid || consume.isPending}>{consume.isPending ? 'Logging...' : `Log ${amount || 0} ${item.unit}`}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteDialog({ hid, item, onClose }: { hid: string; item: InventoryItem | null; onClose: () => void }) {
+  const del = useDeleteItem();
+  const invalidate = useInvalidateHousehold(hid);
+  const { toast } = useToast();
+  return (
+    <AlertDialog open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <AlertDialogContent className="rounded-3xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-display text-2xl">Remove {item?.name}?</AlertDialogTitle>
+          <AlertDialogDescription>It disappears from everyone's shelf. The activity log keeps a record.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogAction data-testid="button-confirm-delete" className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={del.isPending}
+            onClick={(e) => {
+              e.preventDefault();
+              if (!item) return;
+              del.mutate({ householdId: hid, itemId: item.id }, {
+                onSuccess: () => { invalidate(); toast({ title: `${item.name} removed` }); onClose(); },
+                onError: (er) => toast({ title: 'Could not remove', description: errMsg(er), variant: 'destructive' }),
+              });
+            }}>{del.isPending ? 'Removing...' : 'Remove'}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function useToggleLow(hid: string) {
+  const update = useUpdateItem();
+  const invalidate = useInvalidateHousehold(hid);
+  const { toast } = useToast();
+  return {
+    pendingId: update.isPending ? update.variables?.itemId : undefined,
+    toggle: (i: InventoryItem) => {
+      const category = (CATEGORIES as readonly string[]).includes(i.category) ? (i.category as ItemInputCategory) : 'Other';
+      update.mutate({ householdId: hid, itemId: i.id, data: { name: i.name, category, quantity: i.quantity, unit: i.unit, lowThreshold: i.lowThreshold, runningLow: !i.runningLow, version: i.version } }, {
+        onSuccess: invalidate,
+        onError: (e) => { invalidate(); toast({ title: isConflict(e) ? 'Someone just changed this' : 'Could not update', description: isConflict(e) ? 'We refreshed it. Try again.' : errMsg(e), variant: 'destructive' }); },
+      });
+    },
+  };
+}
