@@ -152,6 +152,70 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Additional M1 integrity verification — 2026-11-13
+
+The owner confirmed that the migration, all six tables, registration/authentication,
+and multiple roommate joins were previously completed. Preserve that owner-reported
+evidence alongside the 33 security outcomes above; it is not a newly repeated test.
+Work remains exclusively M1, with real purchasing/payments disabled.
+
+Commands: `node scripts/src/check-m1-integrity.mjs` and the targeted
+`--concurrency-only` rerun. Redacted evidence is in `M1_INTEGRITY_RESULTS.json`
+and `M1_CONCURRENCY_RESULTS.json`. No application or database security code changed.
+The initial run recorded 29 passing outcomes, one failed concurrency check,
+one blocked invitation group and one source-review retry gap. Targeted reruns
+are diagnostic evidence, not additional independent acceptance successes.
+
+- Verified three distinct supplied accounts: target admin, ordinary member, and
+  outsider. The target currently has three members.
+- Member and outsider invitation creation were denied through both application
+  API and direct RPC (403). Direct membership insert/update/delete, including
+  self-promotion attempts, were denied for both accounts (403 / 42501).
+- Nine malformed inventory updates and six invalid consumption requests were
+  rejected with 400, covering negative/excessive/null/string quantities,
+  precision, blank name/unit, invalid category, negative threshold, zero and
+  excessive consumption.
+- Three simultaneous consumes with the same key plus a later retry produced
+  exactly one decrement and one accurately attributed activity event.
+  Reusing that key with a different amount returned 400.
+- Two distinct requests to consume all remaining stock produced one success
+  and one 400; quantity remained zero, not negative.
+- Fresh member/admin reads agreed. The fixture's four pre-deletion events
+  reconciled to its final quantity and matched the expected actor/item.
+- Deletion retained history and left all original inventory and membership
+  unchanged. Both runs removed their own uniquely named fixtures.
+
+**Concurrent edit acceptance remains failed/unresolved:** in each run, one
+edit succeeded, while the competing request did not return within the client
+deadline (20 seconds initially, 60 seconds on the targeted rerun).
+The initial API logs confirm one 200 and one aborted request, not the expected
+409. Audit reconciliation showed one successful update, but that does not
+establish correct conflict-response behavior. Root cause is not yet established.
+A final targeted run with `--concurrency-only --direct-conflict` called Supabase
+RPC directly, bypassing Homi's API. That run also timed out at 60 seconds;
+see `M1_DIRECT_CONFLICT_RESULTS.json`. This localizes the symptom to the
+Supabase request path or database, rather than exclusively Homi's Express
+response handling. It does not establish which layer is responsible.
+Further identical retries were stopped. Supabase database/PostgREST logs or
+controlled SQL diagnostics are needed before choosing a fix.
+
+**Create retry gap (source review):** creation has no idempotency key, unlike
+consumption. Safe repeated delivery of item creation is therefore not established.
+No duplicate-create experiment was performed. Do not describe all mutation
+retries as verified merely because consumption retries passed.
+
+**Invitation blockers:** administrator positive issuance, redeemed-token replay,
+actual expiry, and five-member capacity/races still need controlled fixtures.
+Only three distinct test principals were established; no known expired or
+redeemed token or privileged fixture-management connection is available.
+No real household memberships, active invitations, schema, grants or RLS were
+changed to manufacture these conditions. Source review of expiry/capacity checks
+does not substitute for live results.
+
+Prior browser refresh/navigation results remain valid and were not repeated;
+this run verified fresh HTTP reads, not another browser pass.
+M1 is not accepted and M2 must not start.
+
 ### Authenticated navigation and account switching — passed
 
 A real-browser pass used the normal UI and the verified test accounts:

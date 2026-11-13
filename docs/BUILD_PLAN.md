@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M1 partially verified. User manual inventory tests and authenticated outsider API/RLS/write-denial checks passed. Other unchecked acceptance cases remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. M2 may start only after M1 acceptance. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M1 only. Preserve prior manual/security successes. Additional integrity tests recorded 29 passing outcomes, but concurrent edit requests timed out through both API and direct Supabase RPC. Invitation expiry/reuse/capacity fixtures and create-retry protection remain unresolved. See `docs/M1_ACCEPTANCE_RESULTS.md`. Do not start M2. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.

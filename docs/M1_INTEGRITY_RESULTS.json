@@ -1,0 +1,165 @@
+{
+  "testedAt": "2026-11-13T22:46:41.760Z",
+  "results": [
+    {
+      "label": "Test principals",
+      "result": "PASS",
+      "detail": "Admin, non-admin member and outsider verified; household has 3 members"
+    },
+    {
+      "label": "Member invitation creation denied",
+      "result": "PASS",
+      "detail": "API and direct RPC HTTP 403"
+    },
+    {
+      "label": "Member membership POST denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Member membership PATCH denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Member membership DELETE denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider invitation creation denied",
+      "result": "PASS",
+      "detail": "API and direct RPC HTTP 403"
+    },
+    {
+      "label": "Outsider membership POST denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider membership PATCH denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider membership DELETE denied",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Invite redemption, expiry and capacity",
+      "result": "BLOCKED",
+      "detail": "Only three accounts available; no privileged fixture access or known expired/redeemed token. No real memberships or invitations changed."
+    },
+    {
+      "label": "Reject malformed update quantity=-1",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update quantity=100001",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update quantity=0.0001",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update quantity=null",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update quantity=\"3\"",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update name=\" \"",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update category=\"invalid\"",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update unit=\"\"",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject malformed update lowThreshold=-1",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption -1",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption 0",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption 13",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption 0.0001",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption null",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Reject invalid consumption \"1\"",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Concurrent edits cannot silently overwrite",
+      "result": "FAIL",
+      "detail": "Request failed; confidential response omitted"
+    },
+    {
+      "label": "Concurrent consumption retries are idempotent",
+      "result": "PASS",
+      "detail": "Three simultaneous calls and one retry: one decrement and one correctly attributed event"
+    },
+    {
+      "label": "Retry key cannot change payload",
+      "result": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "Concurrent consumes cannot make stock negative",
+      "result": "PASS",
+      "detail": "One consumes remaining stock; second HTTP 400"
+    },
+    {
+      "label": "Fresh reads and complete audit reconcile",
+      "result": "PASS",
+      "detail": "Independent authenticated fresh reads agree at zero; four events sum to zero and match actor/item"
+    },
+    {
+      "label": "Create retries",
+      "result": "GAP",
+      "detail": "Create endpoint has no idempotency key. Consumption is protected; duplicate create delivery is not guaranteed safe. Not exercised to avoid unnecessary duplicate records."
+    },
+    {
+      "label": "Fixture deletion preserves related data",
+      "result": "PASS",
+      "detail": "Fixture removed; history retained; original inventory and membership unchanged"
+    }
+  ]
+}

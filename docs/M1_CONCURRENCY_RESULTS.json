@@ -1,0 +1,30 @@
+{
+  "testedAt": "2026-11-13T22:47:43.793Z",
+  "results": [
+    {
+      "label": "Test principals",
+      "result": "PASS",
+      "detail": "Admin, non-admin member and outsider verified; household has 3 members"
+    },
+    {
+      "label": "Invite redemption, expiry and capacity",
+      "result": "BLOCKED",
+      "detail": "Only three accounts available; no privileged fixture access or known expired/redeemed token. No real memberships or invitations changed."
+    },
+    {
+      "label": "Concurrent edits cannot silently overwrite",
+      "result": "FAIL",
+      "detail": "Request failed; confidential response omitted"
+    },
+    {
+      "label": "Create retries",
+      "result": "GAP",
+      "detail": "Create endpoint has no idempotency key. Consumption is protected; duplicate create delivery is not guaranteed safe. Not exercised to avoid unnecessary duplicate records."
+    },
+    {
+      "label": "Fixture deletion preserves related data",
+      "result": "PASS",
+      "detail": "Fixture removed; history retained; original inventory and membership unchanged"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ Homi helps 2–5 Calgary roommates track shared household essentials without ass
 
 ## Approved scope
 The owner approved M1 only: Supabase login, households/invitations, and persistent inventory.
+Continue exclusively with M1 acceptance before M2. Preserve recorded passing results and do not unnecessarily repeat them. The owner wants direct completion of this work, not additional task plans.
 Approved defaults: equal splits, admin-only future purchase approval, CAD, single-use 24-hour invitations, mock-only checkout.
 The owner conditionally approved M2 only after all M1 acceptance criteria pass; that gate remains open. Do not enable optional paid integrations without approval. No live purchases, charges, real cards, money pooling, or deployment/publication without separate approval.
 
