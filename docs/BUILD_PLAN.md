@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M1 implementation prepared; Supabase SQL application and authenticated acceptance checks pending. Keep acceptance boxes unchecked until tests have been run. Build one tested vertical slice at a time. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M1 partially verified. User manual tests passed for shared persistence, adjustment history and threshold detection; authenticated outsider security and other acceptance checks remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. M2 may start only after M1 acceptance. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -11,7 +11,7 @@
 **Acceptance:** Plan reviewed by group; no paid service or real checkout enabled.
 
 ## M1 — Login, households and inventory (P0)
-Implementation note: frontend/API and migration have been authored. The read-only Supabase probe reached Auth and reported missing Homi tables. The migration was not applied by the agent. See `docs/SETUP.md`; no authenticated acceptance tests have passed yet.
+Implementation note: frontend/API and migration have been authored. The owner subsequently verified shared inventory persistence using two separate accounts. Historical missing-table probe results are not the current acceptance status; the agent has not inspected privileged deployed schema. See `docs/M1_ACCEPTANCE_RESULTS.md` and `docs/SETUP.md`.
 
 - [ ] Scaffold React/TypeScript/Tailwind + secure backend.
 - [ ] Connect Supabase Auth using safe session handling.
@@ -19,6 +19,7 @@ Implementation note: frontend/API and migration have been authored. The read-onl
 - [ ] Create/join households, 4 fictional demo roommates, private inventory.
 - [ ] Add/update consumption count, low-stock threshold and history.
 - [ ] Test unauthorized household access, persistence and empty states.
+- [x] User manual test: 12 → 4 rolls persisted across refresh and another account; Overview low-stock count and actor-attributed activity matched.
 
 **Acceptance:** Two authenticated demo users access their own shared household; outsider is denied; inventory updates persist.
 
@@ -74,3 +75,4 @@ Implementation note: frontend/API and migration have been authored. The read-onl
 | 2026-11-13 | Documentation | PRD and upload package prepared | Documents reviewed for consistency; no app tests | Not uploaded to Replit or built | Awaiting team/Replit review |
 | 2026-11-13 | M1 first build | Auth, household/inventory UI/API, migration and setup instructions prepared | Workspace typecheck passed; frontend/API started; desktop login and mobile read-only demo rendered without browser errors; Supabase Auth settings reached | SQL not applied; signed-in persistence and RLS not verified; no end-to-end tests run | M1 authorized; acceptance pending setup and checks |
 | 2026-11-13 | M1 runtime repair | Fixed Promise returned by navigation effect; hardened subscription/listener/timer cleanup | Four source regression tests and workspace typecheck passed; browser harness reproduced before fix and passed after fix; public demo/refresh and signed-out redirects passed | Verified test session unavailable; disposable signup blocked by Supabase email rate limit; signed-in CRUD and isolation acceptance still pending. See `docs/M1_RUNTIME_CLEANUP_FIX.md` | M1 not accepted; M2 remains blocked |
+| 2026-11-13 | M1 acceptance | Recorded owner manual test and ran 20 live anonymous/invalid-session access probes | User verified shared 4-roll quantity, one low-stock item and James-attributed 8-roll reduction; all 20 agent probes denied access as expected | Signed-in outsider API/RLS/writes and remaining checklist still unverified; see `docs/M1_ACCEPTANCE_RESULTS.md` | M2 conditionally authorized only after M1 acceptance; purchases/payments disabled |

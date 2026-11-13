@@ -50,7 +50,11 @@ pnpm run typecheck
 
 After migration, an unauthenticated direct table query may return permission denied rather than rows; that's expected. Do not loosen grants to make an anonymous probe read private data.
 
-## 5. Manual M1 acceptance checklist — not yet executed
+## 5. Manual M1 acceptance checklist — partially verified
+
+Recorded results and evidence limits: `docs/M1_ACCEPTANCE_RESULTS.md`.
+The owner's two-account adjustment test passed; unchecked items below still
+require their own evidence.
 
 Use separate browser profiles/private sessions for A, B, C (and D/E for capacity).
 
@@ -65,7 +69,8 @@ Use separate browser profiles/private sessions for A, B, C (and D/E for capacity
 
 ### Inventory and concurrency
 - [ ] A adds, edits, flags low, consumes, and deletes an item; visible results survive refresh.
-- [ ] B sees A's changes within the polling interval or on refocus/refresh.
+- [x] B sees A's changes on refresh (owner manual test: 12 → 4 toilet paper rolls, retained after separate-account sign-in).
+- [x] Adjustment history attributes the 8-roll reduction to the correct actor and Overview shows one low-stock item (owner manual test).
 - [ ] Blank names, invalid categories, negative stock, over-consumption, and more than three decimals fail.
 - [ ] Two edits from the same old version cannot silently overwrite each other.
 - [ ] Repeating a consume request with the same key records exactly one decrement and one event.

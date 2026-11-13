@@ -34,4 +34,7 @@
 ### Approved M1 defaults
 The owner approved starting M1 with CAD, equal splits, admin-only future purchase approval, 24-hour single-use invitations, and mock-only checkout. Approval does not authorize later milestones, paid API usage, destructive database changes, publication, or real commerce.
 
+### Conditional M2 authorization
+The owner subsequently authorized proceeding to M2 once **all M1 acceptance criteria are satisfied**. This condition is not yet met. Gemini remains the selected provider; the exact model and budget/quota still require confirmation against the recorded configuration. Real purchases and payments must remain disabled. This does not authorize new paid services, publication, or bypassing remaining security tests.
+
 Log: date, proposer/approver, feature/vendor, reason, alternatives, impact, and new acceptance tests. Current document is a decision summary, not proof that any live connection was tested.

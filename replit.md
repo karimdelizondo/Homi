@@ -11,7 +11,7 @@ Homi helps 2–5 Calgary roommates track shared household essentials without ass
 ## Approved scope
 The owner approved M1 only: Supabase login, households/invitations, and persistent inventory.
 Approved defaults: equal splits, admin-only future purchase approval, CAD, single-use 24-hour invitations, mock-only checkout.
-Do not start M2 or optional paid integrations without approval. No live purchases, charges, real cards, money pooling, or deployment/publication without separate approval.
+The owner conditionally approved M2 only after all M1 acceptance criteria pass; that gate remains open. Do not enable optional paid integrations without approval. No live purchases, charges, real cards, money pooling, or deployment/publication without separate approval.
 
 ## Stack and constraints
 - React/TypeScript/Tailwind in `artifacts/homi`; Node/Express in `artifacts/api-server`.
@@ -41,5 +41,5 @@ Do not start M2 or optional paid integrations without approval. No live purchase
 - Never claim household isolation or persistence has been tested until the migration is applied and separate authenticated user sessions have exercised it.
 - Run backend and frontend under the existing managed workflows. All app/API URLs must respect artifact routing prefixes.
 
-## First-build status
-Supabase Auth settings were reachable and email login required verification. The read-only Data API probe could not find the five queried Homi tables. SQL is prepared for review; authenticated persistence and isolation remain unverified until setup is completed.
+## Acceptance status
+The owner manually verified a shared inventory adjustment persisted across refresh and a separate account, with correct low-stock detection and actor-attributed history. Agent probes verified anonymous/invalid-session API denial and anonymous Supabase table denial, not authenticated outsider RLS. See `docs/M1_ACCEPTANCE_RESULTS.md`; M1 is not yet accepted. Historical first-build missing-table observations are not current schema evidence. Real purchases and payments remain disabled.
