@@ -55,6 +55,8 @@ After migration, an unauthenticated direct table query may return permission den
 Recorded results and evidence limits: `docs/M1_ACCEPTANCE_RESULTS.md`.
 The owner's two-account adjustment test passed; unchecked items below still
 require their own evidence.
+Authenticated outsider API/RLS/write-denial checks also passed against the
+exact target household; see the evidence report for member positive controls.
 
 Use separate browser profiles/private sessions for A, B, C (and D/E for capacity).
 
@@ -64,6 +66,7 @@ Use separate browser profiles/private sessions for A, B, C (and D/E for capacity
 - [ ] A creates one invite; B signs up and joins using it.
 - [ ] Reusing that invitation fails. An expired invitation fails.
 - [ ] C has a different household and cannot see A/B's home through direct API **or Supabase Data API**, even with a known household/item UUID.
+- [x] Verified non-member C cannot read The Kensington Crib via API or direct Supabase queries, including known target/item identifiers. C owning another home was not required or verified.
 - [ ] B cannot generate invitations or promote themselves via API, direct table write, or RPC.
 - [ ] Concurrent invitation joins cannot exceed five members.
 
@@ -75,9 +78,9 @@ Use separate browser profiles/private sessions for A, B, C (and D/E for capacity
 - [ ] Two edits from the same old version cannot silently overwrite each other.
 - [ ] Repeating a consume request with the same key records exactly one decrement and one event.
 - [ ] Reusing a key with a different item/quantity fails.
-- [ ] Deleting an item preserves its event history.
-- [ ] No direct authenticated INSERT/UPDATE/DELETE can bypass RPC rules.
-- [ ] Signing out or changing users clears private cached data.
+- [x] Deleting the temporary security test item preserved its deletion event.
+- [x] Direct authenticated INSERT/UPDATE/DELETE were denied for both member and outsider; neither bypassed RPC rules.
+- [x] Signing out or changing users cleared visible private data in real-browser same-context member → outsider checks; protected routes did not show the previous household.
 - [ ] Network/database errors are explicit, never replaced with sample data or false save success.
 
 ### Demo and limits

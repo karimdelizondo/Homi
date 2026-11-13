@@ -1,11 +1,11 @@
 {
-  "testedAt": "2026-11-13T21:53:12.866Z",
+  "testedAt": "2026-11-13T21:56:49.612Z",
   "target": "The Kensington Crib",
   "results": [
     {
       "label": "Member verified password sign-in",
-      "result": "BLOCKED",
-      "detail": "HTTP 400; unclassified_auth_error"
+      "result": "PASS",
+      "detail": "HTTP 200; confirmed email"
     },
     {
       "label": "Outsider verified password sign-in",
@@ -13,9 +13,154 @@
       "detail": "HTTP 200; confirmed email"
     },
     {
-      "label": "Run stopped",
-      "result": "BLOCKED_OR_FAILED",
-      "detail": "Verified member and outsider sign-in required; no household probes performed"
+      "label": "Exact target and distinct non-member identity established",
+      "result": "PASS",
+      "detail": "Member API confirms target name and membership; outsider absent"
+    },
+    {
+      "label": "Outsider household listing",
+      "result": "PASS",
+      "detail": "HTTP 200; target absent"
+    },
+    {
+      "label": "Member inventory positive control",
+      "result": "PASS",
+      "detail": "Existing inventory read HTTP 200; isolated fixture created HTTP 201"
+    },
+    {
+      "label": "Outsider API summary read",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API inventory read",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API members read",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API activity read",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Authenticated RLS households",
+      "result": "PASS",
+      "detail": "Member sees target rows; outsider HTTP 200 with zero rows"
+    },
+    {
+      "label": "Authenticated RLS household_members",
+      "result": "PASS",
+      "detail": "Member sees target rows; outsider HTTP 200 with zero rows"
+    },
+    {
+      "label": "Authenticated RLS inventory_items",
+      "result": "PASS",
+      "detail": "Member sees target rows; outsider HTTP 200 with zero rows"
+    },
+    {
+      "label": "Authenticated RLS inventory_events",
+      "result": "PASS",
+      "detail": "Member sees target rows; outsider HTTP 200 with zero rows"
+    },
+    {
+      "label": "Outsider API create",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API update actual fixture",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API consume actual fixture",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API delete actual fixture",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider API invitation creation",
+      "result": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "Outsider direct RPC homi_create_item",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct RPC homi_update_item",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct RPC homi_consume_item",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct RPC homi_delete_item",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct table INSERT",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Member cannot bypass RPC with direct table INSERT",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct table UPDATE",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Member cannot bypass RPC with direct table UPDATE",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Outsider direct table DELETE",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "Member cannot bypass RPC with direct table DELETE",
+      "result": "PASS",
+      "detail": "HTTP 403; PostgreSQL 42501"
+    },
+    {
+      "label": "No unauthorized inventory changes",
+      "result": "PASS",
+      "detail": "Fixture unchanged, including version; pre-existing inventory matches before/after"
+    },
+    {
+      "label": "Purchasing safeguards",
+      "result": "PASS",
+      "detail": "Backend reports false; runtime disable flag remains true"
+    },
+    {
+      "label": "Fixture cleanup and retained history",
+      "result": "PASS",
+      "detail": "Member DELETE HTTP 204; deletion event retained"
+    },
+    {
+      "label": "Test session local sign-out",
+      "result": "PASS",
+      "detail": "HTTP 204"
     },
     {
       "label": "Test session local sign-out",
@@ -23,5 +168,5 @@
       "detail": "HTTP 204"
     }
   ],
-  "completed": false
+  "completed": true
 }

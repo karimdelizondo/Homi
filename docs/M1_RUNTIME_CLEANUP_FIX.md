@@ -81,7 +81,14 @@ Passed:
 - Real signed-out `/dashboard`, `/inventory`, `/activity`, and `/household`:
   each redirected to sign-in.
 
-**Not verified / acceptance blocked:**
+**Initial verification blocker (subsequently resolved for navigation/security):**
+
+Later verified test credentials enabled real signed-in browser navigation,
+refresh, edit-dialog cancellation and account-switch tests, with zero console
+warnings/errors/pageerrors. Target-specific outsider API/RLS/mutation tests
+also passed. See `docs/M1_ACCEPTANCE_RESULTS.md` for current evidence and the
+remaining, separate M1 edge-case checklist. The paragraphs below preserve the
+initial verification limits; they are not the current blocker.
 
 The test browser had no authenticated session. The allowed disposable signup
 attempt received Supabase HTTP 429, `email rate limit exceeded`. No verification

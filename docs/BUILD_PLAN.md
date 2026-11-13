@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M1 partially verified. User manual tests passed for shared persistence, adjustment history and threshold detection; authenticated outsider security and other acceptance checks remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. M2 may start only after M1 acceptance. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M1 partially verified. User manual inventory tests and authenticated outsider API/RLS/write-denial checks passed. Other unchecked acceptance cases remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. M2 may start only after M1 acceptance. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -13,8 +13,8 @@
 ## M1 — Login, households and inventory (P0)
 Implementation note: frontend/API and migration have been authored. The owner subsequently verified shared inventory persistence using two separate accounts. Historical missing-table probe results are not the current acceptance status; the agent has not inspected privileged deployed schema. See `docs/M1_ACCEPTANCE_RESULTS.md` and `docs/SETUP.md`.
 
-- [ ] Scaffold React/TypeScript/Tailwind + secure backend.
-- [ ] Connect Supabase Auth using safe session handling.
+- [x] Scaffold React/TypeScript/Tailwind + secure backend (workspace typecheck and working UI/API verified).
+- [x] Connect Supabase Auth using safe session handling (real sign-in/sign-out, protected redirects and visible account-switch isolation verified).
 - [ ] Propose/apply Supabase SQL migrations; enable and test RLS.
 - [ ] Create/join households, 4 fictional demo roommates, private inventory.
 - [ ] Add/update consumption count, low-stock threshold and history.
@@ -78,3 +78,5 @@ Implementation note: frontend/API and migration have been authored. The owner su
 | 2026-11-13 | M1 acceptance | Recorded owner manual test and ran 20 live anonymous/invalid-session access probes | User verified shared 4-roll quantity, one low-stock item and James-attributed 8-roll reduction; all 20 agent probes denied access as expected | Signed-in outsider API/RLS/writes and remaining checklist still unverified; see `docs/M1_ACCEPTANCE_RESULTS.md` | M2 conditionally authorized only after M1 acceptance; purchases/payments disabled |
 | 2026-11-13 | M1 authenticated security attempt | Consumed securely supplied test credentials without logging values | Outsider verified sign-in HTTP 200 and local sign-out HTTP 204; member sign-in returned HTTP 400 | No household probes or inventory mutations performed; working member session required. Redacted results in `docs/M1_SECURITY_RESULTS.json` | M1 not accepted; M2 not started |
 | 2026-11-13 | M1 security retry | Retried after owner replaced member test credentials | Member sign-in still HTTP 400; outsider verified sign-in HTTP 200 and local sign-out HTTP 204 | Paused repeated login attempts; no household probes or inventory changes | M1 not accepted; purchases/payments disabled |
+| 2026-11-13 | M1 authenticated isolation | Completed target-specific API, direct Data API/RPC/table and integrity tests after password correction | All 33 recorded outcomes passed; member positive controls, outsider denial, unchanged existing inventory, fixture removal/history and session cleanup verified | Other unchecked M1 acceptance cases remain open; machine-readable evidence in `docs/M1_SECURITY_RESULTS.json` | Security gate passed; purchases/payments remain disabled |
+| 2026-11-13 | M1 signed-in browser regression | Exercised real member navigation, refreshes, Edit cancellation, sign-out and outsider account switch | Three cycles across all four pages plus refreshes passed; zero console warnings/errors/pageerrors; no previous household data after account switch | Invitation and inventory edge-case checklist remains partially unverified; no browser writes performed | Runtime/auth navigation regression passed; M1 remains open |
