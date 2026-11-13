@@ -79,6 +79,12 @@ development Supabase project:
 | Outsider test session local sign-out | HTTP 204 |
 | Target resolution, positive member control, outsider API/RLS/write-denial probes | **Not run**, because member sign-in failed |
 
+After the owner replaced the member credentials securely, the agent retried the
+same test. Member sign-in again returned HTTP 400; outsider verified sign-in
+again returned HTTP 200 and local sign-out returned HTTP 204. The run stopped
+before target resolution or any household mutation. Further automated login
+retries were paused rather than repeatedly requesting replacement credentials.
+
 No household queries, fixture creation, inventory changes, verification bypass,
 schema changes, password resets, or privileged authentication were performed
 in this authenticated test attempt. The HTTP 400 cause was not conclusively

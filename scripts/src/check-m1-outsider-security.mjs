@@ -38,8 +38,14 @@ async function login(prefix, label) {
   const r = await request(`${supabase}/auth/v1/token?grant_type=password`, null, 'POST', { email: email.trim(), password }, true);
   if (r.status !== 200) {
     const safeCodes = ['invalid_credentials', 'email_not_confirmed', 'user_banned', 'over_request_rate_limit', 'validation_failed', 'unexpected_failure'];
-    const providerCode = r.data?.code ?? r.data?.error_code;
-    const code = safeCodes.includes(providerCode) ? providerCode : 'unclassified_auth_error';
+    const providerCode = r.data?.code ?? r.data?.error_code ?? r.data?.error;
+    const description = r.data?.error_description;
+    // Some Auth deployments use the legacy OAuth error envelope. Classify only
+    // known static errors; never log raw provider text or credential values.
+    const legacyInvalidCredentials = providerCode === 'invalid_grant' &&
+      typeof description === 'string' && /^invalid login credentials\.?$/i.test(description.trim());
+    const code = safeCodes.includes(providerCode) ? providerCode :
+      legacyInvalidCredentials ? 'invalid_credentials' : 'unclassified_auth_error';
     const detail = `HTTP ${r.status}; ${code}`;
     report.results.push({ label: `${label} verified password sign-in`, result: 'BLOCKED', detail });
     console.log(`BLOCKED ${label} sign-in: ${detail}`);
