@@ -5,6 +5,7 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductOfferProductUrlType } from './productOfferProductUrlType';
 
 export interface ProductOffer {
   id: string;
@@ -15,9 +16,20 @@ export interface ProductOffer {
   listedPrice: string | null;
   /** @nullable */
   packDetails: string | null;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  packageQuantity: number | null;
+  /** @nullable */
+  packageUnit: string | null;
+  /** @nullable */
+  calculatedUnitPrice: string | null;
   providerDetails: string[];
   /** @nullable */
   availability: string | null;
   /** @nullable */
   productUrl: string | null;
+  /** @nullable */
+  productUrlType: ProductOfferProductUrlType;
 }

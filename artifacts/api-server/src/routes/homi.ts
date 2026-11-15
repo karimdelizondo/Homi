@@ -12,7 +12,11 @@ import {
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { demoHome } from "../lib/demo";
-import { searchSerpApiShopping } from "../lib/serpapi";
+import {
+  buildHouseholdProductQuery,
+  filterRelevantOffers,
+  searchSerpApiShopping,
+} from "../lib/serpapi";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -285,10 +289,14 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
     throw new HttpError(429, "Homi's 100-search monthly limit has been reached. No paid upgrade is enabled.", "SERPAPI_MONTHLY_LIMIT");
   }
 
-  const query = `${item.name} ${item.unit}`.trim().slice(0, 120);
+  const query = buildHouseholdProductQuery(item.name, item.unit);
   let offers;
   try {
-    offers = await searchSerpApiShopping(query, apiKey);
+    const providerOffers = await searchSerpApiShopping(query, apiKey, {
+      itemName: item.name,
+      itemUnit: item.unit,
+    });
+    offers = filterRelevantOffers(providerOffers, item.name);
   } catch (error) {
     // Do not expose provider responses or the API key. A failed provider
     // attempt still counts against Homi's cap to avoid unbounded retries.

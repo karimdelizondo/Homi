@@ -291,6 +291,8 @@ export const SearchProductOffersParams = zod.object({
 export const searchProductOffersResponseSearchesRemainingThisMonthMin = 0;
 export const searchProductOffersResponseSearchesRemainingThisMonthMax = 100;
 
+export const searchProductOffersResponseOffersItemPackageQuantityExclusiveMin = 0;
+
 
 
 export const SearchProductOffersResponse = zod.object({
@@ -303,9 +305,13 @@ export const SearchProductOffersResponse = zod.object({
   "retailer": zod.string().nullable(),
   "listedPrice": zod.string().nullable(),
   "packDetails": zod.string().nullable(),
+  "packageQuantity": zod.number().gt(searchProductOffersResponseOffersItemPackageQuantityExclusiveMin).nullable(),
+  "packageUnit": zod.string().nullable(),
+  "calculatedUnitPrice": zod.string().nullable(),
   "providerDetails": zod.array(zod.string()),
   "availability": zod.string().nullable(),
-  "productUrl": zod.string().url().nullable()
+  "productUrl": zod.string().url().nullable(),
+  "productUrlType": zod.union([zod.literal('google_shopping'),zod.literal('retailer'),zod.literal(null)]).nullable()
 }))
 })
 

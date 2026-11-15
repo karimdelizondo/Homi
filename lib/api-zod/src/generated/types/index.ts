@@ -28,5 +28,6 @@ export * from './itemUpdateCategory';
 export * from './member';
 export * from './memberRole';
 export * from './productOffer';
+export * from './productOfferProductUrlType';
 export * from './productOfferSearch';
 export * from './summary';

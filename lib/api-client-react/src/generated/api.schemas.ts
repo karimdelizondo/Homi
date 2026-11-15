@@ -202,6 +202,17 @@ export interface InventoryReview {
   recommendations: InventoryRecommendation[];
 }
 
+/**
+ * @nullable
+ */
+export type ProductOfferProductUrlType = typeof ProductOfferProductUrlType[keyof typeof ProductOfferProductUrlType] | null;
+
+
+export const ProductOfferProductUrlType = {
+  google_shopping: 'google_shopping',
+  retailer: 'retailer',
+} as const;
+
 export interface ProductOffer {
   id: string;
   title: string;
@@ -211,11 +222,22 @@ export interface ProductOffer {
   listedPrice: string | null;
   /** @nullable */
   packDetails: string | null;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  packageQuantity: number | null;
+  /** @nullable */
+  packageUnit: string | null;
+  /** @nullable */
+  calculatedUnitPrice: string | null;
   providerDetails: string[];
   /** @nullable */
   availability: string | null;
   /** @nullable */
   productUrl: string | null;
+  /** @nullable */
+  productUrlType: ProductOfferProductUrlType;
 }
 
 export interface ProductOfferSearch {

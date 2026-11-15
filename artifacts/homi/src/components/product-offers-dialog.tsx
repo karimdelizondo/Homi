@@ -36,7 +36,7 @@ export function ProductOffersDialog({
             Compare retailer offers
           </DialogTitle>
           <DialogDescription>
-            Search Google Shopping for {item.name} ({item.unit}). Only this button makes a SerpApi request.
+            Search Calgary-localized Canadian listings for {item.name}. Homi removes unrelated and incomplete results before showing offers.
           </DialogDescription>
         </DialogHeader>
 
@@ -78,25 +78,38 @@ export function ProductOffersDialog({
             </div>
 
             {result.offers.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-                No offers were returned for this search. Homi did not substitute mock prices.
+              <p data-testid="status-offers-empty" className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                No relevant, comparable offers were returned. Homi omits unrelated or incomplete listings and does not substitute mock prices.
               </p>
             ) : (
               <ol className="grid gap-3 sm:grid-cols-2">
                 {result.offers.map((offer, index) => (
-                  <li key={`${offer.id}-${index}`} className="flex flex-col rounded-2xl border border-border bg-card p-4">
+                  <li key={`${offer.id}-${index}`} data-testid={`card-product-offer-${offer.id}`} className="flex flex-col rounded-2xl border border-border bg-card p-4">
                     <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
-                      Google Shopping result {index + 1}
+                      Product listing {index + 1}
                     </p>
                     <h3 className="mt-1 font-medium">{offer.title}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">{offer.retailer ?? 'Store not identified by provider'}</p>
+                    <p className="mt-2 text-sm text-muted-foreground">{offer.retailer}</p>
                     <p className="mt-3 text-lg font-semibold">
-                      {offer.listedPrice ?? 'Price not supplied by provider'}
+                      {offer.listedPrice}
                     </p>
-                    {offer.packDetails ? (
-                      <p className="mt-1 text-xs text-muted-foreground">Pack details: {offer.packDetails}</p>
+                    {offer.packageQuantity && offer.packageUnit ? (
+                      <>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Listed package price for {offer.packageQuantity} {offer.packageUnit}
+                        </p>
+                        {offer.calculatedUnitPrice && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Calculated from listed price: {offer.calculatedUnitPrice} per {offer.packageUnit.replace(/s$/, '')}
+                          </p>
+                        )}
+                      </>
+                    ) : offer.packDetails ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Pack details: {offer.packDetails}. Unit price not calculated because a countable quantity was not confirmed.
+                      </p>
                     ) : (
-                      <p className="mt-1 text-xs text-muted-foreground">Pack size is not provided separately; check the provider’s title and listing.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Package quantity was not supplied clearly; unit price is unavailable.</p>
                     )}
                     {offer.availability && (
                       <p className="mt-2 text-xs text-muted-foreground">Provider-reported availability: {offer.availability}</p>
@@ -113,7 +126,8 @@ export function ProductOffersDialog({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Open listing <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        {offer.productUrlType === 'google_shopping' ? 'View listing and retailer offers' : 'Open retailer listing'}
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
                     )}
                   </li>
@@ -122,7 +136,7 @@ export function ProductOffersDialog({
             )}
 
             <p className="rounded-xl border border-border px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-              Prices, pack details, availability, and delivery are shown only when Google Shopping supplies them. Homi does not verify current stock, currency, taxes, shipping, or the final checkout total. Confirm details with the retailer; these results do not place an order.
+              Search targets Calgary, Alberta, Canada. Names, retailers, prices, package details, and links come from SerpApi; calculated per-unit prices use only a stated package count and the provider-listed price. Homi does not verify currency, current stock, taxes, shipping, or checkout totals. These results do not place an order.
             </p>
           </div>
         )}

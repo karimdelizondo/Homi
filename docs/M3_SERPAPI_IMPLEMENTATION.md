@@ -1,24 +1,31 @@
 # M3 product discovery — SerpApi
 
-**Status:** The development budget migration is applied. Shelf search is
-connected to Gemini's low-stock recommendations, and explicit empty-result
-payloads now display as no offers rather than a 503. The observed upstream
-query returned no listings. The one approved Google Shopping Light comparison
-returned listings, but its first result was unrelated to the household item,
-so the standard engine remains the default and no suitable offer is verified.
+**Status:** Product discovery is the only active M3 work. Homi now builds
+specific Canada-focused queries, filters unrelated/incomplete results, and
+shows provider-listed prices and retailers with honest package/unit pricing.
+The previous Light result was irrelevant; no further live search has run. One
+controlled standard Google Shopping search is waiting for owner approval.
 
 ## Scope delivered
 
 - The Shelf inventory item menu has a manual **Compare retailer offers** action.
 - The authenticated API verifies household membership and reads only the
   selected inventory item's name and unit before making a search.
-- Searches use Google Shopping through SerpApi, localized to Google Canada,
-  English, and Calgary. One click makes at most one provider request; there is
-  no polling, automatic retry, order, checkout, or payment behavior.
-- The results show the provider's product title, retailer, raw listed price,
-  any separately supplied pack details, provider notes/availability, listing
-  URL, and retrieval time. Missing fields stay missing. Homi does not convert
-  prices to CAD, calculate a delivered total, or independently verify stock.
+- Searches use SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
+  Calgary location. Known household staples get specific queries; toilet
+  paper uses `toilet tissue 12 pack 2 ply bathroom Canada`. One click makes at
+  most one provider request; there is no automatic retry.
+- Results must have a product title, retailer, provider-listed price, and HTTPS
+  product link. The relevance filter rejects holders, dispensers, empty rolls,
+  cardboard tubes, and craft materials (including the previously observed
+  French-language result). Incomplete or unrelated results are omitted.
+- The UI labels the listing price separately from a calculated per-unit price.
+  Homi calculates a unit price only when the provider listing states a
+  countable package quantity and a numeric extracted price. Otherwise the
+  package/unit price remains unavailable. Currency is not inferred.
+- Direct retailer links are used when supplied; otherwise the link is labeled
+  as a Google Shopping product page. Provider-supplied name, retailer, price,
+  quantity and links remain unverified for current stock and final checkout.
 - Gemini recommendation cards can open the offer dialog for the same inventory
   item and show the suggested restock amount. A roommate must still click Search;
   displaying an AI recommendation does not make a SerpApi request.
@@ -65,13 +72,14 @@ the dashboard response for the toilet-paper query: `google_shopping`,
 any results for this query.” The HTML preview was Google's “Sign in to
 continue” page.
 
-The parameters match the documented Canadian query configuration. This points
-to an upstream Google/SerpApi result-availability issue rather than a malformed
-Homi query, though the HTML sign-in challenge's root cause is not independently
-verified. Homi's earlier response handling incorrectly turned this explicit
-empty result into HTTP 503. It now returns an empty offer list; workspace
-fixture checks confirm the reported empty response produces zero offers. No
-household or inventory rows were changed.
+The Canadian localization parameters matched SerpApi's documented Google
+Shopping configuration. The previous query was only `Toilet paper rolls`,
+which was too broad to distinguish the consumable from accessories. The
+upstream sign-in page and explicit empty result also point to an availability
+issue, but the provider-side cause is not independently verified. Homi's old
+response handling incorrectly turned the explicit empty result into HTTP 503;
+it now returns an empty offer list. No household or inventory rows were
+changed.
 
 The approved one-call Light comparison returned HTTP 200, ten provider
 listings, and 96 Homi searches remaining. Its first result was for empty
@@ -80,16 +88,31 @@ return structured listings for this query, but does not establish relevance
 or a suitable replacement. Homi therefore retains `google_shopping` as its
 default and has made no further live calls.
 
-SerpApi documents `google_shopping_light` as a faster Google Shopping engine
-with the core product, source, price, and delivery fields but fewer rich
-details. Its release notes also record recent empty-result fixes (Oct. 13,
-2026); the standard engine has similar empty-result fixes (Sep. 25, 2026).
-This history means Light is not a guaranteed workaround for empty results or
-irrelevant listings. Do not switch engines or make another live call without
-owner approval.
+The official docs describe Light as faster with core listing fields; they do
+not establish a separate retailer catalog or a relevance advantage. Both
+engines return `shopping_results` with title, source, price and a
+`product_link`. The normal engine's docs demonstrate `location` and the
+Canadian `google_domain`, `gl`, and `hl` settings; the Light example also
+shows the domain, country and language parameters. The prior Light test
+returned an irrelevant result, so Homi does not use it by default.
+
+SerpApi's Google Product API needs a product ID from Shopping and would add a
+provider request for each product; it is not a replacement search engine.
+Walmart Search is retailer-specific, so it cannot provide a broad retailer
+comparison. Neither is being activated as a fallback. The proposed one-call
+test uses the standard, multi-retailer engine with the new specific query.
+
+Offline regression tests use the owner-reported saved Light result fragment
+and synthetic positive/negative examples; they do not make SerpApi requests.
+All six pass, including query/localization, French cardboard-tube exclusion,
+complete-offer filtering, and unit-price suppression when quantity is absent.
+The controlled live search has not been run.
 Official references:
 
 - https://serpapi.com/google-shopping-light-api
+- https://serpapi.com/shopping-results
+- https://serpapi.com/google-product-api
+- https://serpapi.com/walmart-search-api
 - https://serpapi.com/google-shopping-api/release-notes
 - https://serpapi.com/google-shopping-light-api/release-notes
 
