@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { InventoryAgent } from '@/components/inventory-agent';
 
 const SUGGESTED: ItemInput[] = [
   { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },
@@ -49,6 +50,7 @@ export default function Inventory() {
       <PageHead eyebrow="The shared shelf" title="Shelf">
         <Button data-testid="button-add-item" className="rounded-full" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" />Add essential</Button>
       </PageHead>
+      {hid && <div className="mb-8"><InventoryAgent householdId={hid} /></div>}
       {inv.isLoading ? <SkeletonRows n={4} /> : inv.error ? <ErrorPanel error={inv.error} onRetry={() => void inv.refetch()} />
         : inv.data && inv.data.length === 0 ? <EmptyStart hid={hid} onCustom={() => { setEditing(null); setFormOpen(true); }} />
         : (

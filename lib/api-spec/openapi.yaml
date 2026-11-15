@@ -86,6 +86,19 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Member" }
+  /households/{householdId}/ai/inventory-review:
+    post:
+      operationId: runInventoryReview
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: AI-generated stock explanations and replenishment guidance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InventoryReview" }
+        "429":
+          description: Daily project AI request limit reached
   /households/{householdId}/summary:
     get:
       operationId: getSummary
@@ -292,6 +305,25 @@ components:
         updatedAt: { type: string }
         source: { type: string }
         version: { type: integer }
+    InventoryRecommendation:
+      type: object
+      required: [itemId, itemName, explanation, recommendedAdd, reorderWithinDays]
+      properties:
+        itemId: { type: string, format: uuid }
+        itemName: { type: string }
+        explanation: { type: string }
+        recommendedAdd: { type: ["number", "null"], minimum: 0, maximum: 100000 }
+        reorderWithinDays: { type: ["integer", "null"], minimum: 0, maximum: 30 }
+    InventoryReview:
+      type: object
+      required: [model, generatedAt, remainingRequestsToday, recommendations]
+      properties:
+        model: { type: string }
+        generatedAt: { type: string, format: date-time }
+        remainingRequestsToday: { type: integer, minimum: 0, maximum: 20 }
+        recommendations:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryRecommendation" }
     ConsumptionInput:
       type: object
       required: [amount, idempotencyKey]

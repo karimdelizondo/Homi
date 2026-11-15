@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M1 only. Preserve prior manual/security successes. The concurrent-edit timeout is corrected and verified through three two-account API races and direct stale RPC tests; no lost or duplicate changes were observed. Isolated invitation issuance/redemption/replay passed. Invitation expiry/capacity and create-retry protection remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. Do not start M2. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 implementation underway. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. M2 uses Google Gemini free-tier `gemini-3.5-flash-lite`, server-side Replit Secret, and an app-wide 20-request/day cap. Purchases/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -23,9 +23,13 @@ Implementation note: frontend/API and migration have been authored. The owner su
 
 **Acceptance:** Two authenticated demo users access their own shared household; outsider is denied; inventory updates persist.
 
-## M2 — Real Gemini + deterministic workflow (P0)
-- [ ] Configure Gemini server-side key via Replit Secrets (never source).
-- [ ] Test one supported Gemini model and handle rate limits/unavailable quota.
+## M2 — Gemini inventory guidance (P0)
+- [x] Configure Gemini server-side key via Replit Secrets (never source).
+- [x] Select verified free-tier Gemini 3.5 Flash-Lite; no paid-model fallback.
+- [x] Build database-enforced project-wide 20-request/day limit (migration pending).
+- [x] Add threshold explanations and stock-based replenishment guidance.
+- [x] Show recommendations in Overview and Shelf.
+- [ ] Apply quota migration; verify live Gemini response and daily cap.
 - [ ] Create structured agent interfaces for Inventory, Purchasing, Finance.
 - [ ] Threshold restock logic with Gemini explanations; one active request per item.
 - [ ] Deterministic CAD split and budget/approval checks.

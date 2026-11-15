@@ -33,6 +33,7 @@ import type {
   HouseholdInput,
   InventoryEvent,
   InventoryItem,
+  InventoryReview,
   Invite,
   InviteInput,
   ItemCreationInput,
@@ -679,6 +680,74 @@ export function useListMembers<TData = Awaited<ReturnType<typeof listMembers>>, 
 
 
 
+
+export const getRunInventoryReviewUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/ai/inventory-review`
+}
+
+export const runInventoryReview = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<InventoryReview> => {
+
+  return customFetch<InventoryReview>(getRunInventoryReviewUrl(householdId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunInventoryReviewMutationKey = () => ['runInventoryReview'] as const;
+
+export const getRunInventoryReviewMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runInventoryReview>>, TError,RunInventoryReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runInventoryReview>>, TError,RunInventoryReviewMutationVariables, TContext> => {
+
+const mutationKey = getRunInventoryReviewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runInventoryReview>>, RunInventoryReviewMutationVariables> = (props) => {
+          const {householdId} = props ?? {};
+
+          return  runInventoryReview(householdId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunInventoryReviewMutationResult = NonNullable<Awaited<ReturnType<typeof runInventoryReview>>>
+
+    export type RunInventoryReviewMutationError = ErrorType<void>
+    export type RunInventoryReviewMutationVariables = {householdId: string}
+
+    export const useRunInventoryReview = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runInventoryReview>>, TError,RunInventoryReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runInventoryReview>>,
+        TError,
+        RunInventoryReviewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRunInventoryReviewMutationOptions(options), queryClient);
+    }
 
 export const getGetSummaryUrl = (householdId: string,) => {
 

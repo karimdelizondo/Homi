@@ -7,10 +7,11 @@ import {
   ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
   JoinHouseholdResponse, CreateInviteResponse, ListMembersResponse, GetSummaryResponse,
   ListInventoryResponse, CreateItemResponse, UpdateItemResponse, ConsumeItemResponse,
-  ListActivityResponse, GetDemoResponse,
+  ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse,
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { demoHome } from "../lib/demo";
+import { z } from "zod";
 
 const router: IRouter = Router();
 router.use((_req, res, next) => {
@@ -104,6 +105,105 @@ router.get("/households/:householdId/summary", async (req, res): Promise<void> =
   const lowStock = rows.filter(r => Number(r.quantity) > 0 && (r.running_low || Number(r.quantity) <= Number(r.low_threshold))).length;
   res.json(GetSummaryResponse.parse({ totalItems: rows.length, lowStock, outOfStock,
     healthyStock: rows.length - lowStock - outOfStock, memberCount: members.count ?? 0 }));
+});
+const RecommendationSchema = z.object({
+  itemId: z.string().uuid(),
+  explanation: z.string().min(1).max(320),
+  recommendedAdd: z.number().min(0).max(100000).nullable(),
+  reorderWithinDays: z.number().int().min(0).max(30).nullable(),
+});
+const ReviewSchema = z.object({
+  recommendations: z.array(RecommendationSchema).max(200),
+});
+
+router.post("/households/:householdId/ai/inventory-review", async (req, res): Promise<void> => {
+  const { householdId } = parse(GetSummaryParams, req.params);
+  const auth = await authenticate(req);
+  await requireMember(auth, householdId);
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) throw new HttpError(503, "Gemini is not configured yet.", "AI_NOT_CONFIGURED");
+
+  const [{ data: rows, error: itemError }, { data: events, error: eventError }] = await Promise.all([
+    auth.db.from("inventory_items").select("id,name,category,quantity,unit,low_threshold,running_low")
+      .eq("household_id", householdId).order("name").limit(200),
+    auth.db.from("inventory_events").select("item_id,delta,created_at")
+      .eq("household_id", householdId).eq("event_type", "consumed")
+      .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
+      .order("created_at", { ascending: false }).limit(2000),
+  ]);
+  checkDb(itemError); checkDb(eventError);
+  const items = rows ?? [];
+  const lowItems = items.filter(item =>
+    Number(item.quantity) === 0 || item.running_low || Number(item.quantity) <= Number(item.low_threshold)
+  );
+  if (!lowItems.length) {
+    const { data: remaining, error: remainingError } = await auth.db.rpc(
+      "homi_get_ai_requests_remaining", { p_household_id: householdId },
+    );
+    checkDb(remainingError);
+    res.json(RunInventoryReviewResponse.parse({
+      model: "gemini-3.5-flash-lite", generatedAt: new Date().toISOString(),
+      remainingRequestsToday: Number(remaining), recommendations: [],
+    }));
+    return;
+  }
+
+  const { data: reserved, error: reserveError } = await auth.db.rpc(
+    "homi_reserve_ai_request", { p_household_id: householdId },
+  );
+  checkDb(reserveError);
+  const used = Number(reserved);
+  if (!Number.isInteger(used) || used < 1) throw new HttpError(429, "Today's shared AI request limit has been reached.", "AI_DAILY_LIMIT");
+
+  const recentUse = new Map<string, number>();
+  for (const event of events ?? []) {
+    recentUse.set(event.item_id, (recentUse.get(event.item_id) ?? 0) + Math.abs(Number(event.delta)));
+  }
+  const signals = lowItems.map(item => {
+    const dailyUse = (recentUse.get(item.id) ?? 0) / 30;
+    const quantity = Number(item.quantity), threshold = Number(item.low_threshold);
+    return {
+      itemId: item.id, name: item.name, category: item.category,
+      quantity, unit: item.unit, lowThreshold: threshold, markedRunningLow: item.running_low,
+      observedAverageUsePerDay: dailyUse ? Number(dailyUse.toFixed(3)) : null,
+      estimatedDaysUntilThreshold: dailyUse ? Number(Math.max(0, (quantity - threshold) / dailyUse).toFixed(1)) : null,
+    };
+  });
+  const prompt = `You are Homi's inventory analyst. Give practical, cautious replenishment guidance from the supplied JSON only. Do not invent household size, costs, schedules, or consumption. For each item, explain why stock needs attention. recommendedAdd is the additional amount to replenish, in the item's stated unit; use a non-negative number only when recent-use evidence supports it, otherwise null. reorderWithinDays is 0–30 only when evidence supports timing, otherwise null. Return JSON exactly as {"recommendations":[{"itemId":"...","explanation":"...","recommendedAdd":null,"reorderWithinDays":null}]}. Include each supplied itemId exactly once.\nInventory signals:\n${JSON.stringify(signals)}`;
+  let providerResponse: Response;
+  try {
+    providerResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192, temperature: 0.2 },
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new HttpError(502, "Gemini could not be reached. The request counted toward today's cap.", "AI_UNAVAILABLE");
+  }
+  if (!providerResponse.ok) {
+    throw new HttpError(502, "Gemini did not complete the request. The request counted toward today's cap.", "AI_UNAVAILABLE");
+  }
+  const payload: any = await providerResponse.json().catch(() => null);
+  const text = payload?.candidates?.[0]?.content?.parts?.find((part: any) => typeof part.text === "string")?.text;
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { throw new HttpError(502, "Gemini returned an unreadable recommendation. Try again later.", "AI_INVALID_RESPONSE"); }
+  const checked = ReviewSchema.safeParse(parsed);
+  const validIds = new Set(lowItems.map(item => item.id));
+  if (!checked.success || checked.data.recommendations.length !== validIds.size ||
+    new Set(checked.data.recommendations.map(item => item.itemId)).size !== validIds.size ||
+    checked.data.recommendations.some(item => !validIds.has(item.itemId))) {
+    throw new HttpError(502, "Gemini returned incomplete inventory guidance. Try again later.", "AI_INVALID_RESPONSE");
+  }
+  const named = new Map(lowItems.map(item => [item.id, item.name]));
+  res.json(RunInventoryReviewResponse.parse({
+    model: "gemini-3.5-flash-lite", generatedAt: new Date().toISOString(),
+    remainingRequestsToday: Math.max(0, 20 - used),
+    recommendations: checked.data.recommendations.map(item => ({ ...item, itemName: named.get(item.itemId) })),
+  }));
 });
 router.get("/households/:householdId/inventory", async (req, res): Promise<void> => {
   const { householdId } = parse(ListInventoryParams, req.params);

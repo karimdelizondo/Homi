@@ -1,12 +1,12 @@
 # Homi — Decision Register
 
-**Updated:** 2026-11-13 · **Scope:** Product-level selections confirmed by project owner in conversation; final service terms/technical viability still require testing.
+**Updated:** 2026-11-15 · **Scope:** Product-level selections confirmed by project owner in conversation; final service terms/technical viability still require testing.
 
 | Decision | Chosen | Confirmation / limitation |
 |---|---|---|
 | Primary development and preview | Replit Agent / Replit | Selected; project files not yet uploaded |
 | Frontend/backend baseline | React, TypeScript, Tailwind; Node/Express | Implementation proposal, subject to bounded review |
-| Runtime AI (3 logical roles) | Google Gemini API | Selected; exact model TBD |
+| Runtime AI (M2 inventory analysis) | Google Gemini API via server-side `GEMINI_API_KEY` Replit Secret | Owner-approved. `gemini-3.5-flash-lite` is listed at zero input/output price on Google's Free tier as of 2026-11-15. Project-wide daily cap: 20. No paid-tier fallback. Free-tier prompt data may be used by Google to improve products. |
 | Data storage | Supabase PostgreSQL / Data API | Selected; project exists |
 | User authentication | Supabase Auth | Selected |
 | Test payment processing | Stripe Sandbox | Selected; no live charges or pooled settlement |
@@ -34,7 +34,7 @@
 ### Approved M1 defaults
 The owner approved starting M1 with CAD, equal splits, admin-only future purchase approval, 24-hour single-use invitations, and mock-only checkout. Approval does not authorize later milestones, paid API usage, destructive database changes, publication, or real commerce.
 
-### Conditional M2 authorization
-The owner subsequently authorized proceeding to M2 once **all M1 acceptance criteria are satisfied**. This condition is not yet met. Gemini remains the selected provider; the exact model and budget/quota still require confirmation against the recorded configuration. Real purchases and payments must remain disabled. This does not authorize new paid services, publication, or bypassing remaining security tests.
+### Owner-deferred M1 checks and M2 authorization
+On 2026-11-15, the owner explicitly deferred invitation expiry and five-member capacity testing as outstanding limitations, not passing results, and directed work to proceed with M2. This supersedes the earlier M1 gate. Gemini use is limited to the Google Free-tier `gemini-3.5-flash-lite` model, with an app-enforced maximum of 20 requests per UTC day across Homi's shared Supabase project. The owner supplied `GEMINI_API_KEY` through Replit Secrets. No paid AI, purchases, payments, publication, or live checkout is authorized.
 
 Log: date, proposer/approver, feature/vendor, reason, alternatives, impact, and new acceptance tests. Current document is a decision summary, not proof that any live connection was tested.

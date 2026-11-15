@@ -91,6 +91,35 @@ export const ListMembersResponseItem = zod.object({
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
 
 
+export const RunInventoryReviewParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const runInventoryReviewResponseRemainingRequestsTodayMin = 0;
+export const runInventoryReviewResponseRemainingRequestsTodayMax = 20;
+
+export const runInventoryReviewResponseRecommendationsItemRecommendedAddMin = 0;
+export const runInventoryReviewResponseRecommendationsItemRecommendedAddMax = 100000;
+
+export const runInventoryReviewResponseRecommendationsItemReorderWithinDaysMin = 0;
+export const runInventoryReviewResponseRecommendationsItemReorderWithinDaysMax = 30;
+
+
+
+export const RunInventoryReviewResponse = zod.object({
+  "model": zod.string(),
+  "generatedAt": zod.coerce.date(),
+  "remainingRequestsToday": zod.number().int().min(runInventoryReviewResponseRemainingRequestsTodayMin).max(runInventoryReviewResponseRemainingRequestsTodayMax),
+  "recommendations": zod.array(zod.object({
+  "itemId": zod.string().uuid(),
+  "itemName": zod.string(),
+  "explanation": zod.string(),
+  "recommendedAdd": zod.number().min(runInventoryReviewResponseRecommendationsItemRecommendedAddMin).max(runInventoryReviewResponseRecommendationsItemRecommendedAddMax).nullable(),
+  "reorderWithinDays": zod.number().int().min(runInventoryReviewResponseRecommendationsItemReorderWithinDaysMin).max(runInventoryReviewResponseRecommendationsItemReorderWithinDaysMax).nullable()
+}))
+})
+
+
 export const GetSummaryParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

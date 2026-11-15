@@ -24,7 +24,7 @@ export function publicConfig() {
     supabasePublishableKey: configured ? key : "",
     configured,
     livePurchasingEnabled: false,
-    milestone: "M1",
+    milestone: "M2",
   };
 }
 

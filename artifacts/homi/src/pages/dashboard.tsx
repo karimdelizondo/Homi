@@ -6,6 +6,7 @@ import { usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
 import { SummaryBoard, ActivityList } from '@/components/views';
 import { Button } from '@/components/ui/button';
+import { InventoryAgent } from '@/components/inventory-agent';
 
 const POLL = { refetchInterval: 20000, refetchOnWindowFocus: true } as const;
 
@@ -23,6 +24,7 @@ export default function Dashboard() {
       <PageHead eyebrow={`${greet} at ${current?.name ?? 'home'}`} title="How's the shelf?">
         <Button asChild variant="outline" className="rounded-full"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
+      {hid && <div className="mb-8"><InventoryAgent householdId={hid} /></div>}
       {sum.isLoading ? <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
         : sum.error ? <ErrorPanel error={sum.error} onRetry={() => void sum.refetch()} />
         : sum.data && (sum.data.totalItems === 0
@@ -37,7 +39,7 @@ export default function Dashboard() {
           : !act.data?.length ? <p className="text-sm text-muted-foreground">No activity yet. It fills in as people add and use things.</p>
           : <ActivityList events={act.data.slice(0, 6)} />}
       </section>
-      <p className="mt-12 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">Milestone 1: shared stock only. Purchasing, cost splitting and suggestions are not available yet, and nothing here spends money.</p>
+      <p className="mt-12 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">AI can explain stock patterns and suggest replenishment. Purchases, payments, and cost splitting remain disabled; nothing here spends money.</p>
     </>
   );
 }

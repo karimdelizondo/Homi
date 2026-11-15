@@ -50,7 +50,11 @@ pnpm run typecheck
 
 After migration, an unauthenticated direct table query may return permission denied rather than rows; that's expected. Do not loosen grants to make an anonymous probe read private data.
 
-## 5. Manual M1 acceptance checklist — partially verified
+## 5. Manual M1 acceptance checklist — core passed; two tests deferred
+
+Owner decision (2026-11-15): invitation expiry and five-member capacity checks
+are untested and deferred, not passed. Continue with M2 under this documented
+limitation. See `docs/M1_ACCEPTANCE_RESULTS.md`.
 
 Recorded results and evidence limits: `docs/M1_ACCEPTANCE_RESULTS.md`.
 The owner's two-account adjustment test passed; unchecked items below still

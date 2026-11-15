@@ -1,6 +1,6 @@
 # Homi — Product Requirements Document
 
-**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** Approved provider selections; implementation not started · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
+**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** Approved; M2 inventory-agent implementation underway as of 2026-11-15; live Gemini verification awaits daily-limit migration · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
 
 > **Product promise:** Shared household essentials without one roommate becoming the designated buyer, bookkeeper, and reminder system.
 >
@@ -195,8 +195,10 @@ Every route requires a validated Supabase session and scoped household membershi
 ## 9. Explicit MVP exclusions and deferred decisions
 
 - **Not in MVP:** real retailer purchases, unattended live agent payment, custody/pooling of roommate money, merchant contracts, native iOS/Android app, closed-app push/SMS, price or stock guarantees, computer vision inventory, enterprise-level inventory analytics.
-- **Deferred / verify before integrating:** exact Gemini model and account quotas; SerpApi Canadian data quality and refresh budget; Crossmint permitted retailers in Calgary, eligible developer access, stable API, pricing and staging/test environment; whether Stripe/Crossmint can support future approved funds flows legally; native push provider if future app requires it.
+- **Deferred / verify before integrating:** SerpApi Canadian data quality and refresh budget; Crossmint permitted retailers in Calgary, eligible developer access, stable API, pricing and staging/test environment; whether Stripe/Crossmint can support future approved funds flows legally; native push provider if future app requires it.
 - **Replit Agent must not resolve these by inventing unsupported API features** or silently creating accounts/activating billing.
+- **M1 limitation accepted by owner (2026-11-15):** invitation-expiry and five-member-capacity tests remain untested; these are explicitly deferred, not marked as passed.
+- **M2 AI constraint:** Gemini `gemini-3.5-flash-lite` only, Google Free tier, server-side `GEMINI_API_KEY`, 20 calls/day across Homi. Google Free-tier prompts may be used to improve Google's products; send only minimal inventory signals. Paid fallback is disabled.
 
 ## 10. Milestones, evidence, and course submission
 

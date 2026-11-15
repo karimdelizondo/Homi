@@ -16,6 +16,8 @@ export * from './householdInput';
 export * from './householdRole';
 export * from './inventoryEvent';
 export * from './inventoryItem';
+export * from './inventoryRecommendation';
+export * from './inventoryReview';
 export * from './invite';
 export * from './inviteInput';
 export * from './itemCreationInput';

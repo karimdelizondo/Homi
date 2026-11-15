@@ -2,9 +2,11 @@
 
 Updated: 2026-11-13
 
-**Status: requested outsider security checks passed; overall M1 acceptance
-remains open for unchecked cases.** M2 is conditionally authorized only after
-all M1 acceptance criteria pass. Real purchasing and payments remain disabled.
+**Status: core M1 acceptance tests passed; invitation expiry and the five-member
+capacity checks are explicitly deferred by the owner and remain untested.**
+The owner has chosen to proceed with M2 despite those documented limitations.
+They are not represented as passed tests. Real purchasing and payments remain
+disabled.
 
 ## User-performed manual test — passed
 
@@ -414,15 +416,14 @@ access. The browser tester used a restricted-permission temporary credential
 transfer file and confirmed its deletion; no credential values were included
 in reports or screenshots.
 
-### Still unverified
+### Owner-deferred limitations
 
-The manual result above does not automatically complete the full checklist in
-`docs/SETUP.md`. Invitation reuse/expiry/admin restrictions and capacity races,
-full create/edit/flag/consume/delete behavior, invalid inputs, stale edit
-conflicts and consume idempotency still need recorded evidence. Retained deletion
-history, direct-write restrictions, signed-in navigation and visible cache
-clearing are now verified. Runtime cleanup investigation evidence is in
-`docs/M1_RUNTIME_CLEANUP_FIX.md`.
+The owner explicitly deferred invitation expiration and five-member household
+capacity verification. They remain untested and are not acceptance passes.
+Invitation issuance, member redemption, redeemed-token replay rejection, and
+non-admin denial have separate recorded results above. Core inventory CRUD,
+invalid-input, idempotency, concurrency, shared persistence, outsider security
+and runtime cleanup results are recorded in their respective sections.
 
 ## Commerce and M2
 
@@ -430,7 +431,7 @@ Confirmed `DISABLE_LIVE_PURCHASING=true` in runtime configuration; backend
 `livePurchasingEnabled` remains hardcoded false. No payment or checkout service
 was enabled or called.
 
-The owner conditionally authorized proceeding to M2 **after M1 acceptance**.
-Gemini is the selected provider, but the recorded decisions still say the exact
-model is TBD and budget/quota verification is unresolved. No model, paid quota,
-or credentials have been assumed. M2 has not started.
+The owner subsequently requested proceeding to M2 while explicitly deferring
+invitation expiry and five-member capacity checks. These remain limitations,
+not passed tests. This decision supersedes the earlier conditional M2 gate.
+Real purchases and payments remain disabled.

@@ -10,9 +10,9 @@ Homi helps 2–5 Calgary roommates track shared household essentials without ass
 
 ## Approved scope
 The owner approved M1 only: Supabase login, households/invitations, and persistent inventory.
-Continue exclusively with M1 acceptance before M2. Preserve recorded passing results and do not unnecessarily repeat them. The owner wants direct completion of this work, not additional task plans.
+The owner explicitly deferred M1 invitation-expiry and five-member-capacity tests as limitations (not passes) and authorized proceeding with M2. Preserve all existing M1 results. Do not create additional project task plans.
 Approved defaults: equal splits, admin-only future purchase approval, CAD, single-use 24-hour invitations, mock-only checkout.
-The owner conditionally approved M2 only after all M1 acceptance criteria pass; that gate remains open. Do not enable optional paid integrations without approval. No live purchases, charges, real cards, money pooling, or deployment/publication without separate approval.
+M2 is authorized: use the owner-supplied `GEMINI_API_KEY` Replit Secret and free-tier model only, with an app-enforced project-wide cap of 20 Gemini requests per UTC day. The Google free-tier usage terms allow prompt data to be used to improve Google products; minimize data sent and disclose this in the UI. Never add a paid-model fallback or enable paid billing. No live purchases, charges, real cards, money pooling, Stripe, Crossmint, or publication without separate approval.
 
 ## Stack and constraints
 - React/TypeScript/Tailwind in `artifacts/homi`; Node/Express in `artifacts/api-server`.
@@ -23,7 +23,8 @@ The owner conditionally approved M2 only after all M1 acceptance criteria pass; 
 - Supabase is external: publishing this app does **not** apply Supabase SQL. Never automatically migrate on app startup.
 - Migration: `supabase/migrations/001_homi_m1.sql`. Prepared but not automatically applied. The publishable key cannot inspect privileged database structure or run DDL. Confirm intended development project and review existing objects before applying.
 - `/demo` is a read-only fictional sample, never an auth bypass or error fallback. Actual homes start empty; no fabricated signed-in roommates.
-- Runtime Gemini roles, SerpApi, Stripe test, Realtime notifications, and Cron belong to later milestones. Crossmint remains prospective and disabled.
+- Gemini inventory review is M2: `gemini-3.5-flash-lite` via server-side `GEMINI_API_KEY`. Keep Google's project on the Free tier; Supabase caps usage at 20 requests per UTC day across Homi. No paid fallback. Free-tier prompts may be used by Google to improve products, so send only minimal stock facts.
+- SerpApi, Stripe test, Realtime notifications, and Cron remain later milestones. Crossmint remains prospective and disabled.
 - `livePurchasingEnabled` is hard-disabled server-side in M1. `DISABLE_LIVE_PURCHASING=true` remains a required guard for future adapters.
 
 ## Run and operate

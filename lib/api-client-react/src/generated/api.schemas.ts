@@ -168,6 +168,35 @@ export interface InventoryItem {
   version: number;
 }
 
+export interface InventoryRecommendation {
+  itemId: string;
+  itemName: string;
+  explanation: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     * @nullable
+     */
+  recommendedAdd: number | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     * @nullable
+     */
+  reorderWithinDays: number | null;
+}
+
+export interface InventoryReview {
+  model: string;
+  generatedAt: string;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  remainingRequestsToday: number;
+  recommendations: InventoryRecommendation[];
+}
+
 export interface ConsumptionInput {
   /**
      * @maximum 100000
