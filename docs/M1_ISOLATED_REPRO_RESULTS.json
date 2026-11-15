@@ -1,0 +1,196 @@
+{
+  "startedAt": "2026-11-15T04:07:45.179Z",
+  "household": "4bcffe94-0efd-4fe4-af19-54b6a02b582a",
+  "requests": [
+    {
+      "label": "Sign-in ADMIN",
+      "at": "2026-11-15T04:07:45.181Z",
+      "elapsedMs": 958,
+      "status": 200,
+      "code": null,
+      "requestId": "01a1dd63-c3c2-7d27-bec0-32baa8c39f8e"
+    },
+    {
+      "label": "Sign-in MEMBER",
+      "at": "2026-11-15T04:07:46.142Z",
+      "elapsedMs": 195,
+      "status": 200,
+      "code": null,
+      "requestId": "01a1dd63-c6ef-7eb2-abe4-bd1a514ea6ee"
+    },
+    {
+      "label": "Sign-in OUTSIDER",
+      "at": "2026-11-15T04:07:46.337Z",
+      "elapsedMs": 388,
+      "status": 200,
+      "code": null,
+      "requestId": "01a1dd63-c7b0-7daa-842b-a9c093079b88"
+    },
+    {
+      "label": "Create isolated household",
+      "at": "2026-11-15T04:07:46.726Z",
+      "elapsedMs": 1042,
+      "status": 201,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Admin invitation issuance",
+      "at": "2026-11-15T04:07:47.768Z",
+      "elapsedMs": 413,
+      "status": 201,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Isolated invitation redemption",
+      "at": "2026-11-15T04:07:48.181Z",
+      "elapsedMs": 262,
+      "status": 200,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Redeemed invitation replay by third account",
+      "at": "2026-11-15T04:07:48.443Z",
+      "elapsedMs": 289,
+      "status": 400,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Fixture create",
+      "at": "2026-11-15T04:07:48.732Z",
+      "elapsedMs": 244,
+      "status": 201,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Repeat identical create",
+      "at": "2026-11-15T04:07:48.976Z",
+      "elapsedMs": 239,
+      "status": 201,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Concurrent edit 7",
+      "at": "2026-11-15T04:07:49.215Z",
+      "elapsedMs": 257,
+      "status": 200,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Concurrent edit 9",
+      "at": "2026-11-15T04:07:49.215Z",
+      "elapsedMs": 15002,
+      "error": "TimeoutError"
+    },
+    {
+      "label": "Read after concurrent edits",
+      "at": "2026-11-15T04:08:04.218Z",
+      "elapsedMs": 852,
+      "status": 200,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Sequential stale edit direct RPC",
+      "at": "2026-11-15T04:08:05.071Z",
+      "elapsedMs": 15001,
+      "error": "TimeoutError"
+    },
+    {
+      "label": "Fixture audit read",
+      "at": "2026-11-15T04:08:20.072Z",
+      "elapsedMs": 248,
+      "status": 200,
+      "code": null,
+      "requestId": "01a1dd64-4b98-7deb-babc-148bba2838b1"
+    },
+    {
+      "label": "Remove disposable item",
+      "at": "2026-11-15T04:08:20.320Z",
+      "elapsedMs": 508,
+      "status": 204,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Remove disposable item",
+      "at": "2026-11-15T04:08:20.828Z",
+      "elapsedMs": 242,
+      "status": 204,
+      "code": null,
+      "requestId": null
+    },
+    {
+      "label": "Local test sign-out",
+      "at": "2026-11-15T04:08:21.070Z",
+      "elapsedMs": 177,
+      "status": 204,
+      "code": null,
+      "requestId": "01a1dd64-4f7f-7b05-9f0a-d1c37fbb664f"
+    },
+    {
+      "label": "Local test sign-out",
+      "at": "2026-11-15T04:08:21.247Z",
+      "elapsedMs": 322,
+      "status": 204,
+      "code": null,
+      "requestId": "01a1dd64-5032-7e6f-9d06-99067cdfc249"
+    },
+    {
+      "label": "Local test sign-out",
+      "at": "2026-11-15T04:08:21.569Z",
+      "elapsedMs": 270,
+      "status": 204,
+      "code": null,
+      "requestId": "01a1dd64-514e-7a60-9986-008eb82dd66f"
+    }
+  ],
+  "results": [
+    {
+      "label": "Isolated invitation redemption",
+      "result": "PASS"
+    },
+    {
+      "label": "Redeemed invitation rejected",
+      "result": "PASS"
+    },
+    {
+      "label": "Repeated creation does not duplicate item",
+      "result": "FAIL"
+    },
+    {
+      "label": "Stale version returns promptly",
+      "result": "FAIL"
+    },
+    {
+      "label": "Disposable item removed",
+      "result": "PASS"
+    },
+    {
+      "label": "Disposable item removed",
+      "result": "PASS"
+    }
+  ],
+  "fixtureState": {
+    "quantity": 7,
+    "version": 2
+  },
+  "fixtureEvents": [
+    {
+      "event_type": "created",
+      "delta": 12
+    },
+    {
+      "event_type": "updated",
+      "delta": -5
+    }
+  ],
+  "finishedAt": "2026-11-15T04:08:21.839Z",
+  "cleanup": "Isolated household, test memberships and audit history retained; no deletion endpoint exists. Existing households never targeted."
+}

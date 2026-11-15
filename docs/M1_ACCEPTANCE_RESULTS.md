@@ -152,6 +152,41 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Fresh isolated reproduction — 2026-11-15 04:07–04:09 UTC
+
+Evidence: `M1_ISOLATED_REPRO_RESULTS.json`; reproducible script:
+`scripts/src/reproduce-m1-isolated.mjs`.
+
+Only a newly created test household was targeted. No existing household,
+membership or inventory was queried or mutated by this reproduction.
+Both disposable inventory items were deleted. The isolated household,
+its two test memberships, redeemed invitation and audit history remain:
+the application has no household deletion endpoint. Cleanup must target
+only this test household, never real household records.
+
+- Admin issued an invitation (201), member redeemed it (200), and a third
+  account's replay of the same token was rejected (400). These close the
+  admin-issuance and redeemed-token replay cases for this isolated scenario.
+- Sending the identical item-create payload twice produced two distinct
+  items (both 201): the missing creation retry protection is now reproduced,
+  not merely inferred from source. No creation fix is deployed yet.
+- Two edits of the same fixture/version: one returned 200 in 257 ms;
+  the competing request timed out at 15 seconds.
+- A subsequent, **non-concurrent**, stale-version request sent directly to
+  Supabase RPC also timed out at 15 seconds. Thus simultaneous application
+  requests are not necessary to reproduce the symptom. It is associated
+  with the stale-version rejection path; the exact infrastructure/database
+  cause remains unconfirmed.
+- API logs corroborated a successful PATCH and an aborted PATCH. A separate
+  rate-limiter proxy-header warning was observed; it cannot explain the direct
+  Supabase RPC timeout and has not been treated as its root cause.
+
+Database log access is not available through the publishable client. The
+owner must capture fresh PostgreSQL/API logs for the stated UTC interval
+before they expire. No speculative schema/security changes were applied.
+Expiry and capacity tests remain unexecuted. M1 remains open; M2 and commerce
+remain disabled.
+
 ### Owner-supplied read-only diagnostics — 2026-11-15
 
 Export captured at 01:52:21 UTC confirms the deployed update RPC locks the
