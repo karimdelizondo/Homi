@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Minus, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Minus, MoreHorizontal, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import {
   useCreateItem, useUpdateItem, useDeleteItem, useConsumeItem,
   getListInventoryQueryKey, getGetSummaryQueryKey, getListActivityQueryKey,
@@ -35,11 +35,12 @@ type CardProps = {
   onConsume?: () => void;
   onDelete?: () => void;
   onToggleLow?: () => void;
+  onSearchOffers?: () => void;
   toggling?: boolean;
   index?: number;
 };
 
-export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, toggling, index = 0 }: CardProps) {
+export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, toggling, index = 0 }: CardProps) {
   const h = health(item);
   return (
     <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(228_34%_24%/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
@@ -54,6 +55,7 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
               <Button data-testid={`button-menu-${item.id}`} variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {onSearchOffers && <DropdownMenuItem data-testid={`button-offers-${item.id}`} onClick={onSearchOffers}><ShoppingBag className="mr-2 h-3.5 w-3.5" />Compare retailer offers</DropdownMenuItem>}
               <DropdownMenuItem data-testid={`button-edit-${item.id}`} onClick={onEdit}><Pencil className="mr-2 h-3.5 w-3.5" />Edit</DropdownMenuItem>
               <DropdownMenuItem data-testid={`button-delete-${item.id}`} onClick={onDelete} className="text-destructive"><Trash2 className="mr-2 h-3.5 w-3.5" />Remove</DropdownMenuItem>
             </DropdownMenuContent>

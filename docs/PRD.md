@@ -1,10 +1,10 @@
 # Homi — Product Requirements Document
 
-**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** Approved; M2 inventory-agent implementation underway as of 2026-11-15; live Gemini verification awaits daily-limit migration · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
+**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** M2 Gemini guidance and quota verified; M3 product discovery code is pending development-database setup and one live provider check · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
 
 > **Product promise:** Shared household essentials without one roommate becoming the designated buyer, bookkeeper, and reminder system.
 >
-> **Safety/scope:** The course MVP uses *simulated orders* and *Stripe test/sandbox payments only*. It cannot move pooled roommate funds to a retailer or make live purchases. Crossmint is the selected prospective ordering provider, **not yet validated for Canadian delivery, production eligibility, or a safe test environment**. Never imply the demo is placing real orders.
+> **Safety/scope:** Purchasing, Stripe, Crossmint, payment collection, and transfers are not enabled or authorized. Any future checkout flow must remain mock-only until separately approved. The app cannot move pooled roommate funds to a retailer or make live purchases. Crossmint is the selected prospective ordering provider, **not yet validated for Canadian delivery, production eligibility, or a safe test environment**. Never imply the demo is placing real orders.
 
 ## 1. Overview and product opportunity
 
@@ -51,7 +51,7 @@ Homi couples **shared consumable inventory + projected restock timing + multi-pe
 | F04 | Explainable restock timing, with no false certainty | P0 | Show threshold and heuristic, or `insufficient history` when needed |
 | F05 | Gemini Inventory Agent suggests restock; user can trigger via `Run inventory check` | P0 | Structured suggestion with reasoning is saved; app handles Gemini failure |
 | F06 | Purchasing Agent proposes SKU/product, retailer, quantity, current/illustrative price, source link, delivered total estimate | P0 | User sees priced option plus source/time and can approve/reject |
-| F07 | SerpApi shopping search behind a server adapter; use cached seeded offers if results unavailable | P1 | At least one real search result can be shown when quota/access permits, labeled as non-binding |
+| F07 | SerpApi shopping search behind a server adapter; preserve provider-supplied prices, quantities, availability, retailers, and links without inventing missing fields | P1 | At least one real result is shown when quota/access permits and labeled non-binding; any later mock fallback is visibly labeled simulated |
 | F08 | Household split rules: default equal; adjustable percentages totaling 100% | P0 | $24.00 among 4 equals $6.00 each; rounding totals exactly match total |
 | F09 | Approval workflow and household/admin spending caps | P0 | Over-cap, missing approval, or stale price is blocked |
 | F10 | Stripe test/sandbox contribution demonstration, with clearly labeled test transactions | P1 | Test checkout/webhook recorded without any real charge; no test settlement interpreted as pooled spendable cash |

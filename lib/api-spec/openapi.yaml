@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Api
   version: 0.1.0
-  description: Homi M1 household and inventory API
+  description: Homi household, inventory, AI, and product discovery API
 servers:
   - url: /api
 paths:
@@ -180,6 +180,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/InventoryItem" }
+  /households/{householdId}/inventory/{itemId}/offers/search:
+    post:
+      operationId: searchProductOffers
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ItemId" }
+      responses:
+        "200":
+          description: Provider-reported Google Shopping offers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductOfferSearch" }
+        "404":
+          description: Household inventory item not found
+        "429":
+          description: Homi's free-tier monthly search allowance is exhausted
+        "503":
+          description: SerpApi did not return product offers
   /households/{householdId}/activity:
     get:
       operationId: listActivity
@@ -327,6 +345,30 @@ components:
         recommendations:
           type: array
           items: { $ref: "#/components/schemas/InventoryRecommendation" }
+    ProductOffer:
+      type: object
+      required: [id, title, retailer, listedPrice, packDetails, providerDetails, availability, productUrl]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        retailer: { type: ["string", "null"] }
+        listedPrice: { type: ["string", "null"] }
+        packDetails: { type: ["string", "null"] }
+        providerDetails:
+          type: array
+          items: { type: string }
+        availability: { type: ["string", "null"] }
+        productUrl: { type: ["string", "null"], format: uri }
+    ProductOfferSearch:
+      type: object
+      required: [query, searchedAt, searchesRemainingThisMonth, offers]
+      properties:
+        query: { type: string }
+        searchedAt: { type: string, format: date-time }
+        searchesRemainingThisMonth: { type: integer, minimum: 0, maximum: 100 }
+        offers:
+          type: array
+          items: { $ref: "#/components/schemas/ProductOffer" }
     ConsumptionInput:
       type: object
       required: [amount, idempotencyKey]

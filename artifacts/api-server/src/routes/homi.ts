@@ -8,9 +8,11 @@ import {
   JoinHouseholdResponse, CreateInviteResponse, ListMembersResponse, GetSummaryResponse,
   ListInventoryResponse, CreateItemResponse, UpdateItemResponse, ConsumeItemResponse,
   ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse,
+  SearchProductOffersParams, SearchProductOffersResponse,
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { demoHome } from "../lib/demo";
+import { searchSerpApiShopping } from "../lib/serpapi";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -257,6 +259,48 @@ router.post("/households/:householdId/inventory/:itemId/consume", async (req, re
   const row = await rpc(req, "homi_consume_item", { p_household_id: householdId,
     p_item_id: itemId, p_amount: b.amount, p_idempotency_key: b.idempotencyKey });
   res.json(ConsumeItemResponse.parse(mapItem(row)));
+});
+router.post("/households/:householdId/inventory/:itemId/offers/search", async (req, res): Promise<void> => {
+  const { householdId, itemId } = parse(SearchProductOffersParams, req.params);
+  const auth = await authenticate(req);
+  await requireMember(auth, householdId);
+
+  const { data: item, error: itemError } = await auth.db.from("inventory_items")
+    .select("id,name,unit")
+    .eq("household_id", householdId)
+    .eq("id", itemId)
+    .maybeSingle();
+  checkDb(itemError);
+  if (!item) throw new HttpError(404, "Inventory item not found.");
+
+  const apiKey = process.env.SERPAPI_API_KEY?.trim();
+  if (!apiKey) throw new HttpError(503, "Product search is not configured yet.", "SERPAPI_NOT_CONFIGURED");
+
+  const { data: reserved, error: reserveError } = await auth.db.rpc(
+    "homi_reserve_serpapi_search", { p_household_id: householdId },
+  );
+  checkDb(reserveError);
+  const used = Number(reserved);
+  if (!Number.isInteger(used) || used < 1) {
+    throw new HttpError(429, "Homi's 100-search monthly limit has been reached. No paid upgrade is enabled.", "SERPAPI_MONTHLY_LIMIT");
+  }
+
+  const query = `${item.name} ${item.unit}`.trim().slice(0, 120);
+  let offers;
+  try {
+    offers = await searchSerpApiShopping(query, apiKey);
+  } catch {
+    // Do not expose provider responses or the API key. A failed provider
+    // attempt still counts against Homi's cap to avoid unbounded retries.
+    throw new HttpError(503, "SerpApi could not return offers. No automatic retry was made.", "SERPAPI_UNAVAILABLE");
+  }
+
+  res.json(SearchProductOffersResponse.parse({
+    query,
+    searchedAt: new Date().toISOString(),
+    searchesRemainingThisMonth: Math.max(0, 100 - used),
+    offers,
+  }));
 });
 router.get("/households/:householdId/activity", async (req, res): Promise<void> => {
   const { householdId } = parse(ListActivityParams, req.params);

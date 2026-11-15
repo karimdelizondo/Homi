@@ -10,7 +10,7 @@
 | Data storage | Supabase PostgreSQL / Data API | Selected; project exists |
 | User authentication | Supabase Auth | Selected |
 | Test payment processing | Stripe Sandbox | Selected; no live charges or pooled settlement |
-| Product discovery / advertised price | SerpApi | Selected; Canadian retailer price/availability needs testing |
+| Product discovery / advertised price | SerpApi Google Shopping | Owner supplied `SERPAPI_API_KEY` through Replit Secrets. Use server-side REST calls only, with explicit searches, Canadian localization, provider-supplied fields, and a Homi-wide 100-search/UTC-month cap. No paid fallback. |
 | Retailer Ordering & Checkout | Crossmint Agent Checkouts | **Selected prospectively**; real Canadian checkout, terms, pricing, production access and test environment **unverified**. Use mock adapter for MVP |
 | In-app notifications | Supabase PostgreSQL + Realtime | Selected; app-closed push excluded |
 | Scheduled inventory checks | Supabase Cron | Selected; integration later |
@@ -22,7 +22,7 @@
 
 **Gate A (M0):** Choose real Gemini model, verify free-tier costs; establish Supabase Auth redirects, RLS policy approach and group role matrix.
 
-**Gate B (M2/M3):** Test SerpApi Canadian merchant results and fees/availability disclaimer; use deterministic fallback mock catalogue for classroom demo.
+**Gate B (M3):** Apply the monthly search-budget migration and verify one Canadian SerpApi result. Never substitute mock prices for live provider data; any separate mock catalog must be labeled as simulated.
 
 **Gate C (M4):** Verify Stripe test processing/webhook security. Stripe is not a wallet that automatically sends collected roommate contributions to Crossmint or retailers; do not design real pooling without financial/legal review.
 
@@ -36,5 +36,8 @@ The owner approved starting M1 with CAD, equal splits, admin-only future purchas
 
 ### Owner-deferred M1 checks and M2 authorization
 On 2026-11-15, the owner explicitly deferred invitation expiry and five-member capacity testing as outstanding limitations, not passing results, and directed work to proceed with M2. This supersedes the earlier M1 gate. Gemini use is limited to the Google Free-tier `gemini-3.5-flash-lite` model, with an app-enforced maximum of 20 requests per UTC day across Homi's shared Supabase project. The owner supplied `GEMINI_API_KEY` through Replit Secrets. No paid AI, purchases, payments, publication, or live checkout is authorized.
+
+### M3 product-discovery scope
+On 2026-11-15, the owner chose product discovery as the first M3 feature, supplied `SERPAPI_API_KEY` through Replit Secrets, and limited use to the provider's Free plan. Homi makes no more than 100 manual searches per UTC month across the project, below the provider's published 250-search monthly allowance. M3 work remains staged: no real orders, Stripe/Crossmint transactions, payment collection, or transfers are authorized.
 
 Log: date, proposer/approver, feature/vendor, reason, alternatives, impact, and new acceptance tests. Current document is a decision summary, not proof that any live connection was tested.

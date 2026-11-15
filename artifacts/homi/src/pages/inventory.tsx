@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { InventoryAgent } from '@/components/inventory-agent';
+import { ProductOffersDialog } from '@/components/product-offers-dialog';
 
 const SUGGESTED: ItemInput[] = [
   { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },
@@ -33,6 +34,7 @@ export default function Inventory() {
   const [formOpen, setFormOpen] = useState(false);
   const [consuming, setConsuming] = useState<InventoryItem | null>(null);
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
+  const [offerItem, setOfferItem] = useState<InventoryItem | null>(null);
   const low = useToggleLow(hid);
 
   const items = useMemo(() => {
@@ -70,7 +72,8 @@ export default function Inventory() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((i, idx) => (
                   <ItemCard key={i.id} item={i} index={idx} toggling={low.pendingId === i.id}
-                    onEdit={() => { setEditing(i); setFormOpen(true); }} onConsume={() => setConsuming(i)} onDelete={() => setDeleting(i)} onToggleLow={() => low.toggle(i)} />
+                    onEdit={() => { setEditing(i); setFormOpen(true); }} onConsume={() => setConsuming(i)} onDelete={() => setDeleting(i)} onToggleLow={() => low.toggle(i)}
+                    onSearchOffers={() => setOfferItem(i)} />
                 ))}
               </div>
             )}
@@ -79,6 +82,7 @@ export default function Inventory() {
       <ItemDialog hid={hid} open={formOpen} onOpenChange={setFormOpen} item={editing} />
       <ConsumeDialog hid={hid} item={liveConsuming} onClose={() => setConsuming(null)} />
       <DeleteDialog hid={hid} item={deleting} onClose={() => setDeleting(null)} />
+      {offerItem && <ProductOffersDialog key={offerItem.id} householdId={hid} item={offerItem} onClose={() => setOfferItem(null)} />}
     </>
   );
 }

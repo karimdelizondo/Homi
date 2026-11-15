@@ -1,0 +1,122 @@
+import { useSearchProductOffers, type InventoryItem } from '@workspace/api-client-react';
+import { ExternalLink, Search, ShoppingBag } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { errMsg } from '@/lib/util';
+
+export function ProductOffersDialog({
+  householdId,
+  item,
+  onClose,
+}: {
+  householdId: string;
+  item: InventoryItem;
+  onClose: () => void;
+}) {
+  const search = useSearchProductOffers();
+  const result = search.data;
+  const searchesRemaining = result?.searchesRemainingThisMonth;
+  const searchedAt = result ? new Date(result.searchedAt).toLocaleString() : null;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[88vh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-display text-2xl">
+            <ShoppingBag className="h-5 w-5 text-accent" aria-hidden="true" />
+            Compare retailer offers
+          </DialogTitle>
+          <DialogDescription>
+            Search Google Shopping for {item.name} ({item.unit}). Only this button makes a SerpApi request.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-3 rounded-2xl bg-secondary/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm">
+            <p className="font-medium">{item.name}</p>
+            <p className="text-muted-foreground">{item.quantity} {item.unit} on the shelf · low at {item.lowThreshold} {item.unit}</p>
+          </div>
+          <Button
+            type="button"
+            className="shrink-0 rounded-full"
+            disabled={search.isPending || searchesRemaining === 0}
+            onClick={() => search.mutate({ householdId, itemId: item.id })}
+          >
+            <Search className="mr-2 h-4 w-4" />
+            {search.isPending ? 'Searching offers…' : result ? 'Refresh offers' : 'Search offers'}
+          </Button>
+        </div>
+
+        {search.error && (
+          <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            {errMsg(search.error)}
+          </p>
+        )}
+
+        {result && (
+          <div className="space-y-4" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Search: {result.query}</span>
+              <span>Retrieved {searchedAt}</span>
+              <span>{result.searchesRemainingThisMonth} of 100 monthly Homi searches remain</span>
+            </div>
+
+            {result.offers.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                No offers were returned for this search. Homi did not substitute mock prices.
+              </p>
+            ) : (
+              <ol className="grid gap-3 sm:grid-cols-2">
+                {result.offers.map((offer, index) => (
+                  <li key={`${offer.id}-${index}`} className="flex flex-col rounded-2xl border border-border bg-card p-4">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
+                      Google Shopping result {index + 1}
+                    </p>
+                    <h3 className="mt-1 font-medium">{offer.title}</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">{offer.retailer ?? 'Store not identified by provider'}</p>
+                    <p className="mt-3 text-lg font-semibold">
+                      {offer.listedPrice ?? 'Price not supplied by provider'}
+                    </p>
+                    {offer.packDetails ? (
+                      <p className="mt-1 text-xs text-muted-foreground">Pack details: {offer.packDetails}</p>
+                    ) : (
+                      <p className="mt-1 text-xs text-muted-foreground">Pack size is not provided separately; check the provider’s title and listing.</p>
+                    )}
+                    {offer.availability && (
+                      <p className="mt-2 text-xs text-muted-foreground">Provider-reported availability: {offer.availability}</p>
+                    )}
+                    {offer.providerDetails.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                        {offer.providerDetails.map((detail, detailIndex) => <li key={detailIndex}>{detail}</li>)}
+                      </ul>
+                    )}
+                    {offer.productUrl && (
+                      <a
+                        className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-accent hover:underline"
+                        href={offer.productUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open listing <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <p className="rounded-xl border border-border px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+              Prices, pack details, availability, and delivery are shown only when Google Shopping supplies them. Homi does not verify current stock, currency, taxes, shipping, or the final checkout total. Confirm details with the retailer; these results do not place an order.
+            </p>
+          </div>
+        )}
+
+        {!result && !search.error && (
+          <p className="text-xs text-muted-foreground">
+            SerpApi’s Free plan allows 250 searches per month; Homi stops after 100 monthly searches for the whole project. No paid plan or automatic retry is enabled.
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

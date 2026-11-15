@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M2 implementation underway. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. M2 uses Google Gemini free-tier `gemini-3.5-flash-lite`, server-side Replit Secret, and an app-wide 20-request/day cap. Purchases/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 Gemini guidance and its 20-request/day quota are verified. M3 starts with SerpApi product discovery; its implementation is awaiting development-database setup and one live provider check. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -32,13 +32,16 @@ Implementation note: frontend/API and migration have been authored. The owner su
 - [x] Apply quota migration; verify live Gemini response and one-unit daily decrement.
 - [x] Verify rollback-only quota boundary: 19 available calls accepted, two later attempts rejected, maximum count 20.
 - [x] Verify the corrected snapshot-aware remaining-quota check; all four booleans passed.
-- [ ] Deterministic CAD split and budget/approval checks.
 
 **Acceptance:** `Run inventory check` produces an authenticated Gemini explanation and evidence-based quantity/timing when available; shared quota is capped at 20/day. Purchasing, payments, and finance flows remain disabled.
 
-## M3 — Purchase proposals, mocks, history (P0)
+## M3 — Product discovery, purchasing and expense splitting (P0)
+- [ ] Apply the SerpApi monthly-budget migration and verify one provider search from the Shelf.
+- [ ] Search Canadian Google Shopping listings only on an explicit user action; display provider time, source, raw price, pack details, availability and link only when supplied. Homi caps usage at 100 searches per UTC month, below the provider's 250-search Free plan.
+- [ ] Connect Gemini low-stock recommendations to relevant product searches.
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
 - [ ] Compare normalized delivered totals and show quote source/date.
+- [ ] Calculate exact CAD household expense splits; no payment collection or transfers.
 - [ ] Proposal screen, manual approval, reject and expiry.
 - [ ] MockOrderAdapter with unique idempotency key: never real checkout.
 - [ ] Save simulated orders and order items; require delivery confirmation.
@@ -56,7 +59,6 @@ Implementation note: frontend/API and migration have been authored. The owner su
 **Acceptance:** Connected roommates see safe in-app alerts; repeated scheduled checks do not create duplicate proposals.
 
 ## M5 — Optional third-party demonstrations (only if stable)
-- [ ] SerpApi server-side search with Canadian results and mock fallback; verify costs/rate limits.
 - [ ] Stripe Sandbox test checkout **only**, webhook signature verification, test payment status.
 - [ ] Crossmint **research-only / optional spike**: confirm Canada, eligibility, approved budget, safe test environment. Feature flag `DISABLE_LIVE_PURCHASING=true` remains true for school demo.
 
