@@ -18,6 +18,7 @@ export * from './inventoryEvent';
 export * from './inventoryItem';
 export * from './invite';
 export * from './inviteInput';
+export * from './itemCreationInput';
 export * from './itemInput';
 export * from './itemInputCategory';
 export * from './itemUpdate';

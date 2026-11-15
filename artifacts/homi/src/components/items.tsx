@@ -89,6 +89,7 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
   const [d, setD] = useState<Draft>(blank);
   const [err, setErr] = useState<string | null>(null);
   const create = useCreateItem();
+  const creationRequest = useRef<{ payload: string; key: string } | null>(null);
   const update = useUpdateItem();
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
@@ -104,12 +105,20 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid || pending) return;
     setErr(null);
     const base = { name: d.name.trim(), category: d.category, quantity: q, unit: d.unit.trim(), lowThreshold: t, runningLow: d.runningLow };
     const done = { onSuccess: () => { invalidate(); onOpenChange(false); toast({ title: item ? 'Saved' : `${base.name} is on the shelf` }); }, onError: (e: unknown) => { if (isConflict(e)) invalidate(); setErr(isConflict(e) ? 'A roommate changed this item a moment ago. We refreshed it. Review and save again.' : errMsg(e)); } };
     if (item) update.mutate({ householdId: hid, itemId: item.id, data: { ...base, version: item.version } }, done);
-    else create.mutate({ householdId: hid, data: base }, done);
+    else {
+      const payload = JSON.stringify({ hid, ...base });
+      if (creationRequest.current?.payload !== payload)
+        creationRequest.current = { payload, key: crypto.randomUUID() };
+      create.mutate({ householdId: hid, data: { ...base, idempotencyKey: creationRequest.current.key } }, {
+        ...done,
+        onSuccess: () => { creationRequest.current = null; done.onSuccess(); },
+      });
+    }
   };
 
   return (

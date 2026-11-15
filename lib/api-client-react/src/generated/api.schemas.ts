@@ -112,6 +112,10 @@ export interface ItemInput {
   runningLow?: boolean;
 }
 
+export type ItemCreationInput = ItemInput & {
+  idempotencyKey: string;
+};
+
 export type ItemUpdateCategory = typeof ItemUpdateCategory[keyof typeof ItemUpdateCategory];
 
 

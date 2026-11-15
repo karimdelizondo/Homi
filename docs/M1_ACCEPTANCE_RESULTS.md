@@ -152,6 +152,37 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Creation retry protection — implementation prepared, database action required
+
+The create API contract now requires a UUID request key. Both creation UI
+paths (custom-item dialog and suggested essentials) retain their key across
+failed retries of the same action and clear it on success. Changing the
+submitted payload starts a different action. Keys are retained in component
+memory, not across a page reload; replaying a captured HTTP request retains
+its original key. Independently creating two same-named items is not treated
+as the same action.
+
+`003_m1_creation_idempotency.sql` adds a keyed RPC using the existing event
+uniqueness constraint and the same actor/key transaction lock as consumption.
+It validates payload equality on replay and returns the recorded original
+snapshot. The legacy unkeyed RPC loses client execution privileges so it cannot
+bypass protection. Installation changes function definitions and execution
+grants, not existing household, membership, inventory or audit rows.
+
+The migration is **not yet applied**. Creation requires this manual database
+step; no unsafe fallback to unkeyed creation was added. Editing/consumption
+contracts remain unchanged. The owner must run the migration in development.
+Full workspace typecheck passed and both workflows restarted. A fresh public
+page screenshot rendered correctly without console errors; transient HMR
+provider errors during generated-code replacement were observed before restart.
+Signed-in creation/retry verification remains pending database installation.
+
+Prepared `scripts/src/verify-m1-creation-retries.mjs` for isolated concurrent
+requests, replay, payload/key mismatch, direct RPC, legacy bypass, audit
+uniqueness and deletion replay. It has **not been executed** and is not passing
+evidence. Invitation expiry/capacity remain open. Previously verified invitation
+reuse and concurrent edits will not be unnecessarily rerun.
+
 ### Explicit conflict response — live acceptance passed
 
 After the owner reported successful installation of the conflict-response

@@ -118,7 +118,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ItemInput" }
+            schema: { $ref: "#/components/schemas/ItemCreationInput" }
       responses:
         "201":
           description: Created item
@@ -259,6 +259,13 @@ components:
         unit: { type: string, minLength: 1, maxLength: 24 }
         lowThreshold: { type: number, minimum: 0, maximum: 100000 }
         runningLow: { type: boolean }
+    ItemCreationInput:
+      allOf:
+        - $ref: "#/components/schemas/ItemInput"
+        - type: object
+          required: [idempotencyKey]
+          properties:
+            idempotencyKey: { type: string, format: uuid }
     ItemUpdate:
       type: object
       required: [name, category, quantity, unit, lowThreshold, runningLow, version]

@@ -128,26 +128,28 @@ export const CreateItemParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })
 
-export const createItemBodyNameMax = 80;
+export const createItemBodyOneNameMax = 80;
 
-export const createItemBodyQuantityMin = 0;
-export const createItemBodyQuantityMax = 100000;
+export const createItemBodyOneQuantityMin = 0;
+export const createItemBodyOneQuantityMax = 100000;
 
-export const createItemBodyUnitMax = 24;
+export const createItemBodyOneUnitMax = 24;
 
-export const createItemBodyLowThresholdMin = 0;
-export const createItemBodyLowThresholdMax = 100000;
+export const createItemBodyOneLowThresholdMin = 0;
+export const createItemBodyOneLowThresholdMax = 100000;
 
 
 
 export const CreateItemBody = zod.object({
-  "name": zod.string().min(1).max(createItemBodyNameMax),
+  "name": zod.string().min(1).max(createItemBodyOneNameMax),
   "category": zod.enum(['Kitchen', 'Bathroom', 'Laundry', 'Cleaning', 'Other']),
-  "quantity": zod.number().min(createItemBodyQuantityMin).max(createItemBodyQuantityMax),
-  "unit": zod.string().min(1).max(createItemBodyUnitMax),
-  "lowThreshold": zod.number().min(createItemBodyLowThresholdMin).max(createItemBodyLowThresholdMax),
+  "quantity": zod.number().min(createItemBodyOneQuantityMin).max(createItemBodyOneQuantityMax),
+  "unit": zod.string().min(1).max(createItemBodyOneUnitMax),
+  "lowThreshold": zod.number().min(createItemBodyOneLowThresholdMin).max(createItemBodyOneLowThresholdMax),
   "runningLow": zod.boolean().optional()
-})
+}).and(zod.object({
+  "idempotencyKey": zod.string().uuid()
+}))
 
 export const CreateItemResponse = zod.object({
   "id": zod.string(),

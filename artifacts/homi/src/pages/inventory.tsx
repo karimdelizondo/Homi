@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useListInventory, getListInventoryQueryKey, useCreateItem, type InventoryItem, type ItemInput } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
@@ -83,6 +83,7 @@ export default function Inventory() {
 
 function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
   const create = useCreateItem();
+  const creationKeys = useRef(new Map<string, string>());
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
   const [adding, setAdding] = useState<string | null>(null);
@@ -94,8 +95,10 @@ function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
             <button key={s.name} data-testid={`button-suggest-${s.name.replace(/\s/g, '-').toLowerCase()}`} disabled={!!adding}
               onClick={() => {
                 setAdding(s.name);
-                create.mutate({ householdId: hid, data: s }, {
-                  onSuccess: () => { invalidate(); toast({ title: `${s.name} added` }); },
+                const action = JSON.stringify({ hid, ...s });
+                if (!creationKeys.current.has(action)) creationKeys.current.set(action, crypto.randomUUID());
+                create.mutate({ householdId: hid, data: { ...s, idempotencyKey: creationKeys.current.get(action)! } }, {
+                  onSuccess: () => { creationKeys.current.delete(action); invalidate(); toast({ title: `${s.name} added` }); },
                   onError: (e) => toast({ title: 'Could not add', description: errMsg(e), variant: 'destructive' }),
                   onSettled: () => setAdding(null),
                 });

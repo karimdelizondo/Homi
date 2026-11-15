@@ -35,7 +35,7 @@ import type {
   InventoryItem,
   Invite,
   InviteInput,
-  ItemInput,
+  ItemCreationInput,
   ItemUpdate,
   Member,
   Summary
@@ -879,7 +879,7 @@ export const getCreateItemUrl = (householdId: string,) => {
 }
 
 export const createItem = async (householdId: string,
-    itemInput: ItemInput, options?: Parameters<typeof customFetch>[1]): Promise<InventoryItem> => {
+    itemCreationInput: ItemCreationInput, options?: Parameters<typeof customFetch>[1]): Promise<InventoryItem> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -900,7 +900,7 @@ return customFetch<InventoryItem>(getCreateItemUrl(householdId),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(itemInput)
+    body: JSON.stringify(itemCreationInput)
   }
 );}
 
@@ -938,9 +938,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateItemMutationResult = NonNullable<Awaited<ReturnType<typeof createItem>>>
-    export type CreateItemMutationBody = BodyType<ItemInput>
+    export type CreateItemMutationBody = BodyType<ItemCreationInput>
     export type CreateItemMutationError = ErrorType<unknown>
-    export type CreateItemMutationVariables = {householdId: string;data: BodyType<ItemInput>}
+    export type CreateItemMutationVariables = {householdId: string;data: BodyType<ItemCreationInput>}
 
     export const useCreateItem = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createItem>>, TError,CreateItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

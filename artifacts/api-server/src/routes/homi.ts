@@ -118,7 +118,7 @@ router.post("/households/:householdId/inventory", async (req, res): Promise<void
   const b = cleanItem(parse(CreateItemBody, req.body));
   const row = await rpc(req, "homi_create_item", { p_household_id: householdId, p_name: b.name,
     p_category: b.category, p_quantity: b.quantity, p_unit: b.unit, p_low_threshold: b.lowThreshold,
-    p_running_low: b.runningLow ?? false });
+    p_running_low: b.runningLow ?? false, p_idempotency_key: b.idempotencyKey });
   res.status(201).json(CreateItemResponse.parse(mapItem(row)));
 });
 router.patch("/households/:householdId/inventory/:itemId", async (req, res): Promise<void> => {
