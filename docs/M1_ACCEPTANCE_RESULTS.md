@@ -152,9 +152,10 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
-### Creation retry protection — implementation prepared, database action required
+### Creation retry protection — live tests passed
 
-The create API contract now requires a UUID request key. Both creation UI
+The owner applied the development migration; both verification values were
+`true`. The create API contract now requires a UUID request key. Both creation UI
 paths (custom-item dialog and suggested essentials) retain their key across
 failed retries of the same action and clear it on success. Changing the
 submitted payload starts a different action. Keys are retained in component
@@ -169,19 +170,29 @@ snapshot. The legacy unkeyed RPC loses client execution privileges so it cannot
 bypass protection. Installation changes function definitions and execution
 grants, not existing household, membership, inventory or audit rows.
 
-The migration is **not yet applied**. Creation requires this manual database
-step; no unsafe fallback to unkeyed creation was added. Editing/consumption
-contracts remain unchanged. The owner must run the migration in development.
-Full workspace typecheck passed and both workflows restarted. A fresh public
-page screenshot rendered correctly without console errors; transient HMR
-provider errors during generated-code replacement were observed before restart.
-Signed-in creation/retry verification remains pending database installation.
+Executed `scripts/src/verify-m1-creation-retries.mjs` against the isolated
+development test household. Three simultaneous HTTP creates returned one item
+ID; later retries and direct RPC returned the original item; same-key/different-
+payload and missing-key requests were rejected; the legacy unkeyed RPC was
+denied; a create key could not be reused for consumption; and exactly one
+inventory row and creation event existed. After deleting the fixture, replay
+did not recreate it. All listed checks passed. No real household inventory was
+touched. Detailed results: `M1_CREATION_RETRY_RESULTS.json`.
 
-Prepared `scripts/src/verify-m1-creation-retries.mjs` for isolated concurrent
-requests, replay, payload/key mismatch, direct RPC, legacy bypass, audit
-uniqueness and deletion replay. It has **not been executed** and is not passing
-evidence. Invitation expiry/capacity remain open. Previously verified invitation
-reuse and concurrent edits will not be unnecessarily rerun.
+Full workspace typecheck and API/Homi workflow restart passed. Signed-in
+browser retry UI was not separately exercised; server-side concurrent and
+cross-RPC retries were.
+
+### Invitation and membership capacity — blocked on distinct test accounts
+
+Reuse/replay rejection and successful admin invitation issuance/member
+redemption already passed in the isolated test household. For the remaining
+five-member limit test, supplied secrets resolved to only **three distinct,
+verified user identities**. The isolated capacity script stopped before
+creating a fixture or changing memberships. There is no sixth account for the
+join-at-capacity attempt, nor enough accounts to populate a fresh household
+to five members. Expiry remains untested pending an isolated expired-invite
+fixture. No Kensington records were modified.
 
 ### Explicit conflict response — live acceptance passed
 

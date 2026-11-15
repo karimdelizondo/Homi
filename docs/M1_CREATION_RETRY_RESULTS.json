@@ -1,0 +1,42 @@
+{
+  "startedAt": "2026-11-15T04:54:46.041Z",
+  "results": [
+    {
+      "label": "Three simultaneous creates returned one item ID",
+      "result": "PASS"
+    },
+    {
+      "label": "Later retry returned original snapshot",
+      "result": "PASS"
+    },
+    {
+      "label": "Direct RPC shares API idempotency",
+      "result": "PASS"
+    },
+    {
+      "label": "Changed payload rejected for used key",
+      "result": "PASS"
+    },
+    {
+      "label": "Legacy unkeyed RPC denied",
+      "result": "PASS"
+    },
+    {
+      "label": "API requires request key",
+      "result": "PASS"
+    },
+    {
+      "label": "Creation key cannot be reused for consumption",
+      "result": "PASS"
+    },
+    {
+      "label": "Exactly one inventory row and one creation event",
+      "result": "PASS"
+    },
+    {
+      "label": "Retry after deletion did not recreate item",
+      "result": "PASS"
+    }
+  ],
+  "passed": true
+}

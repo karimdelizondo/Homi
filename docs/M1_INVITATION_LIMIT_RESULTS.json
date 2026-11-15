@@ -1,0 +1,14 @@
+{
+  "startedAt": "2026-11-15T04:55:18.861Z",
+  "accounts": 3,
+  "results": [
+    {
+      "label": "Distinct verified test accounts",
+      "result": "BLOCKED",
+      "detail": "3 distinct accounts; five are needed for owner plus four members"
+    }
+  ],
+  "fixtures": [],
+  "error": "Fewer than five distinct verified test accounts",
+  "finishedAt": "2026-11-15T04:55:20.390Z"
+}
