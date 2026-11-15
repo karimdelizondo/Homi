@@ -152,6 +152,30 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Owner-supplied read-only diagnostics — 2026-11-15
+
+Export captured at 01:52:21 UTC confirms the deployed update RPC locks the
+item row and raises SQLSTATE `40001` when its version differs. This is the
+standard serialization-failure code, not a dedicated application conflict
+code. Whether the deployed request infrastructure retries it is still a
+hypothesis, not an established cause of the timeout.
+
+No active/waiting sessions were present at the later diagnostic snapshot.
+That does not rule out blocking during the original requests. The two-minute
+statement timeout belongs to the SQL Editor session and cannot be attributed
+to PostgREST sessions.
+
+The deployed create RPC has no idempotency parameter or duplicate-request
+lookup. The event table already has uniqueness on `(actor_id,idempotency_key)`.
+A complete creation fix must add a transactionally enforced request key and
+payload matching, and carry a stable key through API validation and UI retries;
+changing only the UI cannot protect direct RPC calls. No fix has been deployed.
+
+Next diagnostic evidence needed: PostgreSQL/PostgREST errors around the initial
+2026-11-13 22:46–22:48 UTC conflict run, especially `40001`, `Concurrent edit`,
+lock waits and statement timeouts. Invitation fixtures remain isolated-only;
+no real Kensington membership or inventory may be changed. M1 remains open.
+
 ### Additional M1 integrity verification — 2026-11-13
 
 The owner confirmed that the migration, all six tables, registration/authentication,
