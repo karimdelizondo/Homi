@@ -1,0 +1,122 @@
+{
+  "startedAt": "2026-11-15T04:30:14.110Z",
+  "requests": [
+    {
+      "label": "Sign-in ADMIN",
+      "status": 200,
+      "elapsedMs": 848,
+      "code": null
+    },
+    {
+      "label": "Sign-in MEMBER",
+      "status": 200,
+      "elapsedMs": 374,
+      "code": null
+    },
+    {
+      "label": "Create isolated fixture",
+      "status": 201,
+      "elapsedMs": 450,
+      "code": null
+    },
+    {
+      "label": "Race 1 writer 2",
+      "status": 200,
+      "elapsedMs": 438,
+      "code": null
+    },
+    {
+      "label": "Race 1 writer 1",
+      "status": 409,
+      "elapsedMs": 582,
+      "code": null
+    },
+    {
+      "label": "Fresh member read",
+      "status": 200,
+      "elapsedMs": 329,
+      "code": null
+    },
+    {
+      "label": "Direct stale RPC",
+      "status": 409,
+      "elapsedMs": 118,
+      "code": "PT409"
+    },
+    {
+      "label": "Race 2 writer 1",
+      "status": 200,
+      "elapsedMs": 244,
+      "code": null
+    },
+    {
+      "label": "Race 2 writer 2",
+      "status": 409,
+      "elapsedMs": 246,
+      "code": null
+    },
+    {
+      "label": "Fresh member read",
+      "status": 200,
+      "elapsedMs": 341,
+      "code": null
+    },
+    {
+      "label": "Direct stale RPC",
+      "status": 409,
+      "elapsedMs": 137,
+      "code": "PT409"
+    },
+    {
+      "label": "Race 3 writer 2",
+      "status": 200,
+      "elapsedMs": 244,
+      "code": null
+    },
+    {
+      "label": "Race 3 writer 1",
+      "status": 409,
+      "elapsedMs": 249,
+      "code": null
+    },
+    {
+      "label": "Fresh member read",
+      "status": 200,
+      "elapsedMs": 358,
+      "code": null
+    },
+    {
+      "label": "Direct stale RPC",
+      "status": 409,
+      "elapsedMs": 125,
+      "code": "PT409"
+    },
+    {
+      "label": "Audit read",
+      "status": 200,
+      "elapsedMs": 321,
+      "code": null
+    },
+    {
+      "label": "Delete isolated fixture",
+      "status": 204,
+      "elapsedMs": 218,
+      "code": null
+    },
+    {
+      "label": "Local logout",
+      "status": 204,
+      "elapsedMs": 103,
+      "code": null
+    },
+    {
+      "label": "Local logout",
+      "status": 204,
+      "elapsedMs": 121,
+      "code": null
+    }
+  ],
+  "passed": true,
+  "summary": "Three two-account races: exactly one update per version; every losing edit and direct stale RPC returned 409. Four audit events reconciled.",
+  "finishedAt": "2026-11-15T04:30:19.038Z"
+}

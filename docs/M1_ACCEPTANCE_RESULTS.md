@@ -152,6 +152,38 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Explicit conflict response — live acceptance passed
+
+After the owner reported successful installation of the conflict-response
+migration, `node scripts/src/verify-m1-conflict-fix.mjs` tested the actual
+application API and direct Supabase RPC. Evidence is recorded in
+`M1_CONFLICT_FIX_RESULTS.json`.
+
+- Three rounds of simultaneous edits by two distinct household accounts each
+  returned exactly one 200 and one 409, with one version increment.
+- Losing API edits returned in 582, 246 and 249 ms, instead of timing out.
+- Three subsequent direct stale RPC requests returned 409 / `PT409` in
+  118, 137 and 125 ms.
+- Fresh member reads matched each winning edit. Exactly one creation and
+  three update events existed; their deltas reconciled to final quantity.
+  All actors belonged to the two test accounts.
+- The disposable inventory fixture was deleted successfully. Only the
+  previously created isolated test household was targeted; no real household
+  record was changed. Test sessions were signed out locally.
+
+The before/after evidence confirms that using a retryable serialization error
+for a permanent stale-version rejection caused the observed request-path
+problem in this deployment. Returning an explicit application conflict fixes
+the tested timeout while retaining lost-update protection. The precise upstream
+component responsible for repeated execution is not established by the CSV.
+The intentional version rejection was correct; failure to return promptly was
+the defect. This closes the tested concurrent-edit acceptance case, not all M1.
+
+Creation idempotency and isolated invitation expiry/capacity verification remain
+open. Prior failures below are retained as historical evidence, not the current
+concurrency status. No new browser pass was needed for this API/SQL correction;
+previous browser results remain unchanged. M2 and purchasing remain disabled.
+
 ### Fresh PostgreSQL logs correlated — pending targeted correction
 
 The uploaded CSV contains UTC `date` values with `Z`, removing the UI timezone

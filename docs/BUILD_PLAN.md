@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M1 only. Preserve prior manual/security successes. Additional integrity tests recorded 29 passing outcomes, but concurrent edit requests timed out through both API and direct Supabase RPC. Invitation expiry/reuse/capacity fixtures and create-retry protection remain unresolved. See `docs/M1_ACCEPTANCE_RESULTS.md`. Do not start M2. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M1 only. Preserve prior manual/security successes. The concurrent-edit timeout is corrected and verified through three two-account API races and direct stale RPC tests; no lost or duplicate changes were observed. Isolated invitation issuance/redemption/replay passed. Invitation expiry/capacity and create-retry protection remain open. See `docs/M1_ACCEPTANCE_RESULTS.md`. Do not start M2. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
