@@ -50,7 +50,7 @@ export function checkDb(error: { code?: string; message: string } | null): void 
   }
   if (error.code === "42501") throw new HttpError(403, "You do not have access to this household or action.");
   if (error.code === "P0002") throw new HttpError(404, "This record is not available in your household.");
-  if (error.code === "40001") throw new HttpError(409, "A roommate changed this item. Refresh and try again.");
+  if (["PT409", "40001"].includes(error.code ?? "")) throw new HttpError(409, "A roommate changed this item. Refresh and try again.");
   if (error.code === "23505") throw new HttpError(409, "This action has already been recorded.");
   if (["22023", "23514", "P0001"].includes(error.code ?? "")) {
     // SQL raises only these allowlisted user-safe validation messages.

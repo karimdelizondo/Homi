@@ -152,6 +152,47 @@ simulate the outsider.
 
 ## Other M1 acceptance gates
 
+### Fresh PostgreSQL logs correlated — pending targeted correction
+
+The uploaded CSV contains UTC `date` values with `Z`, removing the UI timezone
+ambiguity. Its 04:07–04:08 UTC timestamps match the test on November 15;
+Edmonton time was November 14 at 21:07–21:08. The reported 22:07 display
+corresponds to UTC−06, not Edmonton's UTC−07 on that date.
+
+- `22023` at 04:07:48.655 falls inside the intentional redeemed-token replay
+  request (04:07:48.443–48.732): expected rejection, not an invite defect.
+- First `40001` at 04:07:49.569 follows the successful edit. There are 28
+  `Concurrent edit` entries through 04:08:20.677, mostly about one second
+  apart, despite only two stale requests being sent by the reproduction.
+  They continue after the first client's 15-second timeout.
+- Two `P0002` entries at 04:08:20.778 coincide with deletion of the isolated
+  fixture (04:08:20.320–20.828). This is consistent with still-running attempts
+  reaching an already deleted item, not evidence of deletion of real stock.
+  The export lacks request/PID context, so exact per-request attribution
+  remains unproven.
+
+Version protection itself worked: one update event, quantity 7, version 2.
+The failure is response/retry behavior: a permanent stale-version mismatch
+uses the transient serialization-failure SQLSTATE `40001`, with repeated
+database execution instead of a prompt conflict response. The exact retrying
+server component is not identified by this export. The direct single-request
+reproduction and repeated logs support an upstream retry mechanism, not a
+React retry or a second simultaneous writer being necessary.
+
+Prepared `002_m1_conflict_response.sql` to replace only that error code with
+PostgREST's explicit `PT409`, preserving the deployed function's checks,
+locking, data writes, privileges and audit behavior. API mapping accepts both
+codes during transition. The SQL has NOT been executed by the agent.
+This is a targeted correction awaiting before/after verification, not a claim
+that the timeout is resolved. Creation idempotency, expiry and capacity remain
+open, and M2 remains blocked.
+
+Local verification: API typecheck passed; the real error-mapping module was
+executed in isolation and correctly mapped PT409/40001 to 409, 42501 to 403,
+P0002 to 404, unknown errors to safe 502, and null to success. API workflow
+rebuilt and started cleanly. These checks do not verify the unapplied SQL
+change or close the live concurrency acceptance gate.
+
 ### Fresh isolated reproduction — 2026-11-15 04:07–04:09 UTC
 
 Evidence: `M1_ISOLATED_REPRO_RESULTS.json`; reproducible script:
