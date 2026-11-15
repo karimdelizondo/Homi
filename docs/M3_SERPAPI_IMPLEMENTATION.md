@@ -3,8 +3,9 @@
 **Status:** The development budget migration is applied. Shelf search is
 connected to Gemini's low-stock recommendations, and explicit empty-result
 payloads now display as no offers rather than a 503. The observed upstream
-query returned no listings; no retailer offer has been verified. A one-call
-Google Shopping Light comparison is awaiting owner approval.
+query returned no listings. The one approved Google Shopping Light comparison
+returned listings, but its first result was unrelated to the household item,
+so the standard engine remains the default and no suitable offer is verified.
 
 ## Scope delivered
 
@@ -72,12 +73,20 @@ empty result into HTTP 503. It now returns an empty offer list; workspace
 fixture checks confirm the reported empty response produces zero offers. No
 household or inventory rows were changed.
 
+The approved one-call Light comparison returned HTTP 200, ten provider
+listings, and 96 Homi searches remaining. Its first result was for empty
+cardboard tubes for crafts, not toilet paper. This confirms that Light can
+return structured listings for this query, but does not establish relevance
+or a suitable replacement. Homi therefore retains `google_shopping` as its
+default and has made no further live calls.
+
 SerpApi documents `google_shopping_light` as a faster Google Shopping engine
 with the core product, source, price, and delivery fields but fewer rich
 details. Its release notes also record recent empty-result fixes (Oct. 13,
 2026); the standard engine has similar empty-result fixes (Sep. 25, 2026).
-This history means Light may be worth one controlled comparison but is not a
-guaranteed workaround. Homi has not switched engines or made a Light request.
+This history means Light is not a guaranteed workaround for empty results or
+irrelevant listings. Do not switch engines or make another live call without
+owner approval.
 Official references:
 
 - https://serpapi.com/google-shopping-light-api

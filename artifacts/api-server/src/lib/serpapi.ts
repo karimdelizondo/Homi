@@ -11,6 +11,8 @@ export type ProductOfferResult = {
   productUrl: string | null;
 };
 
+export type SerpApiShoppingEngine = "google_shopping" | "google_shopping_light";
+
 function providerText(value: unknown, maxLength = 320): string | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const valueText = String(value).replace(/\s+/g, " ").trim().slice(0, maxLength);
@@ -107,9 +109,13 @@ export function normalizeSerpApiOffers(payload: unknown): ProductOfferResult[] {
   return offers;
 }
 
-export async function searchSerpApiShopping(query: string, apiKey: string): Promise<ProductOfferResult[]> {
+export async function searchSerpApiShopping(
+  query: string,
+  apiKey: string,
+  engine: SerpApiShoppingEngine = "google_shopping",
+): Promise<ProductOfferResult[]> {
   const url = new URL("https://serpapi.com/search.json");
-  url.searchParams.set("engine", "google_shopping");
+  url.searchParams.set("engine", engine);
   url.searchParams.set("q", query);
   url.searchParams.set("google_domain", "google.ca");
   url.searchParams.set("gl", "ca");

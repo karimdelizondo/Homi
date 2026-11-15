@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M2 Gemini guidance and its 20-request/day quota are verified. M3 Shelf product search is connected to Gemini low-stock recommendations and now represents explicit empty provider results as no offers. The standard SerpApi engine returned a Google sign-in page and no listings; a single Google Shopping Light comparison awaits approval. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 Gemini guidance and its 20-request/day quota are verified. M3 Shelf product search is connected to Gemini low-stock recommendations and represents explicit empty results as no offers. The standard SerpApi engine returned a Google sign-in page; one approved Light test returned listings but the first was unrelated, so the standard engine remains in use and no suitable offer is verified. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -37,7 +37,7 @@ Implementation note: frontend/API and migration have been authored. The owner su
 
 ## M3 — Product discovery, purchasing and expense splitting (P0)
 - [x] Apply the SerpApi monthly-budget migration and verify all three installation/access results.
-- [ ] Verify at least one nonempty Canadian listing; standard engine returned a Google sign-in page and an explicit empty result. A one-call Light comparison awaits owner approval (see `docs/M3_SERPAPI_IMPLEMENTATION.md`).
+- [ ] Verify at least one relevant Canadian listing; standard engine returned an explicit empty result and the one approved Light search included an unrelated first result. Any further live search needs owner approval (see `docs/M3_SERPAPI_IMPLEMENTATION.md`).
 - [x] Add manual, membership-checked Shelf searches and display provider time, source, raw price, pack details, availability and link only when supplied. Homi caps usage at 100 searches per UTC month.
 - [x] Connect Gemini low-stock recommendations to the same manual product-search dialog.
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
