@@ -198,11 +198,25 @@ router.post("/households/:householdId/ai/inventory-review", async (req, res): Pr
     checked.data.recommendations.some(item => !validIds.has(item.itemId))) {
     throw new HttpError(502, "Gemini returned incomplete inventory guidance. Try again later.", "AI_INVALID_RESPONSE");
   }
-  const named = new Map(lowItems.map(item => [item.id, item.name]));
+  const itemDetails = new Map(lowItems.map(item => [item.id, {
+    name: item.name,
+    unit: item.unit,
+    quantity: Number(item.quantity),
+    lowThreshold: Number(item.low_threshold),
+  }]));
   res.json(RunInventoryReviewResponse.parse({
     model: "gemini-3.5-flash-lite", generatedAt: new Date().toISOString(),
     remainingRequestsToday: Math.max(0, 20 - used),
-    recommendations: checked.data.recommendations.map(item => ({ ...item, itemName: named.get(item.itemId) })),
+    recommendations: checked.data.recommendations.map(item => {
+      const details = itemDetails.get(item.itemId)!;
+      return {
+        ...item,
+        itemName: details.name,
+        unit: details.unit,
+        currentQuantity: details.quantity,
+        lowThreshold: details.lowThreshold,
+      };
+    }),
   }));
 });
 router.get("/households/:householdId/inventory", async (req, res): Promise<void> => {

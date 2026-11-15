@@ -307,10 +307,13 @@ components:
         version: { type: integer }
     InventoryRecommendation:
       type: object
-      required: [itemId, itemName, explanation, recommendedAdd, reorderWithinDays]
+      required: [itemId, itemName, unit, currentQuantity, lowThreshold, explanation, recommendedAdd, reorderWithinDays]
       properties:
         itemId: { type: string, format: uuid }
         itemName: { type: string }
+        unit: { type: string }
+        currentQuantity: { type: number, minimum: 0 }
+        lowThreshold: { type: number, minimum: 0 }
         explanation: { type: string }
         recommendedAdd: { type: ["number", "null"], minimum: 0, maximum: 100000 }
         reorderWithinDays: { type: ["integer", "null"], minimum: 0, maximum: 30 }

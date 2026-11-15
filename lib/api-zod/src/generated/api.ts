@@ -98,6 +98,10 @@ export const RunInventoryReviewParams = zod.object({
 export const runInventoryReviewResponseRemainingRequestsTodayMin = 0;
 export const runInventoryReviewResponseRemainingRequestsTodayMax = 20;
 
+export const runInventoryReviewResponseRecommendationsItemCurrentQuantityMin = 0;
+
+export const runInventoryReviewResponseRecommendationsItemLowThresholdMin = 0;
+
 export const runInventoryReviewResponseRecommendationsItemRecommendedAddMin = 0;
 export const runInventoryReviewResponseRecommendationsItemRecommendedAddMax = 100000;
 
@@ -113,6 +117,9 @@ export const RunInventoryReviewResponse = zod.object({
   "recommendations": zod.array(zod.object({
   "itemId": zod.string().uuid(),
   "itemName": zod.string(),
+  "unit": zod.string(),
+  "currentQuantity": zod.number().min(runInventoryReviewResponseRecommendationsItemCurrentQuantityMin),
+  "lowThreshold": zod.number().min(runInventoryReviewResponseRecommendationsItemLowThresholdMin),
   "explanation": zod.string(),
   "recommendedAdd": zod.number().min(runInventoryReviewResponseRecommendationsItemRecommendedAddMin).max(runInventoryReviewResponseRecommendationsItemRecommendedAddMax).nullable(),
   "reorderWithinDays": zod.number().int().min(runInventoryReviewResponseRecommendationsItemReorderWithinDaysMin).max(runInventoryReviewResponseRecommendationsItemReorderWithinDaysMax).nullable()

@@ -171,6 +171,11 @@ export interface InventoryItem {
 export interface InventoryRecommendation {
   itemId: string;
   itemName: string;
+  unit: string;
+  /** @minimum 0 */
+  currentQuantity: number;
+  /** @minimum 0 */
+  lowThreshold: number;
   explanation: string;
   /**
      * @minimum 0

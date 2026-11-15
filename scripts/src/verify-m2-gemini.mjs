@@ -66,6 +66,9 @@ try {
   assert.ok(Array.isArray(review.data.recommendations));
   const recommendation = review.data.recommendations.find((entry) => entry.itemId === itemId);
   assert.ok(recommendation);
+  assert.equal(recommendation.unit, "rolls");
+  assert.equal(recommendation.currentQuantity, 0);
+  assert.equal(recommendation.lowThreshold, 2);
   assert.equal(typeof recommendation.explanation, "string");
   assert.ok(recommendation.explanation.trim().length > 0);
   assert.ok(

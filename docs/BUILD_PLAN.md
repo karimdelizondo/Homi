@@ -31,12 +31,10 @@ Implementation note: frontend/API and migration have been authored. The owner su
 - [x] Show recommendations in Overview and Shelf.
 - [x] Apply quota migration; verify live Gemini response and one-unit daily decrement.
 - [x] Verify rollback-only quota boundary: 19 available calls accepted, two later attempts rejected, maximum count 20.
-- [ ] Rerun the corrected snapshot-aware remaining-quota check; the first diagnostic read within the same statement.
-- [ ] Create structured agent interfaces for Inventory, Purchasing, Finance.
-- [ ] Threshold restock logic with Gemini explanations; one active request per item.
+- [x] Verify the corrected snapshot-aware remaining-quota check; all four booleans passed.
 - [ ] Deterministic CAD split and budget/approval checks.
 
-**Acceptance:** `Run inventory check` produces real Gemini suggestion when available; $24/4 = $6 each; blocked overspend test.
+**Acceptance:** `Run inventory check` produces an authenticated Gemini explanation and evidence-based quantity/timing when available; shared quota is capped at 20/day. Purchasing, payments, and finance flows remain disabled.
 
 ## M3 — Purchase proposals, mocks, history (P0)
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.

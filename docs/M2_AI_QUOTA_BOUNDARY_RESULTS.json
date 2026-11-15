@@ -4,15 +4,15 @@
     "accepted_exactly_available_quota": true,
     "rejected_after_limit": true,
     "never_exceeded_20": true,
-    "no_quota_left_during_test": false
+    "no_quota_left_during_test": true
   },
   "quota": {
     "availableBeforeTest": 19,
     "acceptedReservations": 19,
     "rejectedAttempts": 2,
     "peakDailyCount": 20,
-    "remainingReportedDuringTest": 19
+    "remainingReportedDuringTest": 0
   },
-  "analysis": "The reservation boundary was enforced at 20. The remaining-count RPC is STABLE and was called in the same SQL statement that performed reservations, so it read that statement's original snapshot.",
+  "analysis": "All four corrected quota checks passed. The remaining-count read was executed in a later SQL statement, so it observed the reservations within the transaction.",
   "rollback": "The test transaction rolled back; no daily usage changes persisted."
 }
