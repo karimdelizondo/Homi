@@ -6,6 +6,11 @@ import { HttpError } from "./lib/supabase";
 
 const app: Express = express();
 
+// Replit sends requests through one trusted ingress proxy. Trust that single
+// hop so IP-based rate limits use the forwarded client address without
+// accepting arbitrary proxy chains from the public request.
+app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,

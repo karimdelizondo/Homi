@@ -26,10 +26,11 @@ Implementation note: frontend/API and migration have been authored. The owner su
 ## M2 — Gemini inventory guidance (P0)
 - [x] Configure Gemini server-side key via Replit Secrets (never source).
 - [x] Select verified free-tier Gemini 3.5 Flash-Lite; no paid-model fallback.
-- [x] Build database-enforced project-wide 20-request/day limit (migration pending).
+- [x] Build database-enforced project-wide 20-request/day limit (migration applied and installation checks passed).
 - [x] Add threshold explanations and stock-based replenishment guidance.
 - [x] Show recommendations in Overview and Shelf.
-- [ ] Apply quota migration; verify live Gemini response and daily cap.
+- [x] Apply quota migration; verify live Gemini response and one-unit daily decrement.
+- [ ] Run rollback-only database test for exact rejection at the 20-request boundary.
 - [ ] Create structured agent interfaces for Inventory, Purchasing, Finance.
 - [ ] Threshold restock logic with Gemini explanations; one active request per item.
 - [ ] Deterministic CAD split and budget/approval checks.

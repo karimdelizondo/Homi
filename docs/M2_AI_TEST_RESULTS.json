@@ -1,0 +1,33 @@
+{
+  "startedAt": "2026-11-15T19:41:45.358Z",
+  "results": [
+    {
+      "label": "Disposable household test administrator authenticated",
+      "result": "PASS"
+    },
+    {
+      "label": "Shared daily quota is readable and within 0–20",
+      "result": "PASS"
+    },
+    {
+      "label": "Disposable low-stock item created through authenticated API",
+      "result": "PASS"
+    },
+    {
+      "label": "Gemini returned structured guidance and consumed exactly one daily request",
+      "result": "PASS"
+    },
+    {
+      "label": "AI review left inventory unchanged",
+      "result": "PASS"
+    },
+    {
+      "label": "Disposable test inventory item deleted",
+      "result": "PASS"
+    }
+  ],
+  "passed": true,
+  "model": "gemini-3.5-flash-lite",
+  "dailyRemainingBefore": 20,
+  "dailyRemainingAfter": 19
+}
