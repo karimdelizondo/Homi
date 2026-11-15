@@ -1,7 +1,7 @@
 # M2 Gemini inventory guidance
 
 **Updated:** 2026-11-15  
-**Status:** Live low-stock recommendation verified in the development environment. The 20-request ceiling and shared remaining-count behavior are live; the exact rejection-at-cap boundary check is pending the owner-run rollback test below.
+**Status:** Live low-stock recommendation and the 20-request ceiling are verified. The owner-run rollback test accepted exactly the 19 available reservations, rejected two additional attempts, and peaked at 20. Its final remaining-quota value read the pre-test snapshot because it called a `STABLE` function in the same SQL statement. The diagnostic now performs that read in a later statement.
 
 ## Selected provider and privacy
 
@@ -29,8 +29,8 @@
 - Created a disposable out-of-stock item through the API, received structured guidance from `gemini-3.5-flash-lite`, and deleted the item.
 - Daily availability changed from 20 to 19, confirming exactly one request was reserved.
 - Inventory was unchanged by the AI review. Test data and session were cleaned up.
-- The test did not make 20 Gemini calls. To verify the hard boundary without consuming the daily allowance, run `docs/M2_AI_QUOTA_BOUNDARY_TEST.sql` in the development Supabase SQL Editor. It temporarily reserves up to 21 slots in one transaction and rolls back. Expected fields `accepted_exactly_available_quota`, `rejected_after_limit`, `never_exceeded_20`, and `no_quota_left_during_test` should all be `true`.
+- The test did not make 20 Gemini calls. It temporarily reserved slots in a transaction and rolled back. The recorded 19 accepted reservations, 2 rejected attempts, and peak count of 20 confirm enforcement. The first diagnostic's final read returned 19 instead of 0 because it used the `STABLE` remaining-quota function in the same statement as the reservations; that function correctly read its statement snapshot. The corrected `docs/M2_AI_QUOTA_BOUNDARY_TEST.sql` performs the final read in a separate statement and should return all four booleans as `true`.
 
 ## Limits on the verification claim
 
-The direct Google billing configuration is not exposed to the app, so the project billing switch itself was not inspected. Keep the Google project on Free tier with billing disabled. The live response confirms the key/model worked; it does not independently prove the account's billing configuration. The cap boundary remains unverified until the rollback test returns all expected booleans.
+The direct Google billing configuration is not exposed to the app, so the project billing switch itself was not inspected. Keep the Google project on Free tier with billing disabled. The live response confirms the key/model worked; it does not independently prove the account's billing configuration. The remaining manual check is to run the corrected SQL diagnostic and confirm its final snapshot-aware boolean.

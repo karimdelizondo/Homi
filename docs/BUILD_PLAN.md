@@ -30,7 +30,8 @@ Implementation note: frontend/API and migration have been authored. The owner su
 - [x] Add threshold explanations and stock-based replenishment guidance.
 - [x] Show recommendations in Overview and Shelf.
 - [x] Apply quota migration; verify live Gemini response and one-unit daily decrement.
-- [ ] Run rollback-only database test for exact rejection at the 20-request boundary.
+- [x] Verify rollback-only quota boundary: 19 available calls accepted, two later attempts rejected, maximum count 20.
+- [ ] Rerun the corrected snapshot-aware remaining-quota check; the first diagnostic read within the same statement.
 - [ ] Create structured agent interfaces for Inventory, Purchasing, Finance.
 - [ ] Threshold restock logic with Gemini explanations; one active request per item.
 - [ ] Deterministic CAD split and budget/approval checks.

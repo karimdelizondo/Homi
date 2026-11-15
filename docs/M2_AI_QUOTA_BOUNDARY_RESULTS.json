@@ -1,0 +1,18 @@
+{
+  "reportedBy": "project owner",
+  "results": {
+    "accepted_exactly_available_quota": true,
+    "rejected_after_limit": true,
+    "never_exceeded_20": true,
+    "no_quota_left_during_test": false
+  },
+  "quota": {
+    "availableBeforeTest": 19,
+    "acceptedReservations": 19,
+    "rejectedAttempts": 2,
+    "peakDailyCount": 20,
+    "remainingReportedDuringTest": 19
+  },
+  "analysis": "The reservation boundary was enforced at 20. The remaining-count RPC is STABLE and was called in the same SQL statement that performed reservations, so it read that statement's original snapshot.",
+  "rollback": "The test transaction rolled back; no daily usage changes persisted."
+}
