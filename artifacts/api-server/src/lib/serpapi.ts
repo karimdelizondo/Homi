@@ -49,6 +49,24 @@ function classifyProviderError(value: unknown): string {
   return "SERPAPI_PROVIDER_ERROR";
 }
 
+export function isSerpApiEmptyResult(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object") return false;
+  const record = payload as Record<string, unknown>;
+  const metadata = [record.search_metadata, record.search_information]
+    .filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object");
+  const status = metadata
+    .map(value => providerText(value.status, 40)?.toLowerCase())
+    .find(Boolean);
+  const state = [
+    record.shopping_results_state,
+    ...metadata.map(value => value.shopping_results_state),
+  ].map(value => providerText(value, 80)?.toLowerCase()).find(Boolean);
+  const error = providerText(record.error, 300)?.toLowerCase() ?? "";
+  const explicitlyEmpty = /fully empty|no results|empty results/.test(state ?? "");
+  const explicitNoResults = /google hasn.t returned any results|no results for this query/.test(error);
+  return explicitlyEmpty && explicitNoResults && (!status || status === "success");
+}
+
 export function normalizeSerpApiOffers(payload: unknown): ProductOfferResult[] {
   if (!payload || typeof payload !== "object") return [];
   const results = (payload as { shopping_results?: unknown }).shopping_results;
@@ -112,6 +130,7 @@ export async function searchSerpApiShopping(query: string, apiKey: string): Prom
     throw new Error("SERPAPI_INVALID_RESPONSE");
   });
   if (!payload || typeof payload !== "object") throw new Error("SERPAPI_INVALID_RESPONSE");
+  if ("error" in payload && isSerpApiEmptyResult(payload)) return [];
   if ("error" in payload) {
     throw new Error(classifyProviderError(payload.error));
   }

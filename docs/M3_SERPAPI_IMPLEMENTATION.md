@@ -1,9 +1,10 @@
 # M3 product discovery — SerpApi
 
-**Status:** Implementation and workspace typechecks are complete. The owner
-applied the development migration and all three installation/access checks
-passed. Live verification is blocked because SerpApi returned an error payload
-instead of offers; the provider's non-secret error reason is still needed.
+**Status:** The development budget migration is applied. Shelf search is
+connected to Gemini's low-stock recommendations, and explicit empty-result
+payloads now display as no offers rather than a 503. The observed upstream
+query returned no listings; no retailer offer has been verified. A one-call
+Google Shopping Light comparison is awaiting owner approval.
 
 ## Scope delivered
 
@@ -17,6 +18,9 @@ instead of offers; the provider's non-secret error reason is still needed.
   any separately supplied pack details, provider notes/availability, listing
   URL, and retrieval time. Missing fields stay missing. Homi does not convert
   prices to CAD, calculate a delivered total, or independently verify stock.
+- Gemini recommendation cards can open the offer dialog for the same inventory
+  item and show the suggested restock amount. A roommate must still click Search;
+  displaying an AI recommendation does not make a SerpApi request.
 - Provider listing URLs are limited to HTTPS links and are never fetched by
   Homi's server. The UI labels results as unverified and links open separately.
 
@@ -37,33 +41,52 @@ usage counter and its restricted reservation function. It does not alter
 households, inventory, authentication, RLS policies on existing tables, or
 payment settings.
 
-After the owner applies that migration in the **development** Supabase SQL
-Editor, the three returned checks should be true:
+The owner applied that migration in the **development** Supabase SQL Editor.
+The three returned checks were true:
 
 - `usage_table_installed`
 - `authenticated_reservation_rpc_enabled`
 - `direct_usage_reads_blocked`
 
-Then run one product search from a current Shelf inventory item. Verify the
-actual retailer, raw price, title/pack text, source link, and returned timestamp
-against what SerpApi supplies. A live search is intentionally not claimed as
-passed before that manual database setup and query occur.
+An actual retailer, price, title/pack text, source link, or provider-reported
+availability is not considered verified until SerpApi returns a nonempty
+`shopping_results` list.
 
 ## Live verification attempt — 2026-11-15
 
 The owner applied the migration; `usage_table_installed`,
 `authenticated_reservation_rpc_enabled`, and `direct_usage_reads_blocked` all
 returned true. Three authenticated searches through Homi's route returned
-HTTP 503 and no offers. Two diagnostic attempts confirmed a SerpApi JSON error
-payload, but the provider's raw message was not logged or returned. The exact
-cause is therefore unknown; no more live calls should be made until the
-provider-side error reason is checked. Homi's monthly counter reserved three
-attempts. No household or inventory rows were changed.
+HTTP 503 and no offers, reserving three Homi monthly slots. The owner inspected
+the dashboard response for the toilet-paper query: `google_shopping`,
+`gl=ca`, `hl=en`, Calgary, `search_metadata.status=Success`,
+`shopping_results_state=Fully empty`, and the message “Google hasn't returned
+any results for this query.” The HTML preview was Google's “Sign in to
+continue” page.
+
+The parameters match the documented Canadian query configuration. This points
+to an upstream Google/SerpApi result-availability issue rather than a malformed
+Homi query, though the HTML sign-in challenge's root cause is not independently
+verified. Homi's earlier response handling incorrectly turned this explicit
+empty result into HTTP 503. It now returns an empty offer list; workspace
+fixture checks confirm the reported empty response produces zero offers. No
+household or inventory rows were changed.
+
+SerpApi documents `google_shopping_light` as a faster Google Shopping engine
+with the core product, source, price, and delivery fields but fewer rich
+details. Its release notes also record recent empty-result fixes (Oct. 13,
+2026); the standard engine has similar empty-result fixes (Sep. 25, 2026).
+This history means Light may be worth one controlled comparison but is not a
+guaranteed workaround. Homi has not switched engines or made a Light request.
+Official references:
+
+- https://serpapi.com/google-shopping-light-api
+- https://serpapi.com/google-shopping-api/release-notes
+- https://serpapi.com/google-shopping-light-api/release-notes
 
 ## Safety and remaining M3 scope
 
 The invitation-expiry and five-member M1 checks remain deferred and untested,
-as recorded in `docs/M1_ACCEPTANCE_RESULTS.md`. This M3 slice does not yet
-connect Gemini recommendations to product searches or implement purchase
-proposals, approvals, mock orders/history, CAD expense splits, Stripe, or
-Crossmint. Real purchases, payments, and transfers remain disabled.
+as recorded in `docs/M1_ACCEPTANCE_RESULTS.md`. This M3 slice does not implement
+purchase proposals, approvals, mock orders/history, CAD expense splits, Stripe,
+or Crossmint. Real purchases, payments, and transfers remain disabled.

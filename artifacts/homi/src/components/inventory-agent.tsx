@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ShoppingBag, Sparkles } from 'lucide-react';
 import type { InventoryReview } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
+import { ProductOffersDialog, type ProductSearchItem } from '@/components/product-offers-dialog';
 import { useAuth } from '@/lib/auth';
 
 export function InventoryAgent({ householdId }: { householdId: string }) {
   const { client } = useAuth();
   const [review, setReview] = useState<InventoryReview | null>(null);
+  const [offerItem, setOfferItem] = useState<ProductSearchItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,6 +72,23 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
                       ? 'Replenishment timing: not enough evidence'
                       : `Replenish within ${item.reorderWithinDays} days`}</p>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 rounded-full"
+                    onClick={() => setOfferItem({
+                      id: item.itemId,
+                      name: item.itemName,
+                      unit: item.unit,
+                      quantity: item.currentQuantity,
+                      lowThreshold: item.lowThreshold,
+                      suggestedAdd: item.recommendedAdd,
+                    })}
+                  >
+                    <ShoppingBag className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Compare retailer offers
+                  </Button>
                 </li>
               ))}
             </ul>}
@@ -79,6 +98,14 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
         </div>
       )}
       <p className="mt-3 text-xs text-muted-foreground">Only item names, categories, quantities, units, thresholds, and recent aggregate usage are sent to Gemini. Google may use Free-tier requests to improve its products.</p>
+      {offerItem && (
+        <ProductOffersDialog
+          key={offerItem.id}
+          householdId={householdId}
+          item={offerItem}
+          onClose={() => setOfferItem(null)}
+        />
+      )}
     </section>
   );
 }

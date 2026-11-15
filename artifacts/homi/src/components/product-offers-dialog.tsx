@@ -1,8 +1,17 @@
-import { useSearchProductOffers, type InventoryItem } from '@workspace/api-client-react';
+import { useSearchProductOffers } from '@workspace/api-client-react';
 import { ExternalLink, Search, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { errMsg } from '@/lib/util';
+
+export type ProductSearchItem = {
+  id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  lowThreshold: number;
+  suggestedAdd?: number | null;
+};
 
 export function ProductOffersDialog({
   householdId,
@@ -10,7 +19,7 @@ export function ProductOffersDialog({
   onClose,
 }: {
   householdId: string;
-  item: InventoryItem;
+  item: ProductSearchItem;
   onClose: () => void;
 }) {
   const search = useSearchProductOffers();
@@ -35,6 +44,13 @@ export function ProductOffersDialog({
           <div className="text-sm">
             <p className="font-medium">{item.name}</p>
             <p className="text-muted-foreground">{item.quantity} {item.unit} on the shelf · low at {item.lowThreshold} {item.unit}</p>
+            {item.suggestedAdd !== undefined && (
+              <p className="mt-1 text-accent">
+                {item.suggestedAdd === null
+                  ? 'Gemini could not estimate a restock quantity from recent usage.'
+                  : `Gemini suggested adding ${item.suggestedAdd} ${item.unit}.`}
+              </p>
+            )}
           </div>
           <Button
             type="button"
