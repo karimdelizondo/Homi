@@ -1,6 +1,6 @@
 # Homi — Product Requirements Document
 
-**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** M2 Gemini guidance and quota verified; M3 product discovery code is pending development-database setup and one live provider check · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
+**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** M2 Gemini guidance and quota verified; M3 product discovery is implemented but live offer verification is blocked by a SerpApi provider error · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
 
 > **Product promise:** Shared household essentials without one roommate becoming the designated buyer, bookkeeper, and reminder system.
 >

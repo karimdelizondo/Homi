@@ -40,4 +40,6 @@ On 2026-11-15, the owner explicitly deferred invitation expiry and five-member c
 ### M3 product-discovery scope
 On 2026-11-15, the owner chose product discovery as the first M3 feature, supplied `SERPAPI_API_KEY` through Replit Secrets, and limited use to the provider's Free plan. Homi makes no more than 100 manual searches per UTC month across the project, below the provider's published 250-search monthly allowance. M3 work remains staged: no real orders, Stripe/Crossmint transactions, payment collection, or transfers are authorized.
 
+The development usage migration was applied on 2026-11-15 and all three installation/access checks passed. The first three authenticated product-search attempts returned errors and no offers; the provider's underlying error reason has not yet been identified. Do not spend more SerpApi searches until that reason is checked.
+
 Log: date, proposer/approver, feature/vendor, reason, alternatives, impact, and new acceptance tests. Current document is a decision summary, not proof that any live connection was tested.

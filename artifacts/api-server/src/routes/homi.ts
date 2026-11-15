@@ -289,10 +289,13 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   let offers;
   try {
     offers = await searchSerpApiShopping(query, apiKey);
-  } catch {
+  } catch (error) {
     // Do not expose provider responses or the API key. A failed provider
     // attempt still counts against Homi's cap to avoid unbounded retries.
-    throw new HttpError(503, "SerpApi could not return offers. No automatic retry was made.", "SERPAPI_UNAVAILABLE");
+    const code = error instanceof Error &&
+      /^SERPAPI_(?:NETWORK|INVALID_RESPONSE|PROVIDER_ERROR|AUTH_ERROR|QUOTA_ERROR|REQUEST_ERROR|HTTP_[1-5][0-9]{2})$/.test(error.message)
+      ? error.message : "SERPAPI_UNAVAILABLE";
+    throw new HttpError(503, "SerpApi could not return offers. No automatic retry was made.", code);
   }
 
   res.json(SearchProductOffersResponse.parse({

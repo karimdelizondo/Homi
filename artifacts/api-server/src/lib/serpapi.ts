@@ -37,6 +37,18 @@ function providerDetailStrings(value: unknown): string[] {
     .slice(0, 5);
 }
 
+function classifyProviderError(value: unknown): string {
+  const message = typeof value === "string"
+    ? value
+    : value && typeof value === "object" && "message" in value && typeof value.message === "string"
+      ? value.message : "";
+  const normalized = message.toLowerCase();
+  if (/api[\s_-]*key|authentication|unauthorized/.test(normalized)) return "SERPAPI_AUTH_ERROR";
+  if (/quota|rate.?limit|searches?.{0,20}(left|remaining|limit)|free plan/.test(normalized)) return "SERPAPI_QUOTA_ERROR";
+  if (/location|unsupported engine|invalid parameter|invalid query/.test(normalized)) return "SERPAPI_REQUEST_ERROR";
+  return "SERPAPI_PROVIDER_ERROR";
+}
+
 export function normalizeSerpApiOffers(payload: unknown): ProductOfferResult[] {
   if (!payload || typeof payload !== "object") return [];
   const results = (payload as { shopping_results?: unknown }).shopping_results;
@@ -92,13 +104,16 @@ export async function searchSerpApiShopping(query: string, apiKey: string): Prom
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(15000) });
   } catch {
-    throw new Error("SERPAPI_UNAVAILABLE");
+    throw new Error("SERPAPI_NETWORK");
   }
-  if (!response.ok) throw new Error("SERPAPI_UNAVAILABLE");
+  if (!response.ok) throw new Error(`SERPAPI_HTTP_${response.status}`);
 
-  const payload: unknown = await response.json().catch(() => null);
-  if (!payload || typeof payload !== "object" || "error" in payload) {
-    throw new Error("SERPAPI_UNAVAILABLE");
+  const payload: unknown = await response.json().catch(() => {
+    throw new Error("SERPAPI_INVALID_RESPONSE");
+  });
+  if (!payload || typeof payload !== "object") throw new Error("SERPAPI_INVALID_RESPONSE");
+  if ("error" in payload) {
+    throw new Error(classifyProviderError(payload.error));
   }
   return normalizeSerpApiOffers(payload);
 }

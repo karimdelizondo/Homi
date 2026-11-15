@@ -1,8 +1,9 @@
 # M3 product discovery — SerpApi
 
-**Status:** Implementation and workspace typechecks are complete. The Supabase
-development migration and a single live provider search are still pending; no
-live SerpApi search has been performed by this implementation yet.
+**Status:** Implementation and workspace typechecks are complete. The owner
+applied the development migration and all three installation/access checks
+passed. Live verification is blocked because SerpApi returned an error payload
+instead of offers; the provider's non-secret error reason is still needed.
 
 ## Scope delivered
 

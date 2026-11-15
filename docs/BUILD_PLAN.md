@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M2 Gemini guidance and its 20-request/day quota are verified. M3 starts with SerpApi product discovery; its implementation is awaiting development-database setup and one live provider check. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 Gemini guidance and its 20-request/day quota are verified. M3 SerpApi product discovery is implemented and its database budget is installed, but live offer verification is blocked by provider error responses. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -36,7 +36,8 @@ Implementation note: frontend/API and migration have been authored. The owner su
 **Acceptance:** `Run inventory check` produces an authenticated Gemini explanation and evidence-based quantity/timing when available; shared quota is capped at 20/day. Purchasing, payments, and finance flows remain disabled.
 
 ## M3 — Product discovery, purchasing and expense splitting (P0)
-- [ ] Apply the SerpApi monthly-budget migration and verify one provider search from the Shelf.
+- [x] Apply the SerpApi monthly-budget migration and verify all three installation/access results.
+- [ ] Complete one live Shelf search; three attempts returned provider errors with no offers (see `docs/M3_SERPAPI_IMPLEMENTATION.md`).
 - [ ] Search Canadian Google Shopping listings only on an explicit user action; display provider time, source, raw price, pack details, availability and link only when supplied. Homi caps usage at 100 searches per UTC month, below the provider's 250-search Free plan.
 - [ ] Connect Gemini low-stock recommendations to relevant product searches.
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
