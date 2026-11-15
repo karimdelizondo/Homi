@@ -49,6 +49,17 @@ actual retailer, raw price, title/pack text, source link, and returned timestamp
 against what SerpApi supplies. A live search is intentionally not claimed as
 passed before that manual database setup and query occur.
 
+## Live verification attempt — 2026-11-15
+
+The owner applied the migration; `usage_table_installed`,
+`authenticated_reservation_rpc_enabled`, and `direct_usage_reads_blocked` all
+returned true. Three authenticated searches through Homi's route returned
+HTTP 503 and no offers. Two diagnostic attempts confirmed a SerpApi JSON error
+payload, but the provider's raw message was not logged or returned. The exact
+cause is therefore unknown; no more live calls should be made until the
+provider-side error reason is checked. Homi's monthly counter reserved three
+attempts. No household or inventory rows were changed.
+
 ## Safety and remaining M3 scope
 
 The invitation-expiry and five-member M1 checks remain deferred and untested,
