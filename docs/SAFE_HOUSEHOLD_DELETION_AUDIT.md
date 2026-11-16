@@ -1,53 +1,72 @@
-# Safe household deletion — pre-implementation audit
+# Safe household deletion
 
-## Current status
+## Live database findings
 
-Deletion behavior has **not** been implemented, and no deletion RPC has been
-called. No household was created for testing. The five existing households
-remain untouched.
+The read-only development catalog export found these household-owned tables:
 
-The local migration history is not a complete source of truth for the live
-development database: `supabase/migrations/008_m4_notifications.sql` is tracked
-as a one-byte empty file, while the earlier Supabase verification export
-confirmed that the notifications table, policies, triggers, and Realtime
-publication are installed. The new read-only catalog export confirmed the live
-relationships and policies, but also found a household-deletion RPC that is
-missing from the repository migration history. Its source and execution
-privilege are therefore not tracked locally.
+- M1: `household_members`, `household_invites`, `inventory_items`, and
+  `inventory_events`
+- M3: `purchase_proposals`, `purchase_approvals`, `expense_allocations`, and
+  `mock_orders`
+- M4: `notifications`
 
-## Relationships visible in the checked-in migrations
+The first four M1 tables do not cascade from `households`; purchase and
+notification rows have cascade relationships. Purchase approvals, allocations,
+and simulated orders also reference their proposal. The export showed RLS
+enabled on `households` and every dependent table. The notification read policy
+limits access to its recipient while they remain a household member.
+The four unique household notification triggers fire on inventory updates,
+proposal inserts/decisions, or simulated-order inserts; none fires on deletion.
 
-- M1 household-owned records: `household_members`, `household_invites`,
-  `inventory_items`, and `inventory_events` reference `households` without
-  `ON DELETE CASCADE`. A parent delete alone would fail on these records.
-- M3 purchase proposals, approvals, expense allocations, and simulated orders
-  have household/proposal cascades. Their rows are household-scoped and should
-  be explicitly targeted if deletion is later authorized.
-- M1 `profiles` and Supabase `auth.users` are shared identity records and must
-  be preserved. Household-owned audit rows may reference profiles, so those
-  dependent rows must be removed before deleting a household.
-- M2 daily AI usage and M3 monthly SerpApi usage are project-wide counters with
-  no household ownership column. They must be preserved.
-- The live notification row has `ON DELETE CASCADE` to households and a
-  recipient-plus-current-membership read policy. Its table has RLS enabled.
-- The live catalog export found `public.homi_delete_household(uuid)` as a
-  `SECURITY DEFINER` function executable by `authenticated`. It locks the target
-  and checks owner/admin authorization. Its fail-closed dependency guard does
-  not allow the live M3/M4 child tables (`purchase_proposals`,
-  `purchase_approvals`, `expense_allocations`, `mock_orders`, or
-  `notifications`), so it should raise `23503` before reaching its DELETE
-  statements. The function also mentions optional `agent_runs` and
-  `restock_requests`, which were not present in the live FK/household-column
-  output. It was not called.
-- This deployed function is not present in the checked-in migration history.
-  Replacing or adopting it would change an existing privileged function, so
-  implementation is paused pending the owner's direction. No deletion RPC or
-  UI changes have been made, and no deletion was attempted.
+Profiles, Supabase users, and the M2/M3 project-wide AI and SerpApi usage
+counters are not household-owned and are intentionally preserved.
 
-## Read-only next step
+The live database also contained `public.homi_delete_household(uuid)`, a
+privileged owner/admin function missing from the checked-in migration history.
+Its fail-closed guard would reject the current M3/M4 relationships before its
+delete statements. It was not called. The local notification migration file is
+empty, so the live catalog export—not that file—was used to establish the
+deletion scope. The old function also mentions optional `agent_runs` and
+`restock_requests` tables. The replacement migration stops if either still
+exists, because their scope was not present in the live catalog export.
 
-The live audit has been completed using
-`docs/SAFE_HOUSEHOLD_DELETION_SCHEMA_AUDIT.sql`. Before implementation resumes,
-confirm whether to replace the untracked live RPC with a reviewed migration
-that includes the full live M1/M3/M4 dependency set. The RPC must not be called
-against any existing household.
+## Implementation prepared
+
+`supabase/migrations/009_safe_household_deletion.sql` replaces the existing
+function after a schema preflight. The preflight stops if an audited table or
+RLS setting is missing, or if an unreviewed household dependency appears. The
+function rechecks the dependency scope, authorizes the owner or an
+administrator, verifies purchase rows do not cross household boundaries, and
+deletes only rows tied to the selected household in one RPC transaction. It
+does not alter RLS policies or delete user profiles, accounts, or global usage
+counters. It also fails closed if the old optional M2 tables still exist.
+
+The authenticated API returns success only after the RPC succeeds. Homi exposes
+the destructive action only to owners/admins, identifies the household and data
+to be removed, requires typing its name, and shows pending/error/success
+states. After server success it removes stale household queries, refreshes the
+list, selects another household, or clears selection and opens onboarding when
+none remain.
+
+## Verification and limits
+
+- Workspace type checks passed.
+- API server tests passed: 21 tests, including authorization/error mapping,
+  requested-household targeting, and static checks for the reviewed SQL scope.
+- Household selection tests passed: 3 tests for fallback selection and the
+  empty-list case.
+- An unauthenticated request to the new API route returned `401` before any
+  database call.
+- `git diff --check` passed.
+- Tests use mocked RPC responses and inspect the migration text. The database
+  migration was **not applied**, the RPC was **not called**, and no test
+  household was created. Live Supabase authorization, transaction rollback,
+  and the signed-in deletion UI therefore remain unverified.
+- None of the five existing households or their records were changed.
+
+## Manual step before using deletion
+
+Review and apply `supabase/migrations/009_safe_household_deletion.sql` in the
+development Supabase project. It changes the installed RPC but does not delete
+household data. A disposable-household test still requires separate
+authorization; do not test against an existing household.

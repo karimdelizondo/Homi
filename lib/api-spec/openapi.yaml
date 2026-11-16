@@ -48,6 +48,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Household" }
+  /households/{householdId}:
+    delete:
+      operationId: deleteHousehold
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "204":
+          description: Household and its exclusively owned records were deleted
+        "403":
+          description: The signed-in user is not an owner or administrator
+        "404":
+          description: Household not found or access denied
+        "409":
+          description: Household data links changed or another change is in progress
+        "503":
+          description: The deletion could not be completed
   /households/join:
     post:
       operationId: joinHousehold
@@ -350,13 +366,14 @@ components:
         milestone: { type: string }
     Household:
       type: object
-      required: [id, name, currency, role, createdAt]
+      required: [id, name, currency, role, createdAt, canDelete]
       properties:
         id: { type: string }
         name: { type: string }
         currency: { type: string, enum: [CAD] }
         role: { type: string, enum: [admin, member] }
         createdAt: { type: string }
+        canDelete: { type: boolean }
     HouseholdInput:
       type: object
       required: [name]

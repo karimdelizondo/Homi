@@ -1,16 +1,28 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'wouter';
-import { Check, Copy, Lock, UserPlus } from 'lucide-react';
-import { useListMembers, getListMembersQueryKey, useCreateInvite, type Invite } from '@workspace/api-client-react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { Link, useLocation } from 'wouter';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Check, Copy, Lock, Trash2, UserPlus } from 'lucide-react';
+import {
+  useListMembers, getListMembersQueryKey, useCreateInvite, useDeleteHousehold,
+  getListHouseholdsQueryKey, type Household, type Invite,
+} from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
+import { afterHouseholdDeletion } from '@/lib/household-state';
 import { errMsg, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, SkeletonRows } from '@/components/homi';
 import { MemberList } from '@/components/views';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 export default function HouseholdPage() {
   usePageMeta('Household', 'Roommates, invites and settings for your Homi household.');
-  const { current } = useHousehold();
+  const { current, households } = useHousehold();
   const hid = current?.id ?? '';
   const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
   const isAdmin = current?.role === 'admin';
@@ -45,10 +57,141 @@ export default function HouseholdPage() {
               ))}
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">Read-only defaults for now.</p>
+            {current?.canDelete && current && (
+              <DeleteHousehold household={current} households={households} />
+            )}
           </section>
         </div>
       </div>
     </>
+  );
+}
+
+function DeleteHousehold({ household, households }: { household: Household; households: Household[] | undefined }) {
+  const deletion = useDeleteHousehold();
+  const queryClient = useQueryClient();
+  const { select, clearSelection } = useHousehold();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
+  const matchesHouseholdName = confirmation.trim() === household.name;
+
+  const closeDialog = (nextOpen: boolean) => {
+    if (deletion.isPending) return;
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setConfirmation('');
+      deletion.reset();
+    }
+  };
+
+  const confirmDeletion = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (!matchesHouseholdName || deletion.isPending) return;
+    deletion.mutate({ householdId: household.id }, {
+      onSuccess: async () => {
+        const listKey = getListHouseholdsQueryKey();
+        const cached = queryClient.getQueryData<Household[]>(listKey) ?? households;
+        const immediate = afterHouseholdDeletion(cached, household.id, household.id);
+        queryClient.setQueryData(listKey, immediate.households);
+        if (immediate.selectedHouseholdId) select(immediate.selectedHouseholdId);
+        else clearSelection();
+
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey.includes(household.id),
+        });
+        await queryClient.invalidateQueries({ queryKey: listKey });
+
+        const refreshed = queryClient.getQueryData<Household[]>(listKey) ?? immediate.households;
+        const finalState = afterHouseholdDeletion(refreshed, household.id, household.id);
+        queryClient.setQueryData(listKey, finalState.households);
+        if (finalState.selectedHouseholdId) {
+          select(finalState.selectedHouseholdId);
+          setLocation('/dashboard');
+        } else {
+          clearSelection();
+          setLocation('/onboarding');
+        }
+
+        setOpen(false);
+        setConfirmation('');
+        toast({
+          title: `${household.name} deleted`,
+          description: finalState.households.length
+            ? 'Your other household is ready.'
+            : 'Your account is still active. You can join or create a household.',
+        });
+      },
+    });
+  };
+
+  return (
+    <div className="mt-6 border-t border-border pt-5">
+      <h3 className="font-display text-lg font-semibold">Delete household</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Permanently remove this household and its shared data. Roommate accounts and profiles will remain.
+      </p>
+      <AlertDialog open={open} onOpenChange={closeDialog}>
+        <AlertDialogTrigger asChild>
+          <Button
+            data-testid="button-delete-household"
+            variant="destructive"
+            className="mt-4 rounded-full"
+            onClick={() => deletion.reset()}
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            Delete {household.name}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent data-testid="dialog-delete-household" className="max-h-[90vh] overflow-y-auto rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">Delete {household.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the household, its memberships, invitations, inventory, activity history,
+              notifications, purchase proposals, expense allocations, and simulated purchase history.
+              This cannot be undone. User accounts and profiles will not be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2">
+            <label htmlFor="confirm-household-name" className="text-sm font-medium">
+              Type <span className="font-semibold text-foreground">{household.name}</span> to confirm.
+            </label>
+            <Input
+              id="confirm-household-name"
+              data-testid="input-confirm-household-name"
+              autoComplete="off"
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+              disabled={deletion.isPending}
+              placeholder={household.name}
+            />
+          </div>
+          {deletion.error && (
+            <p data-testid="status-delete-household-error" role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+              {errMsg(deletion.error)}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-household" disabled={deletion.isPending}>
+              Keep household
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="button-confirm-delete-household"
+              onClick={confirmDeletion}
+              disabled={!matchesHouseholdName || deletion.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletion.isPending ? (
+                'Deleting...'
+              ) : (
+                <><AlertTriangle className="mr-2 h-4 w-4" />Delete household</>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
 

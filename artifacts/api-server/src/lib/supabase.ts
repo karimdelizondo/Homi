@@ -86,8 +86,15 @@ export async function requireMember(auth: AuthContext, householdId: string, admi
   return data;
 }
 
-export function mapHousehold(row: any, role = "admin") {
-  return { id: row.id, name: row.name, currency: row.currency, role, createdAt: row.created_at };
+export function mapHousehold(row: any, role = "admin", userId?: string) {
+  return {
+    id: row.id,
+    name: row.name,
+    currency: row.currency,
+    role,
+    createdAt: row.created_at,
+    canDelete: role === "admin" || (!!userId && row.owner_id === userId),
+  };
 }
 export function mapItem(row: any) {
   return {

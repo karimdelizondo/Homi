@@ -446,6 +446,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateHouseholdMutationOptions(options), queryClient);
     }
 
+export const getDeleteHouseholdUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}`
+}
+
+export const deleteHousehold = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteHouseholdUrl(householdId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteHouseholdMutationKey = () => ['deleteHousehold'] as const;
+
+export const getDeleteHouseholdMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHousehold>>, TError,DeleteHouseholdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteHousehold>>, TError,DeleteHouseholdMutationVariables, TContext> => {
+
+const mutationKey = getDeleteHouseholdMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteHousehold>>, DeleteHouseholdMutationVariables> = (props) => {
+          const {householdId} = props ?? {};
+
+          return  deleteHousehold(householdId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteHouseholdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteHousehold>>>
+
+    export type DeleteHouseholdMutationError = ErrorType<void>
+    export type DeleteHouseholdMutationVariables = {householdId: string}
+
+    export const useDeleteHousehold = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteHousehold>>, TError,DeleteHouseholdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteHousehold>>,
+        TError,
+        DeleteHouseholdMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteHouseholdMutationOptions(options), queryClient);
+    }
+
 export const getJoinHouseholdUrl = () => {
 
 

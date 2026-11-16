@@ -27,7 +27,8 @@ export const ListHouseholdsResponseItem = zod.object({
   "name": zod.string(),
   "currency": zod.enum(['CAD']),
   "role": zod.enum(['admin', 'member']),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "canDelete": zod.boolean()
 })
 export const ListHouseholdsResponse = zod.array(ListHouseholdsResponseItem)
 
@@ -46,8 +47,16 @@ export const CreateHouseholdResponse = zod.object({
   "name": zod.string(),
   "currency": zod.enum(['CAD']),
   "role": zod.enum(['admin', 'member']),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "canDelete": zod.boolean()
 })
+
+
+export const DeleteHouseholdParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const DeleteHouseholdResponse = zod.void()
 
 
 export const joinHouseholdBodyTokenMin = 32;
@@ -64,7 +73,8 @@ export const JoinHouseholdResponse = zod.object({
   "name": zod.string(),
   "currency": zod.enum(['CAD']),
   "role": zod.enum(['admin', 'member']),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "canDelete": zod.boolean()
 })
 
 
@@ -590,7 +600,8 @@ export const GetDemoResponse = zod.object({
   "name": zod.string(),
   "currency": zod.enum(['CAD']),
   "role": zod.enum(['admin', 'member']),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "canDelete": zod.boolean()
 }),
   "members": zod.array(zod.object({
   "userId": zod.string(),

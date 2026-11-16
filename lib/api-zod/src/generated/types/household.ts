@@ -14,4 +14,5 @@ export interface Household {
   currency: HouseholdCurrency;
   role: HouseholdRole;
   createdAt: string;
+  canDelete: boolean;
 }

@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
-  CreateHouseholdBody, JoinHouseholdBody, CreateInviteParams, ListMembersParams,
+  CreateHouseholdBody, JoinHouseholdBody, DeleteHouseholdParams, CreateInviteParams, ListMembersParams,
   GetSummaryParams, ListInventoryParams, CreateItemParams, CreateItemBody,
   UpdateItemParams, UpdateItemBody, DeleteItemParams, ConsumeItemParams, ConsumeItemBody,
   ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
@@ -11,6 +11,7 @@ import {
   SearchProductOffersParams, SearchProductOffersResponse,
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
+import { invokeHouseholdDeletion } from "../lib/household-deletion";
 import { demoHome } from "../lib/demo";
 import {
   buildHouseholdProductQuery,
@@ -63,9 +64,9 @@ async function rpc(req: Request, name: string, params: object) {
 router.get("/households", async (req, res): Promise<void> => {
   const auth = await authenticate(req);
   const { data, error } = await auth.db.from("household_members")
-    .select("role,households(id,name,currency,created_at)").eq("user_id", auth.userId).order("joined_at");
+    .select("role,households(id,name,currency,created_at,owner_id)").eq("user_id", auth.userId).order("joined_at");
   checkDb(error);
-  res.json(ListHouseholdsResponse.parse((data ?? []).map((r: any) => mapHousehold(r.households, r.role))));
+  res.json(ListHouseholdsResponse.parse((data ?? []).map((r: any) => mapHousehold(r.households, r.role, auth.userId))));
 });
 router.post("/households", sensitiveLimit, async (req, res): Promise<void> => {
   const body = parse(CreateHouseholdBody, req.body);
@@ -78,6 +79,15 @@ router.post("/households/join", sensitiveLimit, async (req, res): Promise<void> 
   const body = parse(JoinHouseholdBody, req.body);
   const row = await rpc(req, "homi_join_household", { p_token: body.token });
   res.json(JoinHouseholdResponse.parse(mapHousehold(row, "member")));
+});
+router.delete("/households/:householdId", sensitiveLimit, async (req, res): Promise<void> => {
+  const { householdId } = parse(DeleteHouseholdParams, req.params);
+  const auth = await authenticate(req);
+  await invokeHouseholdDeletion(async (name, args) => {
+    const { error } = await auth.db.rpc(name, args);
+    return { error };
+  }, householdId, { HttpError, checkDb });
+  res.status(204).send();
 });
 router.post("/households/:householdId/invites", sensitiveLimit, async (req, res): Promise<void> => {
   const { householdId } = parse(CreateInviteParams, req.params);
