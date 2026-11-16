@@ -1,9 +1,9 @@
 # M3 household proposals, CAD estimates, and simulated history
 
-**Status:** Application code and the development-only migration are prepared. The
-new workflow is not live until migration `007_m3_mock_purchasing.sql` has been
-applied to the development Supabase project and its checks have been reviewed.
-No records have been created or changed by preparing this migration.
+**Status:** The application code and development migration are installed. The
+owner's Supabase SQL Editor result on 2026-11-16 returned `true` for all seven
+installation and security checks below. Authenticated proposal/approval,
+expense-allocation, and simulated-history acceptance testing is still pending.
 
 ## What the workflow does
 
@@ -55,6 +55,24 @@ inventory, or activity rows. Its final read-only query reports:
 
 Do not treat an applied migration as an end-to-end acceptance test. Test with
 disposable development household data, and do not publish or run live commerce.
+
+### Applied migration results — 2026-11-16
+
+The attached Supabase result row reported:
+
+| Check | Result |
+|---|---|
+| `proposal_table_installed` | `true` |
+| `exact_split_table_installed` | `true` |
+| `simulated_history_installed` | `true` |
+| `all_purchase_tables_rls_enabled` | `true` |
+| `direct_purchase_table_writes_blocked` | `true` |
+| `authenticated_decision_rpc_enabled` | `true` |
+| `mock_only_order_rpc_enabled` | `true` |
+
+These confirm schema installation, RLS and direct-write restrictions, and the
+authenticated RPC grants. They do not verify real signed-in API workflows,
+split values, or duplicate behavior.
 
 ## Acceptance checks still required
 
