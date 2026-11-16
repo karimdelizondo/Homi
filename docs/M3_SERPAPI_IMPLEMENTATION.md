@@ -244,6 +244,60 @@ verification and local price ranking remain blocked on a retailer or
 availability-data source that provides product-specific fulfillment,
 applicable local price, and explicit currency.
 
+## Free retailer-availability API review — 2026-11-16
+
+**Conclusion:** No free, official source was found that covers Calgary
+household essentials across retailers and returns product-specific local stock
+or delivery eligibility together with an applicable CAD price. Homi therefore
+keeps its conservative status labels and does not rank current offers as local.
+
+Official documentation reviewed:
+
+- [Walmart I/O API services](https://walmart.io/apirefservices) lists online
+  pickup/delivery APIs as subscription-based. Its
+  [real-time price and availability guide](https://walmart.io/docs/opd/v1/catalog-pricing-and-availability-realtime)
+  describes price and availability by store or ZIP code, with a San Bruno
+  default. The docs reviewed do not establish Canadian postal-code or
+  Walmart.ca coverage, nor a free tier. It is not ready to use for Calgary.
+- Walmart's
+  [Affiliate Marketing API](https://walmart.io/docs/affiliates/v1/affiliate-marketing-api)
+  can search Walmart.com products and retrieve real-time item price and
+  availability using a publisher ID. Its documentation also refers to ZIP
+  codes and Walmart.com; it does not establish Walmart.ca or Canadian postal
+  code coverage, and the review did not confirm a free access entitlement.
+- [Walmart Canada Marketplace APIs](https://developer.walmart.com/ca-marketplace/docs)
+  require seller or approved Solution Provider onboarding. These APIs manage
+  marketplace sellers' own listings and inventory; they are not a free
+  cross-retailer consumer-shopping source.
+- [Google Merchant API local inventory](https://developers.google.com/merchant/api/guides/inventories/add-local-inventory)
+  lets a merchant submit local inventory for that merchant's products through
+  its Merchant Center and Business Profile. It does not expose other retailers'
+  catalogs to Homi.
+- The [Canadian Tire developer portal](https://developer.cantire.com/interactive-documentation)
+  currently documents an Echo service, not a consumer product search or local
+  inventory API. Unofficial website wrappers found in search are not an
+  approved or stable source.
+- [Best Buy Canada's public API documentation](https://best-buy-canada.github.io/)
+  describes its own product catalog and search, with `storeId`/`zipCode`
+  parameters, but Best Buy does not carry Homi's household essentials. Its
+  documentation does not establish it as a general multi-retailer source.
+- The [HomeGadgets API](https://www.homegadgets.ca/api) offers free Canadian
+  price lookups for consumer electronics and appliances, not toilet paper,
+  cleaning supplies, or other household staples, and does not confirm
+  postal-code-specific fulfillment.
+- [Lowvyn's API](https://lowvyn.com/docs/api) has a non-commercial developer
+  tier with attribution, but describes price intelligence rather than
+  product-specific stock or local delivery; commercial use is paid. It does
+  not satisfy Homi's local-availability requirement.
+
+No account or API key was requested, no paid service was activated, and no
+product API or SerpApi request was made during this review. Keep SerpApi for
+manual broad product discovery within the existing 100-search monthly budget;
+continue to label its offers as unverified and exclude them from local price
+rankings. To add verified local comparisons later, Homi needs a retailer or
+provider that explicitly supports Canadian postal codes, product-specific
+stock/fulfillment, applicable local pricing, and CAD.
+
 ## Safety and remaining M3 scope
 
 The invitation-expiry and five-member M1 checks remain deferred and untested,
