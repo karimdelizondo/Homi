@@ -104,9 +104,9 @@ test uses the standard, multi-retailer engine with the new specific query.
 
 Offline regression tests use the owner-reported saved Light result fragment
 and synthetic positive/negative examples; they do not make SerpApi requests.
-All six pass, including query/localization, French cardboard-tube exclusion,
-complete-offer filtering, and unit-price suppression when quantity is absent.
-The controlled live search has not been run.
+The initial six tests passed, including query/localization, French
+cardboard-tube exclusion, complete-offer filtering, and unit-price suppression
+when quantity is absent.
 Official references:
 
 - https://serpapi.com/google-shopping-light-api
@@ -115,6 +115,43 @@ Official references:
 - https://serpapi.com/walmart-search-api
 - https://serpapi.com/google-shopping-api/release-notes
 - https://serpapi.com/google-shopping-light-api/release-notes
+
+## Approved live search and quantity correction — 2026-11-15
+
+The owner approved one controlled request through Homi's authenticated search
+route. It used the standard `google_shopping` engine, query
+`toilet tissue 12 pack 2 ply bathroom Canada`, `google.ca`, `gl=ca`, `hl=en`,
+and Calgary, Alberta, Canada. The endpoint returned HTTP 200, six provider
+offers, and 95 Homi searches remaining this month. No retry or second provider
+request was made.
+
+The live response contained relevant Canadian listings:
+
+- Food Basics: Selection double toilet tissue, 12 rolls, $6.99; calculated
+  $0.58/roll.
+- Amazon CA: Cashmere toilet tissue, 12 rolls, $32.88; calculated $2.74/roll.
+- Walmart.ca: Black & White, 12 triple rolls, $7.90; calculated $0.66/roll.
+- Staples Canada: DuraPlus bathroom tissue, 12 pack, $47.99; calculated
+  $4.00/roll.
+- Walmart.ca: Cashmere double tissue, 24 rolls, $49.99; calculated
+  $2.08/roll.
+- Walmart.ca also returned a “Triple Roll 363 Sheets” listing for $8.76.
+
+The live response exposed a confirmed parsing defect: sheet counts such as
+`363 Sheets` were being treated as counts of rolls. The parser now accepts
+only count units matching the requested product unit; a toilet-paper offer
+with only a sheet count no longer receives a roll quantity or calculated
+per-roll price and is excluded from comparison until its package quantity is
+explicit. An offline regression test covers both the ambiguous title and a
+separate explicit “12 Triple Roll” title. This correction has not been
+rechecked with a second live provider call.
+
+The returned links were HTTPS Google Shopping product pages rather than
+retailer-direct links. SerpApi did not supply availability for these offers.
+Homi labels the link destination and does not represent availability or final
+checkout pricing as verified. The live provider response and offline test do
+not prove the listing pages remain reachable or that the retailer will honor
+the displayed price.
 
 ## Safety and remaining M3 scope
 

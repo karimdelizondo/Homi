@@ -125,3 +125,33 @@ test("unit prices are omitted when the listing does not state package quantity",
   assert.equal(normalized[0].calculatedUnitPrice, null);
   assert.deepEqual(filterRelevantOffers(normalized, "Toilet paper"), []);
 });
+
+test("toilet-tissue sheet counts are never mistaken for roll counts", () => {
+  const normalized = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Black & White Triple Roll 363 Sheets 2-Ply Bathroom Tissue",
+        source: "Walmart.ca",
+        price: "$8.76",
+        extracted_price: 8.76,
+        product_link: "https://www.google.ca/shopping/product/one",
+      },
+      {
+        title: "Black & White, 12 Triple Roll, 363 Sheets 2-Ply Bathroom Tissue",
+        source: "Walmart.ca",
+        price: "$7.90",
+        extracted_price: 7.9,
+        product_link: "https://www.google.ca/shopping/product/two",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+
+  assert.equal(normalized[0].packageQuantity, null);
+  assert.equal(normalized[0].calculatedUnitPrice, null);
+  assert.deepEqual(filterRelevantOffers([normalized[0]], "Toilet paper"), []);
+
+  assert.equal(normalized[1].packageQuantity, 12);
+  assert.equal(normalized[1].packageUnit, "rolls");
+  assert.equal(normalized[1].calculatedUnitPrice, "$0.66");
+  assert.equal(filterRelevantOffers([normalized[1]], "Toilet paper").length, 1);
+});

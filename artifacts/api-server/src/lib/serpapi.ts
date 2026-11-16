@@ -131,13 +131,33 @@ function packageQuantity(
       : category === "trash_bags" ? "bags"
         : normalizedUnit.endsWith("s") ? normalizedUnit : `${normalizedUnit}s`;
 
-  const multiCount = text.match(/\b(\d+(?:[.,]\d+)?)\s*(?:x|×)\s*(\d+(?:[.,]\d+)?)\s*(rolls?|rouleaux|count|ct|pieces?|pcs?|bags?|sheets?)\b/i);
+  // Never treat sheet counts as roll counts: product titles often contain both
+  // (for example, "363 sheets" for a triple roll). Only accept count units
+  // that match the household item being compared.
+  const countUnits = category === "toilet_paper"
+    ? "(?:rolls?|rouleaux|count|ct|pieces?|pcs?)"
+    : category === "paper_towels"
+      ? "(?:rolls?|count|ct|pieces?|pcs?)"
+      : category === "trash_bags"
+        ? "(?:bags?|count|ct|pieces?|pcs?)"
+        : normalizedUnit === "sheet"
+          ? "(?:sheets?|count|ct|pieces?|pcs?)"
+          : normalizedUnit === "roll"
+            ? "(?:rolls?|count|ct|pieces?|pcs?)"
+            : normalizedUnit === "bag"
+              ? "(?:bags?|count|ct|pieces?|pcs?)"
+              : "(?:count|ct|pieces?|pcs?)";
+  const multiCount = text.match(new RegExp(
+    `\\b(\\d+(?:[.,]\\d+)?)\\s*(?:x|×)\\s*(\\d+(?:[.,]\\d+)?)\\s*${countUnits}\\b`, "i",
+  ));
   if (multiCount) {
     const quantity = Number(multiCount[1].replace(",", ".")) * Number(multiCount[2].replace(",", "."));
     if (Number.isFinite(quantity) && quantity > 0) return { quantity, unit: unitName };
   }
 
-  const explicitCount = text.match(/\b(\d+(?:[.,]\d+)?)\s*(rolls?|rouleaux|count|ct|pieces?|pcs?|bags?|sheets?)\b/i);
+  const explicitCount = text.match(new RegExp(
+    `\\b(\\d+(?:[.,]\\d+)?)\\s*(?:(?:single|double|triple|quadruple)\\s*)?${countUnits}\\b`, "i",
+  ));
   if (explicitCount) {
     const quantity = Number(explicitCount[1].replace(",", "."));
     if (Number.isFinite(quantity) && quantity > 0) return { quantity, unit: unitName };
