@@ -55,7 +55,7 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
               <Button data-testid={`button-menu-${item.id}`} variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {onSearchOffers && <DropdownMenuItem data-testid={`button-offers-${item.id}`} onClick={onSearchOffers}><ShoppingBag className="mr-2 h-3.5 w-3.5" />Local offer search status</DropdownMenuItem>}
+              {onSearchOffers && <DropdownMenuItem data-testid={`button-offers-${item.id}`} onClick={onSearchOffers}><ShoppingBag className="mr-2 h-3.5 w-3.5" />Compare retailer listings</DropdownMenuItem>}
               <DropdownMenuItem data-testid={`button-edit-${item.id}`} onClick={onEdit}><Pencil className="mr-2 h-3.5 w-3.5" />Edit</DropdownMenuItem>
               <DropdownMenuItem data-testid={`button-delete-${item.id}`} onClick={onDelete} className="text-destructive"><Trash2 className="mr-2 h-3.5 w-3.5" />Remove</DropdownMenuItem>
             </DropdownMenuContent>

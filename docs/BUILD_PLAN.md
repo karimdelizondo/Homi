@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M2 Gemini guidance and its 20-request/day quota are verified. Product-offer comparisons are paused fail-closed: SerpApi cannot prove a listing belongs to a specific Calgary postal area or physical branch, so Homi hides provider results and makes no searches until suitable data sources are connected. M3 has implementation for member proposals, admin approval/rejection, integer-cent CAD allocations, and simulated-only purchase history. The development migration is applied and all seven installation/security checks returned true. The owner manually verified proposal creation, admin approval, four-roommate CAD splits, and simulated history; application-level authorization and duplicate-prevention checks remain unverified. No real ordering, payments, or paid APIs are enabled. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 Gemini guidance and its 20-request/day quota are verified. SerpApi product listings are available again with clear unverified-location labels; Calgary and optional postal localization do not establish exact branch availability or checkout price. The 100-search monthly application cap remains. M3 has implementation for member proposals, admin approval/rejection, integer-cent CAD allocations, and simulated-only purchase history. The development migration is applied and all seven installation/security checks returned true. The owner manually verified proposal creation, admin approval, four-roommate CAD splits, and simulated history; application-level authorization and duplicate-prevention checks remain unverified. No real ordering, payments, or paid APIs are enabled. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -38,9 +38,9 @@ Implementation note: frontend/API and migration have been authored. The owner su
 ## M3 — Product discovery, purchasing and expense splitting (P0)
 - [x] Apply the SerpApi monthly-budget migration and verify all three installation/access results.
 - [x] Run two individually owner-approved standard Google Shopping searches and final quantity-fix verification. No further provider calls were made for the geographic correction.
-- [x] Add a fail-closed product-offer gate: the UI hides unverified listings, and the API rejects searches before SerpApi quota reservation or provider calls.
-- [ ] Add authoritative Calgary postal-code validation and a source for branch-specific product offers, price, and stock before re-enabling product comparison. SerpApi search localization alone is insufficient; do not claim exact local discovery until verified.
-- [x] Connect Gemini low-stock recommendations to the local-offer status dialog.
+- [x] Restore Calgary-localized SerpApi listings with clear unverified-availability labels and retailer links; retain the 100-search monthly cap.
+- [ ] Add authoritative Calgary postal-code validation and a source for branch-specific product offers, price, and stock before claiming exact local discovery. SerpApi search localization alone is insufficient.
+- [x] Connect Gemini low-stock recommendations to the product-offer dialog.
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
 - [ ] Compare normalized delivered totals and show quote source/date.
 - [x] Calculate exact equal CAD splits in integer cents; remainder cents follow deterministic household join order. No payment collection or transfers.

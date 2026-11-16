@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import {
-  LOCAL_OFFER_SEARCH_DISABLED_CODE,
-  normalizeCalgaryOfferSearchInput,
-  requireLocalOfferSource,
-} from "../src/lib/local-offer-search.ts";
+import { normalizeCalgaryOfferSearchInput } from "../src/lib/local-offer-search.ts";
 import { SearchProductOffersBody } from "../../../lib/api-zod/src/generated/api.ts";
 
-test("API contract requires a well-formed Canadian postal code", () => {
+test("API contract allows an optional, well-formed Canadian postal hint", () => {
   assert.equal(
     SearchProductOffersBody.safeParse({ city: "Calgary", province: "Alberta" }).success,
-    false,
+    true,
   );
   assert.equal(
     SearchProductOffersBody.safeParse({
@@ -36,24 +32,20 @@ test("Calgary search input normalizes a provided postal code", () => {
     normalizeCalgaryOfferSearchInput(" Calgary ", "AB", "t2p 1j9"),
     "T2P1J9",
   );
+  assert.equal(
+    normalizeCalgaryOfferSearchInput("Calgary", "Alberta", undefined),
+    null,
+  );
 });
 
-test("search input rejects another city and requires a postal code", () => {
+test("search input rejects another city", () => {
   assert.throws(
     () => normalizeCalgaryOfferSearchInput("Edmonton", "Alberta", "T5J 0N3"),
     /Calgary, Alberta/,
   );
-  assert.throws(
-    () => normalizeCalgaryOfferSearchInput("Calgary", "Alberta", null),
-    /postal code is required/,
-  );
 });
 
-test("local offers remain disabled until a verified source is configured", () => {
-  assert.throws(requireLocalOfferSource, new RegExp(LOCAL_OFFER_SEARCH_DISABLED_CODE));
-});
-
-test("the offer endpoint cannot reserve quota or call SerpApi while paused", async () => {
+test("the offer endpoint reserves the monthly cap before one SerpApi call", async () => {
   const routeSource = await readFile(
     new URL("../src/routes/homi.ts", import.meta.url),
     "utf8",
@@ -68,9 +60,11 @@ test("the offer endpoint cannot reserve quota or call SerpApi while paused", asy
   assert.notEqual(routeStart, -1);
   assert.notEqual(routeEnd, -1);
   const offerRoute = routeSource.slice(routeStart, routeEnd);
-  assert.match(offerRoute, /requireLocalOfferSource\(\)/);
-  assert.doesNotMatch(
-    offerRoute,
-    /homi_reserve_serpapi_search|searchSerpApiShopping|SERPAPI_API_KEY/,
-  );
+  const reserveIndex = offerRoute.indexOf('"homi_reserve_serpapi_search"');
+  const searchIndex = offerRoute.indexOf("searchSerpApiShopping");
+  assert.ok(reserveIndex >= 0);
+  assert.ok(searchIndex > reserveIndex);
+  assert.match(offerRoute, /searchesRemainingThisMonth:\s*Math\.max\(0,\s*100\s*-\s*used\)/);
+  assert.match(offerRoute, /No automatic retry was made/);
+  assert.doesNotMatch(offerRoute, /LOCAL_OFFER_SOURCE_UNAVAILABLE/);
 });

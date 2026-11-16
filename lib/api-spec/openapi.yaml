@@ -220,7 +220,7 @@ paths:
         "429":
           description: Homi's free-tier monthly search allowance is exhausted
         "503":
-          description: Verified postal-area product offers are unavailable; no provider request is made
+          description: Product search is not configured or the provider could not return offers
   /households/{householdId}/notifications:
     get:
       operationId: listNotifications
@@ -498,12 +498,12 @@ components:
         eligibleForLocalPriceRanking: { type: boolean }
     ProductOfferSearchInput:
       type: object
-      required: [city, province, postalCode]
+      required: [city, province]
       properties:
         city: { type: string, minLength: 2, maxLength: 60 }
         province: { type: string, minLength: 2, maxLength: 40 }
         postalCode:
-          type: string
+          type: ["string", "null"]
           pattern: "^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$"
     ProductOfferSearch:
       type: object

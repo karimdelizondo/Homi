@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ShoppingBag, Sparkles } from 'lucide-react';
 import type { InventoryReview } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { ProductOffersDialog, type ProductSearchItem } from '@/components/product-offers-paused-dialog';
+import { ProductOffersDialog, type ProductSearchItem } from '@/components/product-offers-dialog';
 import { useAuth } from '@/lib/auth';
 
 export function InventoryAgent({ householdId }: { householdId: string }) {
@@ -87,7 +87,7 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
                     })}
                   >
                     <ShoppingBag className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Check local offer status
+                    Compare retailer listings
                   </Button>
                 </li>
               ))}

@@ -1,6 +1,6 @@
 # Homi — Product Requirements Document
 
-**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** M2 Gemini guidance and quota verified; M3 product-offer search is paused fail-closed until Homi can verify Calgary postal geography and branch-level offers · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
+**Version:** 1.0 · **Date:** 2026-11-13 · **Status:** M2 Gemini guidance and quota verified; M3 Calgary-localized SerpApi listings are available with exact postal-area availability clearly unverified · **Course:** ENTI 333 L01, University of Calgary, Fall 2026
 
 > **Product promise:** Shared household essentials without one roommate becoming the designated buyer, bookkeeper, and reminder system.
 >
