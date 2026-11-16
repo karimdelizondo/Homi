@@ -1,6 +1,6 @@
 # Homi — Replit Build Plan
 
-**Status:** M2 Gemini guidance and its 20-request/day quota are verified. Product discovery is the only active M3 work: Homi now builds specific Canadian queries, filters unrelated/incomplete results, and computes per-unit prices only with explicit package counts. The prior standard search was empty and the one Light result was irrelevant; six offline checks pass. One improved standard search awaits owner approval. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. Purchasing/payments remain disabled. **Target course submission: 2026-12-02 at 11:59 p.m.**
+**Status:** M2 Gemini guidance and its 20-request/day quota are verified. SerpApi product discovery remains limited to provider listings; Calgary-specific stock, delivery, and local checkout prices are unverified. M3 now has implementation for member proposals, admin approval/rejection, integer-cent CAD allocations, and simulated-only purchase history; the development migration and authenticated end-to-end checks are still pending. No real ordering, payments, or paid APIs are enabled. Core M1 manual/security, concurrency, and creation-retry checks passed. By owner choice, invitation expiry and five-member capacity are deferred and untested; see `docs/M1_ACCEPTANCE_RESULTS.md`. **Target course submission: 2026-12-02 at 11:59 p.m.**
 
 ## M0 — Replit import and plan (first session)
 - [ ] Upload `replit.md` at root, `docs/` at root, and root `README.md`.
@@ -43,10 +43,11 @@ Implementation note: frontend/API and migration have been authored. The owner su
 - [x] Connect Gemini low-stock recommendations to the same manual product-search dialog.
 - [ ] Seed mock offers, including CAD item prices, taxes/delivery/unknown fees.
 - [ ] Compare normalized delivered totals and show quote source/date.
-- [ ] Calculate exact CAD household expense splits; no payment collection or transfers.
-- [ ] Proposal screen, manual approval, reject and expiry.
-- [ ] MockOrderAdapter with unique idempotency key: never real checkout.
-- [ ] Save simulated orders and order items; require delivery confirmation.
+- [x] Calculate exact equal CAD splits in integer cents; remainder cents follow deterministic household join order. No payment collection or transfers.
+- [x] Proposal screen, member-submitted estimates, administrator approval or rejection.
+- [x] Record an approved proposal through an idempotent simulated-only receipt path; never real checkout.
+- [ ] Apply migration 007 in the development Supabase project and complete the authenticated acceptance checks in `docs/M3_PURCHASING_IMPLEMENTATION.md`.
+- [ ] Add delivery confirmation and order-item lifecycle, if still needed for the course demo; simulated history does not claim delivery or change inventory.
 - [ ] Show previous purchases and `Buy Again` creating a fresh proposal.
 - [ ] Audit which actions were AI suggestions vs validated backend actions.
 
@@ -91,3 +92,4 @@ Implementation note: frontend/API and migration have been authored. The owner su
 | 2026-11-15 | M3 product retrieval | Ran two individually approved standard Google Shopping requests through Homi for Calgary | Both returned HTTP 200 and six offers; the second corrected a sheet-count issue | Later review found that a “12 Pack” title and bare `$` do not prove rolls or CAD. No inventory changes, purchases, or payments | Provider retrieval works; geographic price ranking was not verified |
 | 2026-11-16 | M3 local coverage correction | Added official Calgary retailer coverage, status labels, location inputs and strict package/currency handling | Thirteen offline tests and workspace typecheck pass; saved Food Basics offer is excluded from Calgary local comparison; no new SerpApi search | Local stores are confirmed, but product stock, pickup/delivery, local price and currency are not; no local offer can yet be ranked | Location-aware discovery remains incomplete; retailer-specific verification source is needed |
 | 2026-11-16 | M3 free API review | Checked official Walmart, Google, Canadian Tire and Best Buy developer documentation and Canadian price APIs | No free official source met the Calgary household-essential and local stock/price criteria; no API credentials or live product requests used | Walmart OPD is subscription-based and Canada support was not established; other sources were seller-owned, category-limited or lacked local fulfillment | Keep local price ranking disabled until a supported Canadian retailer-data source is approved |
+| 2026-11-16 | M3 purchase proposal and simulation implementation | Added household proposal review, administrator decisions, exact-cent allocation, and simulated receipt/history paths | API codegen and end-to-end checks pending; migration includes read-only installation/security results | Development Supabase migration and signed-in acceptance tests have not been run; no household data, retailer, or payment service was touched | Apply migration 007 in development, then complete disposable-household checks |

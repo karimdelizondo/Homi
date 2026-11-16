@@ -353,6 +353,167 @@ export interface InventoryEvent {
   createdAt: string;
 }
 
+export interface PurchaseAllocation {
+  userId: string;
+  displayName: string;
+  /** @minimum 0 */
+  amountCents: number;
+}
+
+/**
+ * @nullable
+ */
+export type PurchaseProposalCurrencyCode = typeof PurchaseProposalCurrencyCode[keyof typeof PurchaseProposalCurrencyCode] | null;
+
+
+export const PurchaseProposalCurrencyCode = {
+  CAD: 'CAD',
+  USD: 'USD',
+  EUR: 'EUR',
+  GBP: 'GBP',
+} as const;
+
+export type PurchaseProposalEstimateBasis = typeof PurchaseProposalEstimateBasis[keyof typeof PurchaseProposalEstimateBasis];
+
+
+export const PurchaseProposalEstimateBasis = {
+  listing_price: 'listing_price',
+  household_estimate: 'household_estimate',
+} as const;
+
+export type PurchaseProposalStatus = typeof PurchaseProposalStatus[keyof typeof PurchaseProposalStatus];
+
+
+export const PurchaseProposalStatus = {
+  awaiting_approval: 'awaiting_approval',
+  approved: 'approved',
+  rejected: 'rejected',
+  recorded_simulated: 'recorded_simulated',
+} as const;
+
+export interface PurchaseProposal {
+  id: string;
+  householdId: string;
+  itemName: string;
+  productTitle: string;
+  retailer: string;
+  productUrl: string;
+  /** @nullable */
+  listedPrice: string | null;
+  /** @nullable */
+  currencyCode: PurchaseProposalCurrencyCode;
+  /** @minimum 1 */
+  estimatedTotalCents: number;
+  estimateBasis: PurchaseProposalEstimateBasis;
+  status: PurchaseProposalStatus;
+  createdByName: string;
+  createdAt: string;
+  /** @nullable */
+  decisionAt: string | null;
+  /** @nullable */
+  decisionByName: string | null;
+  allocations: PurchaseAllocation[];
+}
+
+export type SimulatedPurchaseStatus = typeof SimulatedPurchaseStatus[keyof typeof SimulatedPurchaseStatus];
+
+
+export const SimulatedPurchaseStatus = {
+  simulated: 'simulated',
+} as const;
+
+export interface SimulatedPurchase {
+  id: string;
+  proposalId: string;
+  receiptCode: string;
+  itemName: string;
+  productTitle: string;
+  retailer: string;
+  productUrl: string;
+  /** @minimum 1 */
+  totalCents: number;
+  createdAt: string;
+  status: SimulatedPurchaseStatus;
+  allocations: PurchaseAllocation[];
+}
+
+export interface Purchases {
+  proposals: PurchaseProposal[];
+  history: SimulatedPurchase[];
+}
+
+/**
+ * @nullable
+ */
+export type PurchaseProposalInputCurrencyCode = typeof PurchaseProposalInputCurrencyCode[keyof typeof PurchaseProposalInputCurrencyCode] | null;
+
+
+export const PurchaseProposalInputCurrencyCode = {
+  CAD: 'CAD',
+  USD: 'USD',
+  EUR: 'EUR',
+  GBP: 'GBP',
+} as const;
+
+export type PurchaseProposalInputEstimateBasis = typeof PurchaseProposalInputEstimateBasis[keyof typeof PurchaseProposalInputEstimateBasis];
+
+
+export const PurchaseProposalInputEstimateBasis = {
+  listing_price: 'listing_price',
+  household_estimate: 'household_estimate',
+} as const;
+
+export interface PurchaseProposalInput {
+  itemId: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  itemName: string;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  productTitle: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  retailer: string;
+  /** @maxLength 2048 */
+  productUrl: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  listedPrice?: string | null;
+  /** @nullable */
+  currencyCode?: PurchaseProposalInputCurrencyCode;
+  /**
+     * @minimum 1
+     * @maximum 10000000
+     */
+  estimatedTotalCents: number;
+  estimateBasis: PurchaseProposalInputEstimateBasis;
+  idempotencyKey: string;
+}
+
+export type PurchaseDecisionInputDecision = typeof PurchaseDecisionInputDecision[keyof typeof PurchaseDecisionInputDecision];
+
+
+export const PurchaseDecisionInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface PurchaseDecisionInput {
+  decision: PurchaseDecisionInputDecision;
+}
+
+export interface SimulatedPurchaseInput {
+  idempotencyKey: string;
+}
+
 export interface Summary {
   totalItems: number;
   lowStock: number;

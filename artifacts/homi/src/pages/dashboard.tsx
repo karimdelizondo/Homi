@@ -39,7 +39,7 @@ export default function Dashboard() {
           : !act.data?.length ? <p className="text-sm text-muted-foreground">No activity yet. It fills in as people add and use things.</p>
           : <ActivityList events={act.data.slice(0, 6)} />}
       </section>
-      <p className="mt-12 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">AI can explain stock patterns and suggest replenishment. Purchases, payments, and cost splitting remain disabled; nothing here spends money.</p>
+      <p className="mt-12 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">AI can explain stock patterns and suggest replenishment. Household proposals and exact CAD estimate splits are available under Purchases; recording a simulated purchase does not place an order, collect payment, or change inventory.</p>
     </>
   );
 }

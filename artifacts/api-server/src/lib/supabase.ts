@@ -46,7 +46,7 @@ export async function authenticate(req: Request): Promise<AuthContext> {
 export function checkDb(error: { code?: string; message: string } | null): void {
   if (!error) return;
   if (["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code ?? "")) {
-    throw new HttpError(503, "Supabase needs the Homi M1 migration. Follow docs/SETUP.md, then retry.", "SETUP_REQUIRED");
+    throw new HttpError(503, "Supabase needs the latest Homi development migration. Follow the setup instructions for this feature, then retry.", "SETUP_REQUIRED");
   }
   if (error.code === "42501") throw new HttpError(403, "You do not have access to this household or action.");
   if (error.code === "P0002") throw new HttpError(404, "This record is not available in your household.");
@@ -65,6 +65,13 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "This request key was already used for a different action.",
       "A household can contain at most 200 inventory items.",
       "This household has too many active invitations. Wait for one to expire.",
+      "Invalid purchase proposal details.",
+      "Choose approve or reject.",
+      "This proposal already has a decision.",
+      "Household membership is not valid for an expense split.",
+      "Only approved proposals can be recorded as simulated purchases.",
+      "Request key required.",
+      "This request key was already used for a different action.",
     ];
     throw new HttpError(400, safe.includes(error.message) ? error.message : "Some item details are invalid. Check your entries.");
   }

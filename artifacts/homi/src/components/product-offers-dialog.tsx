@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { useSearchProductOffers, type ProductOffer } from '@workspace/api-client-react';
+import {
+  getListPurchasesQueryKey,
+  useCreatePurchaseProposal,
+  useSearchProductOffers,
+  type ProductOffer,
+} from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'wouter';
 import { ExternalLink, Search, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { errMsg } from '@/lib/util';
+import { useToast } from '@/hooks/use-toast';
 
 export type ProductSearchItem = {
   id: string;
@@ -26,7 +34,9 @@ function statusTitle(status: ProductOffer['localAvailabilityStatus']): string {
   }
 }
 
-function ProductOfferCard({ offer, index }: { offer: ProductOffer; index: number }) {
+function ProductOfferCard({
+  offer, index, onPropose,
+}: { offer: ProductOffer; index: number; onPropose: (offer: ProductOffer) => void }) {
   return (
     <li
       key={`${offer.id}-${index}`}
@@ -113,15 +123,20 @@ function ProductOfferCard({ offer, index }: { offer: ProductOffer; index: number
         <p className="mt-2 text-xs font-medium text-emerald-700">Eligible for local price ranking</p>
       )}
       {offer.productUrl && (
-        <a
-          className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-accent hover:underline"
-          href={offer.productUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {offer.productUrlType === 'google_shopping' ? 'View Google Shopping listing' : 'Open retailer listing'}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
+          <a
+            className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+            href={offer.productUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {offer.productUrlType === 'google_shopping' ? 'View Google Shopping listing' : 'Open retailer listing'}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+          <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => onPropose(offer)}>
+            Propose purchase
+          </Button>
+        </div>
       )}
     </li>
   );
@@ -137,9 +152,15 @@ export function ProductOffersDialog({
   onClose: () => void;
 }) {
   const search = useSearchProductOffers();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [city, setCity] = useState('Calgary');
   const [province, setProvince] = useState('Alberta');
   const [postalCode, setPostalCode] = useState('');
+  const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
+  const [estimatedCad, setEstimatedCad] = useState('');
+  const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
   const result = search.data;
   const searchesRemaining = result?.searchesRemainingThisMonth;
   const searchedAt = result ? new Date(result.searchedAt).toLocaleString() : null;
@@ -156,8 +177,52 @@ export function ProductOffersDialog({
     offer.localAvailabilityStatus !== 'pickup_verified' &&
     offer.localAvailabilityStatus !== 'delivery_verified');
   const locallyRankableOffers = offers.filter(offer => offer.eligibleForLocalPriceRanking);
+  const parsedEstimate = readCadCents(estimatedCad);
+  const listedCadCents = proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === 'CAD'
+    ? readCadCents(proposalOffer.listedPrice ?? '')
+    : null;
+  const estimateBasis = listedCadCents !== null && parsedEstimate === listedCadCents
+    ? 'listing_price'
+    : 'household_estimate';
+  const createProposal = useCreatePurchaseProposal({
+    mutation: {
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) });
+        toast({ title: 'Proposal sent for admin review', description: 'This is an estimate only. No order or payment was made.' });
+        onClose();
+        setLocation('/purchases');
+      },
+      onError: (error) => toast({ title: 'Could not create proposal', description: errMsg(error), variant: 'destructive' }),
+    },
+  });
 
   const clearStaleResults = () => search.reset();
+  const startProposal = (offer: ProductOffer) => {
+    setProposalOffer(offer);
+    const cents = offer.currencyConfirmed && offer.currencyCode === 'CAD'
+      ? readCadCents(offer.listedPrice ?? '')
+      : null;
+    setEstimatedCad(cents === null ? '' : (cents / 100).toFixed(2));
+    setProposalKey(crypto.randomUUID());
+  };
+  const submitProposal = () => {
+    if (!proposalOffer?.productUrl || parsedEstimate === null || parsedEstimate < 1) return;
+    createProposal.mutate({
+      householdId,
+      data: {
+        itemId: item.id,
+        itemName: item.name,
+        productTitle: proposalOffer.title,
+        retailer: proposalOffer.retailer ?? 'Retailer not supplied',
+        productUrl: proposalOffer.productUrl,
+        listedPrice: proposalOffer.listedPrice,
+        currencyCode: proposalOffer.currencyCode,
+        estimatedTotalCents: parsedEstimate,
+        estimateBasis,
+        idempotencyKey: proposalKey,
+      },
+    });
+  };
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -277,7 +342,7 @@ export function ProductOffersDialog({
                   </p>
                   {localStoreCandidates.length > 0 ? (
                     <ol className="grid gap-3 sm:grid-cols-2">
-                      {localStoreCandidates.map((offer, index) => <ProductOfferCard key={offer.id} offer={offer} index={index} />)}
+                      {localStoreCandidates.map((offer, index) => <ProductOfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />)}
                     </ol>
                   ) : (
                     <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
@@ -293,7 +358,7 @@ export function ProductOffersDialog({
                   </p>
                   {otherOffers.length > 0 ? (
                     <ol className="grid gap-3 sm:grid-cols-2">
-                      {otherOffers.map((offer, index) => <ProductOfferCard key={offer.id} offer={offer} index={index + localStoreCandidates.length} />)}
+                      {otherOffers.map((offer, index) => <ProductOfferCard key={offer.id} offer={offer} index={index + localStoreCandidates.length} onPropose={startProposal} />)}
                     </ol>
                   ) : (
                     <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
@@ -313,6 +378,51 @@ export function ProductOffersDialog({
               </div>
             )}
 
+            {proposalOffer && (
+              <section className="rounded-2xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="proposal-form-heading">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="proposal-form-heading" className="font-medium">Propose this for household review</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{proposalOffer.title}</p>
+                  </div>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setProposalOffer(null)}>Cancel</Button>
+                </div>
+                <label className="mt-4 block max-w-xs space-y-1 text-sm font-medium" htmlFor="input-proposal-estimate">
+                  <span>Estimated household total (CAD)</span>
+                  <Input
+                    id="input-proposal-estimate"
+                    data-testid="input-proposal-estimate"
+                    inputMode="decimal"
+                    placeholder="e.g. 8.99"
+                    value={estimatedCad}
+                    onChange={(event) => {
+                      setEstimatedCad(event.target.value);
+                      setProposalKey(crypto.randomUUID());
+                    }}
+                    aria-invalid={estimatedCad !== '' && (parsedEstimate === null || parsedEstimate < 1)}
+                  />
+                </label>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {estimateBasis === 'listing_price'
+                    ? 'Prefilled from a provider listing explicitly marked CAD; Calgary price, tax and stock are still unverified.'
+                    : 'Enter a household estimate in CAD. Provider price or currency is not being treated as a CAD quote.'}
+                  {' '}Only an administrator can approve. Approval records an exact-cent split; the next step is still simulated only.
+                </p>
+                {estimatedCad !== '' && (parsedEstimate === null || parsedEstimate < 1) && (
+                  <p role="alert" className="mt-2 text-xs text-destructive">Enter a positive CAD amount with at most two decimal places.</p>
+                )}
+                <Button
+                  type="button"
+                  className="mt-4 rounded-full"
+                  disabled={createProposal.isPending || parsedEstimate === null || parsedEstimate < 1}
+                  onClick={submitProposal}
+                  data-testid="button-submit-purchase-proposal"
+                >
+                  {createProposal.isPending ? 'Sending proposal…' : 'Send proposal for approval'}
+                </Button>
+              </section>
+            )}
+
             <p className="rounded-xl border border-border px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               Search location only personalizes the Google Shopping query. Official retailer store locators can confirm local store presence, but product stock, pickup, delivery, and local price need retailer-specific evidence. Homi labels a currency only when the provider explicitly supplies it. These results do not place an order.
             </p>
@@ -327,4 +437,12 @@ export function ProductOffersDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function readCadCents(value: string): number | null {
+  const normalized = value.trim().replace(/[$\s]/g, '').replace(/,/g, '');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
 }

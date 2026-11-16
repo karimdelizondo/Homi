@@ -216,6 +216,67 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/InventoryEvent" }
+  /households/{householdId}/purchases:
+    get:
+      operationId: listPurchases
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Household proposals and simulated purchase history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Purchases" }
+  /households/{householdId}/purchase-proposals:
+    post:
+      operationId: createPurchaseProposal
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseProposalInput" }
+      responses:
+        "201":
+          description: Awaiting household administrator review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseProposal" }
+  /households/{householdId}/purchase-proposals/{proposalId}/decision:
+    post:
+      operationId: decidePurchaseProposal
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseDecisionInput" }
+      responses:
+        "200":
+          description: Administrator decision and exact CAD allocations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseProposal" }
+  /households/{householdId}/purchase-proposals/{proposalId}/record-simulated:
+    post:
+      operationId: recordSimulatedPurchase
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SimulatedPurchaseInput" }
+      responses:
+        "201":
+          description: Mock-only simulated purchase receipt; no retailer or payment service called
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulatedPurchase" }
   /demo:
     get:
       operationId: getDemo
@@ -234,6 +295,11 @@ components:
       schema: { type: string, format: uuid }
     ItemId:
       name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProposalId:
+      name: proposalId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -419,6 +485,86 @@ components:
         delta: { type: number }
         unit: { type: string }
         createdAt: { type: string }
+    PurchaseAllocation:
+      type: object
+      required: [userId, displayName, amountCents]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        amountCents: { type: integer, minimum: 0 }
+    PurchaseProposal:
+      type: object
+      required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        itemName: { type: string }
+        productTitle: { type: string }
+        retailer: { type: string }
+        productUrl: { type: string, format: uri }
+        listedPrice: { type: ["string", "null"] }
+        currencyCode: { type: ["string", "null"], enum: [CAD, USD, EUR, GBP, null] }
+        estimatedTotalCents: { type: integer, minimum: 1 }
+        estimateBasis: { type: string, enum: [listing_price, household_estimate] }
+        status: { type: string, enum: [awaiting_approval, approved, rejected, recorded_simulated] }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        decisionAt: { type: ["string", "null"], format: date-time }
+        decisionByName: { type: ["string", "null"] }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseAllocation" }
+    SimulatedPurchase:
+      type: object
+      required: [id, proposalId, receiptCode, itemName, productTitle, retailer, productUrl, totalCents, createdAt, status, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        receiptCode: { type: string }
+        itemName: { type: string }
+        productTitle: { type: string }
+        retailer: { type: string }
+        productUrl: { type: string, format: uri }
+        totalCents: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        status: { type: string, enum: [simulated] }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseAllocation" }
+    Purchases:
+      type: object
+      required: [proposals, history]
+      properties:
+        proposals:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseProposal" }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/SimulatedPurchase" }
+    PurchaseProposalInput:
+      type: object
+      required: [itemId, itemName, productTitle, retailer, productUrl, estimatedTotalCents, estimateBasis, idempotencyKey]
+      properties:
+        itemId: { type: string, format: uuid }
+        itemName: { type: string, minLength: 1, maxLength: 80 }
+        productTitle: { type: string, minLength: 1, maxLength: 240 }
+        retailer: { type: string, minLength: 1, maxLength: 120 }
+        productUrl: { type: string, format: uri, maxLength: 2048 }
+        listedPrice: { type: ["string", "null"], maxLength: 40 }
+        currencyCode: { type: ["string", "null"], enum: [CAD, USD, EUR, GBP, null] }
+        estimatedTotalCents: { type: integer, minimum: 1, maximum: 10000000 }
+        estimateBasis: { type: string, enum: [listing_price, household_estimate] }
+        idempotencyKey: { type: string, format: uuid }
+    PurchaseDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+    SimulatedPurchaseInput:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey: { type: string, format: uuid }
     Summary:
       type: object
       required: [totalItems, lowStock, outOfStock, healthyStock, memberCount]

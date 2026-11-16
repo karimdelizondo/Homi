@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
-import { Activity, Boxes, Gauge, Home as HomeIcon, LogOut } from 'lucide-react';
+import { Activity, Boxes, Gauge, Home as HomeIcon, LogOut, ShoppingCart } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useHousehold } from '@/lib/household';
 import { Logo, ErrorPanel } from '@/components/homi';
@@ -13,6 +13,7 @@ const NAV = [
   { href: '/inventory', label: 'Shelf', icon: Boxes },
   { href: '/activity', label: 'Activity', icon: Activity },
   { href: '/household', label: 'Household', icon: HomeIcon },
+  { href: '/purchases', label: 'Purchases', icon: ShoppingCart },
 ];
 
 function FullSkeleton() {
@@ -86,7 +87,7 @@ function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main key={current?.id} className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">{children}</main>
-      <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-4 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur md:hidden">
+      <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur md:hidden">
         {NAV.map((n) => {
           const active = loc === n.href;
           return (

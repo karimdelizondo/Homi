@@ -358,6 +358,192 @@ export const ListActivityResponseItem = zod.object({
 export const ListActivityResponse = zod.array(ListActivityResponseItem)
 
 
+export const ListPurchasesParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+
+export const listPurchasesResponseProposalsItemAllocationsItemAmountCentsMin = 0;
+
+
+export const listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin = 0;
+
+
+
+export const ListPurchasesResponse = zod.object({
+  "proposals": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "itemName": zod.string(),
+  "productTitle": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "listedPrice": zod.string().nullable(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
+  "estimatedTotalCents": zod.number().int().min(1),
+  "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "decisionAt": zod.coerce.date().nullable(),
+  "decisionByName": zod.string().nullable(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(listPurchasesResponseProposalsItemAllocationsItemAmountCentsMin)
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "receiptCode": zod.string(),
+  "itemName": zod.string(),
+  "productTitle": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "totalCents": zod.number().int().min(1),
+  "createdAt": zod.coerce.date(),
+  "status": zod.enum(['simulated']),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin)
+}))
+}))
+})
+
+
+export const CreatePurchaseProposalParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const createPurchaseProposalBodyItemNameMax = 80;
+
+export const createPurchaseProposalBodyProductTitleMax = 240;
+
+export const createPurchaseProposalBodyRetailerMax = 120;
+
+export const createPurchaseProposalBodyProductUrlMax = 2048;
+
+export const createPurchaseProposalBodyListedPriceMax = 40;
+
+export const createPurchaseProposalBodyEstimatedTotalCentsMax = 10000000;
+
+
+
+export const CreatePurchaseProposalBody = zod.object({
+  "itemId": zod.string().uuid(),
+  "itemName": zod.string().min(1).max(createPurchaseProposalBodyItemNameMax),
+  "productTitle": zod.string().min(1).max(createPurchaseProposalBodyProductTitleMax),
+  "retailer": zod.string().min(1).max(createPurchaseProposalBodyRetailerMax),
+  "productUrl": zod.string().url().max(createPurchaseProposalBodyProductUrlMax),
+  "listedPrice": zod.string().max(createPurchaseProposalBodyListedPriceMax).nullish(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullish(),
+  "estimatedTotalCents": zod.number().int().min(1).max(createPurchaseProposalBodyEstimatedTotalCentsMax),
+  "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "idempotencyKey": zod.string().uuid()
+})
+
+
+export const createPurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
+
+
+
+export const CreatePurchaseProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "itemName": zod.string(),
+  "productTitle": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "listedPrice": zod.string().nullable(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
+  "estimatedTotalCents": zod.number().int().min(1),
+  "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "decisionAt": zod.coerce.date().nullable(),
+  "decisionByName": zod.string().nullable(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(createPurchaseProposalResponseAllocationsItemAmountCentsMin)
+}))
+})
+
+
+export const DecidePurchaseProposalParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const DecidePurchaseProposalBody = zod.object({
+  "decision": zod.enum(['approve', 'reject'])
+})
+
+
+export const decidePurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
+
+
+
+export const DecidePurchaseProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "itemName": zod.string(),
+  "productTitle": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "listedPrice": zod.string().nullable(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
+  "estimatedTotalCents": zod.number().int().min(1),
+  "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "decisionAt": zod.coerce.date().nullable(),
+  "decisionByName": zod.string().nullable(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(decidePurchaseProposalResponseAllocationsItemAmountCentsMin)
+}))
+})
+
+
+export const RecordSimulatedPurchaseParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const RecordSimulatedPurchaseBody = zod.object({
+  "idempotencyKey": zod.string().uuid()
+})
+
+
+export const recordSimulatedPurchaseResponseAllocationsItemAmountCentsMin = 0;
+
+
+
+export const RecordSimulatedPurchaseResponse = zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "receiptCode": zod.string(),
+  "itemName": zod.string(),
+  "productTitle": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "totalCents": zod.number().int().min(1),
+  "createdAt": zod.coerce.date(),
+  "status": zod.enum(['simulated']),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(recordSimulatedPurchaseResponseAllocationsItemAmountCentsMin)
+}))
+})
+
+
 export const GetDemoResponse = zod.object({
   "household": zod.object({
   "id": zod.string(),

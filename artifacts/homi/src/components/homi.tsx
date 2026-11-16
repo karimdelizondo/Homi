@@ -67,7 +67,7 @@ export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () =>
           <h3 className="font-display text-xl font-semibold">{setup ? 'Database setup required' : 'That did not load'}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {setup
-              ? 'The Homi tables have not been created in Supabase yet. Apply the provided migration, then retry. Nothing has been saved.'
+              ? 'A required Homi database migration has not been applied in Supabase yet. Follow the setup instructions for this feature, then retry. Nothing has been saved.'
               : 'Your data is safe. We could not reach it just now.'}
           </p>
           <p className="mt-2 font-mono text-xs text-destructive">{errMsg(error)}</p>
