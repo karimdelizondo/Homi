@@ -57,16 +57,13 @@ none remain.
   empty-list case.
 - An unauthenticated request to the new API route returned `401` before any
   database call.
+- The user confirmed that deleting their test household succeeded. The API
+  returned `204`, the household list refreshed, and requests for the remaining
+  household pages succeeded.
 - `git diff --check` passed.
-- Tests use mocked RPC responses and inspect the migration text. The database
-  migration was **not applied**, the RPC was **not called**, and no test
-  household was created. Live Supabase authorization, transaction rollback,
-  and the signed-in deletion UI therefore remain unverified.
-- None of the five existing households or their records were changed.
-
-## Manual step before using deletion
-
-Review and apply `supabase/migrations/009_safe_household_deletion.sql` in the
-development Supabase project. It changes the installed RPC but does not delete
-household data. A disposable-household test still requires separate
-authorization; do not test against an existing household.
+- Unit tests use mocked RPC responses and inspect the migration text. The
+  successful test-household operation is user-verified; the agent did not
+  execute a deletion.
+- Live outsider/member authorization and rollback after an induced database
+  failure remain unverified. The implementation is designed to fail closed,
+  but those cases are not claimed as passed tests.
