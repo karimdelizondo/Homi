@@ -153,6 +153,31 @@ checkout pricing as verified. The live provider response and offline test do
 not prove the listing pages remain reachable or that the retailer will honor
 the displayed price.
 
+The owner approved one final verification request after the parser correction.
+It returned HTTP 200, six offers, and 94 searches remaining this month. All six
+were relevant toilet-tissue listings with a provider-listed retailer, package
+price, explicit roll quantity, calculated per-roll price, and an HTTPS Google
+Shopping listing URL:
+
+| Retailer | Provider listing | Package price | Rolls | Calculated per roll |
+|---|---|---:|---:|---:|
+| Food Basics | Selection double toilet tissue | $6.99 | 12 | $0.58 |
+| Amazon CA | Cashmere 2-ply, 12 rolls | $32.88 | 12 | $2.74 |
+| Walmart.ca | Black & White, 12 triple rolls | $7.90 | 12 | $0.66 |
+| RONA | Cashmere 2-ply, 12 triple rolls | $17.99 | 12 | $1.50 |
+| Staples Canada | DuraPlus bathroom tissue, 12 pack | $47.99 | 12 | $4.00 |
+| Walmart.ca | Cashmere double tissue, 24 rolls | $49.99 | 24 | $2.08 |
+
+The corrected live response no longer produced the erroneous 363-roll value
+from “363 Sheets.” The separate ambiguous “Triple Roll 363 Sheets” result
+from the first response was absent from this final response; the regression
+test confirms that such a title cannot receive a calculated roll price unless
+an explicit roll or pack count is present. No automatic retries were made.
+Retailer availability was absent from all six provider records, and the
+Google Shopping links were not opened independently, so neither live stock
+nor destination-page reachability is claimed as verified. No inventory,
+household membership, purchase, or payment data was changed.
+
 ## Safety and remaining M3 scope
 
 The invitation-expiry and five-member M1 checks remain deferred and untested,
