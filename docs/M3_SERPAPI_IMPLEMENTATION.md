@@ -1,19 +1,47 @@
 # M3 product discovery — SerpApi
 
-**Status:** SerpApi retrieval and relevance filtering work, but location-aware
-product discovery is **not complete**. Google Shopping's Calgary search origin
-does not verify a retailer's Calgary footprint, product stock, pickup or
-delivery eligibility, local checkout price, or currency. Homi now separates
-officially confirmed local-store presence from unverified product fulfillment
-and disables local price ranking until product-specific local price and CAD
-evidence are available.
+**Status:** Exact postal-area product discovery is **not available**. After
+reviewing the provider data, the owner chose to hide listings until Homi can
+verify Calgary postal geography and product offers at specific physical
+branches. SerpApi's location parameter is only a search hint and its current
+offer records do not establish a branch postal code or store-level stock.
 
-## Scope delivered
+## Current fail-closed behavior — 2026-11-16
 
-- The Shelf inventory item menu has a manual **Compare retailer offers** action.
-- The authenticated API verifies household membership and reads only the
+- The Shelf and Gemini inventory actions open a short explanation instead of
+  displaying product listings. No broad, nationwide, or unverified results are
+  shown, and the product search UI makes no provider request.
+- The authenticated API still checks household membership and item ownership.
+  It accepts only Calgary/Alberta input with a postal code, then returns
+  `503 LOCAL_OFFER_SOURCE_UNAVAILABLE`. It does so before reserving SerpApi
+  quota or calling SerpApi. The shared 100-search monthly cap remains intact.
+- Postal-code syntax is checked by the existing API schema, but Homi does not
+  claim it can validate that a full postal code belongs to Calgary. Exact
+  geographic validation and branch-level price/stock data remain unavailable.
+- Existing purchase proposals, approvals, expense splits, and simulated
+  purchase history remain unchanged. A proposal cannot be started from a
+  hidden product listing.
+- No new live SerpApi request was made for this change.
+
+To re-enable local comparisons, connect an appropriately licensed, current
+postal-code geography source and a product-data source that identifies
+eligible physical branches and their product offers. The source must provide
+evidence that can be checked against the user's entered postal area.
+
+Source review found no free authoritative source that supplies both pieces:
+Statistics Canada's Postal Code Conversion File uses Canada Post licensed
+data under a fee-based licence; Statistics Canada's open address dataset is
+openly licensed but its published version is not a complete, current postal
+code registry. SerpApi Google Shopping uses search location for localization,
+while its Shopping results do not identify a physical branch postal code or
+item-level branch stock.
+
+## Previous SerpApi integration (currently paused)
+
+- The Shelf inventory item menu had a manual **Compare retailer offers** action.
+- The prior authenticated API verified household membership and read only the
   selected inventory item's name and unit before making a search.
-- Searches use SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
+- The prior searches used SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
   a user-selected city/province. An optional postal code is sent as a search
   localization hint but does not check product availability or delivery. Known
   household staples get specific queries; toilet paper uses
@@ -37,9 +65,9 @@ evidence are available.
   a local store. Current stock, local price, pickup, and delivery remain
   unverified without product-specific retailer evidence. Unknown cities are
   never treated as local coverage.
-- Gemini recommendation cards can open the offer dialog for the same inventory
-  item and show the suggested restock amount. A roommate must still click Search;
-  displaying an AI recommendation does not make a SerpApi request.
+- Gemini recommendation cards could open the offer dialog for the same inventory
+  item and show the suggested restock amount. A roommate had to click Search;
+  displaying an AI recommendation did not make a SerpApi request.
 - Provider listing URLs are limited to HTTPS links and are never fetched by
   Homi's server. The UI labels results as unverified and links open separately.
 

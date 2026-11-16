@@ -215,10 +215,12 @@ paths:
               schema: { $ref: "#/components/schemas/ProductOfferSearch" }
         "404":
           description: Household inventory item not found
+        "400":
+          description: Search area must be Calgary, Alberta, with a Canadian postal code
         "429":
           description: Homi's free-tier monthly search allowance is exhausted
         "503":
-          description: SerpApi did not return product offers
+          description: Verified postal-area product offers are unavailable; no provider request is made
   /households/{householdId}/notifications:
     get:
       operationId: listNotifications
@@ -496,12 +498,12 @@ components:
         eligibleForLocalPriceRanking: { type: boolean }
     ProductOfferSearchInput:
       type: object
-      required: [city, province]
+      required: [city, province, postalCode]
       properties:
         city: { type: string, minLength: 2, maxLength: 60 }
         province: { type: string, minLength: 2, maxLength: 40 }
         postalCode:
-          type: ["string", "null"]
+          type: string
           pattern: "^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$"
     ProductOfferSearch:
       type: object

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { InventoryAgent } from '@/components/inventory-agent';
-import { ProductOffersDialog } from '@/components/product-offers-dialog';
+import { ProductOffersDialog } from '@/components/product-offers-paused-dialog';
 
 const SUGGESTED: ItemInput[] = [
   { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },

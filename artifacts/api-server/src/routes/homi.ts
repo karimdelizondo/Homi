@@ -8,17 +8,17 @@ import {
   JoinHouseholdResponse, CreateInviteResponse, ListMembersResponse, GetSummaryResponse,
   ListInventoryResponse, CreateItemResponse, UpdateItemResponse, ConsumeItemResponse,
   ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse, SearchProductOffersBody,
-  SearchProductOffersParams, SearchProductOffersResponse,
+  SearchProductOffersParams,
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { invokeHouseholdDeletion } from "../lib/household-deletion";
 import { demoHome } from "../lib/demo";
 import {
-  buildHouseholdProductQuery,
-  filterRelevantOffers,
-  searchSerpApiShopping,
-} from "../lib/serpapi";
-import { classifyRetailerCoverage } from "../lib/retailer-coverage";
+  LOCAL_OFFER_SEARCH_DISABLED_CODE,
+  LOCAL_OFFER_SEARCH_DISABLED_MESSAGE,
+  normalizeCalgaryOfferSearchInput,
+  requireLocalOfferSource,
+} from "../lib/local-offer-search";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -289,52 +289,29 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   checkDb(itemError);
   if (!item) throw new HttpError(404, "Inventory item not found.");
 
-  const apiKey = process.env.SERPAPI_API_KEY?.trim();
-  if (!apiKey) throw new HttpError(503, "Product search is not configured yet.", "SERPAPI_NOT_CONFIGURED");
-
-  const { data: reserved, error: reserveError } = await auth.db.rpc(
-    "homi_reserve_serpapi_search", { p_household_id: householdId },
-  );
-  checkDb(reserveError);
-  const used = Number(reserved);
-  if (!Number.isInteger(used) || used < 1) {
-    throw new HttpError(429, "Homi's 100-search monthly limit has been reached. No paid upgrade is enabled.", "SERPAPI_MONTHLY_LIMIT");
-  }
-
-  const query = buildHouseholdProductQuery(item.name, item.unit);
-  const postalCode = searchInput.postalCode?.toUpperCase().replace(/\s/g, "");
-  const searchLocation = postalCode
-    ? `${postalCode}, ${searchInput.city}, ${searchInput.province}, Canada`
-    : `${searchInput.city}, ${searchInput.province}, Canada`;
-  let offers;
   try {
-    const providerOffers = await searchSerpApiShopping(query, apiKey, {
-      itemName: item.name,
-      itemUnit: item.unit,
-      location: searchLocation,
-    });
-    offers = classifyRetailerCoverage(
-      filterRelevantOffers(providerOffers, item.name),
+    normalizeCalgaryOfferSearchInput(
       searchInput.city,
       searchInput.province,
+      searchInput.postalCode,
     );
   } catch (error) {
-    // Do not expose provider responses or the API key. A failed provider
-    // attempt still counts against Homi's cap to avoid unbounded retries.
-    const code = error instanceof Error &&
-      /^SERPAPI_(?:NETWORK|INVALID_RESPONSE|PROVIDER_ERROR|AUTH_ERROR|QUOTA_ERROR|REQUEST_ERROR|HTTP_[1-5][0-9]{2})$/.test(error.message)
-      ? error.message : "SERPAPI_UNAVAILABLE";
-    throw new HttpError(503, "SerpApi could not return offers. No automatic retry was made.", code);
+    throw new HttpError(
+      400,
+      error instanceof Error ? error.message : "Enter a valid Calgary search area.",
+      "INVALID_LOCAL_SEARCH_AREA",
+    );
   }
 
-  res.json(SearchProductOffersResponse.parse({
-    query,
-    location: `${searchInput.city}, ${searchInput.province}, Canada`,
-    postalCodeUsed: Boolean(postalCode),
-    searchedAt: new Date().toISOString(),
-    searchesRemainingThisMonth: Math.max(0, 100 - used),
-    offers,
-  }));
+  try {
+    requireLocalOfferSource();
+  } catch {
+    throw new HttpError(
+      503,
+      LOCAL_OFFER_SEARCH_DISABLED_MESSAGE,
+      LOCAL_OFFER_SEARCH_DISABLED_CODE,
+    );
+  }
 });
 router.get("/households/:householdId/activity", async (req, res): Promise<void> => {
   const { householdId } = parse(ListActivityParams, req.params);
