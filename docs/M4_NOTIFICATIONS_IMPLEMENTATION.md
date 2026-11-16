@@ -26,8 +26,8 @@ The event key is unique per recipient, and all trigger inserts use
 ## Access and delivery
 
 - Notifications are stored in Supabase PostgreSQL.
-- RLS permits reads only when `recipient_id = auth.uid()`. The API also checks
-  household membership and filters by the signed-in recipient.
+- RLS permits reads only when the signed-in user is both the intended recipient
+  and a current member of that household. The API repeats both checks.
 - Clients receive no direct table write grants. A checked RPC lets a recipient
   mark only their own notification read; marking it twice is safe.
 - The bell shows an unread count, persistent list, timestamps, and mark-as-read

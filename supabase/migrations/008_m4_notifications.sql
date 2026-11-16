@@ -30,7 +30,8 @@ create index notifications_unread
 alter table public.notifications enable row level security;
 alter table public.notifications replica identity full;
 create policy notifications_recipient_read on public.notifications
-  for select to authenticated using (recipient_id=auth.uid());
+  for select to authenticated
+  using (recipient_id=auth.uid() and homi_private.is_member(household_id));
 
 revoke all on public.notifications from public,anon,authenticated;
 grant select on public.notifications to authenticated;
