@@ -57,8 +57,10 @@ Implementation note: frontend/API and migration have been authored. The owner su
 **Acceptance:** End-to-end demo of sponges/toilet paper: low stock → offer → $24 split → approval → simulated order → history; repeated clicks do not duplicate.
 
 ## M4 — Notifications and scheduling (P0/P1)
-- [ ] Notifications table and Supabase Realtime subscription restricted to authenticated members.
-- [ ] Approval/order/restock notifications persist; read/unread actions.
+- [ ] Apply and verify `supabase/migrations/008_m4_notifications.sql` in development; confirm recipient-only RLS and Realtime publication membership.
+- [ ] Verify low-stock, purchase-proposal, purchase-decision, and simulated-purchase notifications persist for the intended recipients, with unread counts and read actions.
+- [ ] Verify repeated events do not duplicate notifications and other household members cannot read them.
+- [x] Notification API, bell UI, trigger definitions, and polling/Realtime client code prepared; runtime behavior remains unverified until the migration is applied.
 - [ ] Enable Supabase Cron for daily inventory scanning, or demonstrate manual fallback if blocked by plan.
 - [ ] Make scheduled execution idempotent; do not have cron submit purchases.
 

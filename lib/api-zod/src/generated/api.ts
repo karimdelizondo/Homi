@@ -342,6 +342,46 @@ export const SearchProductOffersResponse = zod.object({
 })
 
 
+export const ListNotificationsParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const listNotificationsResponseUnreadCountMin = 0;
+
+
+
+export const ListNotificationsResponse = zod.object({
+  "notifications": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "type": zod.enum(['low_stock', 'purchase_proposed', 'purchase_decision', 'simulated_purchase']),
+  "title": zod.string(),
+  "message": zod.string(),
+  "targetPath": zod.enum(['/inventory', '/purchases']),
+  "readAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "unreadCount": zod.number().int().min(listNotificationsResponseUnreadCountMin)
+})
+
+
+export const MarkNotificationReadParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "notificationId": zod.coerce.string().uuid()
+})
+
+export const MarkNotificationReadResponse = zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "type": zod.enum(['low_stock', 'purchase_proposed', 'purchase_decision', 'simulated_purchase']),
+  "title": zod.string(),
+  "message": zod.string(),
+  "targetPath": zod.enum(['/inventory', '/purchases']),
+  "readAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
 export const ListActivityParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

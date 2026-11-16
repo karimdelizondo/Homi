@@ -522,6 +522,42 @@ export interface Summary {
   memberCount: number;
 }
 
+export type NotificationType = typeof NotificationType[keyof typeof NotificationType];
+
+
+export const NotificationType = {
+  low_stock: 'low_stock',
+  purchase_proposed: 'purchase_proposed',
+  purchase_decision: 'purchase_decision',
+  simulated_purchase: 'simulated_purchase',
+} as const;
+
+export type NotificationTargetPath = typeof NotificationTargetPath[keyof typeof NotificationTargetPath];
+
+
+export const NotificationTargetPath = {
+  '/inventory': '/inventory',
+  '/purchases': '/purchases',
+} as const;
+
+export interface Notification {
+  id: string;
+  householdId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  targetPath: NotificationTargetPath;
+  /** @nullable */
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationList {
+  notifications: Notification[];
+  /** @minimum 0 */
+  unreadCount: number;
+}
+
 export interface DemoHome {
   household: Household;
   members: Member[];

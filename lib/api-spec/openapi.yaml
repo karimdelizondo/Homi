@@ -203,6 +203,31 @@ paths:
           description: Homi's free-tier monthly search allowance is exhausted
         "503":
           description: SerpApi did not return product offers
+  /households/{householdId}/notifications:
+    get:
+      operationId: listNotifications
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Notifications intended for the signed-in household member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationList" }
+  /households/{householdId}/notifications/{notificationId}/read:
+    post:
+      operationId: markNotificationRead
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/NotificationId" }
+      responses:
+        "200":
+          description: Notification marked as read for its intended recipient
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notification" }
+        "404":
+          description: Notification not found for the signed-in recipient
   /households/{householdId}/activity:
     get:
       operationId: listActivity
@@ -300,6 +325,11 @@ components:
       schema: { type: string, format: uuid }
     ProposalId:
       name: proposalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NotificationId:
+      name: notificationId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -574,6 +604,26 @@ components:
         outOfStock: { type: integer }
         healthyStock: { type: integer }
         memberCount: { type: integer }
+    Notification:
+      type: object
+      required: [id, householdId, type, title, message, targetPath, readAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        type: { type: string, enum: [low_stock, purchase_proposed, purchase_decision, simulated_purchase] }
+        title: { type: string }
+        message: { type: string }
+        targetPath: { type: string, enum: ["/inventory", "/purchases"] }
+        readAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    NotificationList:
+      type: object
+      required: [notifications, unreadCount]
+      properties:
+        notifications:
+          type: array
+          items: { $ref: "#/components/schemas/Notification" }
+        unreadCount: { type: integer, minimum: 0 }
     DemoHome:
       type: object
       required: [household, members, inventory, activity, summary]

@@ -7,6 +7,7 @@ import { Logo, ErrorPanel } from '@/components/homi';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { NotificationBell } from '@/components/notification-bell';
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: Gauge },
@@ -81,6 +82,7 @@ function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <span data-testid="text-household-name" className="hidden max-w-[180px] truncate rounded-full bg-secondary px-3 py-1.5 text-sm font-medium sm:inline">{current?.name}</span>
             )}
+            <NotificationBell householdId={current?.id ?? ''} />
             <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground lg:inline">{name}</span>
             <Button data-testid="button-signout" variant="ghost" size="icon" onClick={() => void signOut()} title="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
