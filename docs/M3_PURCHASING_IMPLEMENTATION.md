@@ -2,8 +2,10 @@
 
 **Status:** The application code and development migration are installed. The
 owner's Supabase SQL Editor result on 2026-11-16 returned `true` for all seven
-installation and security checks below. Authenticated proposal/approval,
-expense-allocation, and simulated-history acceptance testing is still pending.
+installation and database-permission checks below. The owner has manually
+verified proposal creation, administrator approval, accurate CAD splitting for
+four roommates, and simulated purchase history. Application-level authorization
+and duplicate-prevention checks remain unverified.
 
 ## What the workflow does
 
@@ -71,23 +73,31 @@ The attached Supabase result row reported:
 | `mock_only_order_rpc_enabled` | `true` |
 
 These confirm schema installation, RLS and direct-write restrictions, and the
-authenticated RPC grants. They do not verify real signed-in API workflows,
-split values, or duplicate behavior.
+authenticated RPC grants. By themselves they do not verify application-level
+authorization or duplicate behavior. The user's manual workflow results are
+recorded separately below.
+
+## User-verified workflow — 2026-11-16
+
+The owner manually reported that they:
+
+- Created purchase proposals.
+- Approved proposals as the household administrator.
+- Verified accurate CAD expense splitting among four roommates.
+- Recorded simulated purchases and saw them in purchase history.
+- Confirmed that no real payments or retailer orders were made.
+
+This is user-reported verification. No additional tests were run for this
+documentation update.
 
 ## Acceptance checks still required
 
-- Apply the development migration and verify all seven results are true.
-- Create a disposable proposal from a listing and confirm it appears to the
-  other household members after refresh.
-- Retry proposal creation with the same request key and verify it creates only
-  one proposal.
-- Confirm a non-admin cannot approve, reject, or record a simulated purchase;
-  an admin can approve/reject and only one decision is accepted.
-- Confirm a CAD total of $24.00 is split as $6.00 among four members, and an
-  uneven-cent total is allocated so all shares sum exactly to the total.
-- Record one approved simulation, retry it, and confirm history contains one
-  receipt only. Confirm no retailer, payment, or inventory mutation occurred.
-- Confirm household outsiders cannot read proposals or allocations.
+- Verify proposal visibility to other household members after refresh.
+- Verify duplicate proposal retries do not create extra proposals.
+- Verify non-admins cannot approve, reject, or record simulated purchases.
+- Verify proposal decision retry behavior and duplicate simulated-order retries.
+- Verify outsiders cannot read household proposals or allocations.
+- Verify inventory remains unchanged after a simulated purchase.
 
 The deferred M1 invitation-expiry and five-member-capacity tests remain
 outstanding as documented in `docs/M1_ACCEPTANCE_RESULTS.md`.
