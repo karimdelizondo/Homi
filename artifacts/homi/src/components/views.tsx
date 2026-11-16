@@ -16,17 +16,17 @@ export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[]
   const attention = (items ?? []).filter((i) => health(i) !== 'ok').slice(0, 5);
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-      <div className="chinook-sky rise relative overflow-hidden rounded-3xl p-7 text-[hsl(40_50%_97%)] md:p-9">
+      <div className="chinook-sky rise relative overflow-hidden rounded-[2rem] p-6 text-[hsl(42_45%_97%)] shadow-[0_18px_50px_-30px_hsl(151_36%_18%/.45)] md:p-9">
         <svg className="absolute inset-x-0 bottom-0 w-full opacity-30" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 60 L60 22 L95 40 L150 8 L210 44 L260 18 L320 46 L370 24 L400 38 L400 60Z" fill="hsl(228 34% 16%)" />
+          <path d="M0 60 L60 22 L95 40 L150 8 L210 44 L260 18 L320 46 L370 24 L400 38 L400 60Z" fill="hsl(151 38% 18%)" />
         </svg>
-        <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-75">Stock health</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.22em] opacity-75">Stock health</p>
         <div className="mt-3 flex items-end gap-3">
-          <span data-testid="text-total-items" className="font-display text-7xl font-semibold leading-none">{s.totalItems}</span>
-          <span className="pb-2 text-sm opacity-80">essentials tracked by {s.memberCount} {s.memberCount === 1 ? 'person' : 'people'}</span>
+          <span data-testid="text-total-items" className="font-display text-7xl font-semibold leading-none md:text-8xl">{s.totalItems}</span>
+          <span className="max-w-[180px] pb-2 text-sm leading-relaxed opacity-80">essentials tracked by {s.memberCount} {s.memberCount === 1 ? 'person' : 'people'}</span>
         </div>
-        <p className="font-display mt-4 max-w-md text-xl italic">{mood}</p>
-        <div className="relative mt-7 flex h-3 overflow-hidden rounded-full bg-white/15">
+        <p className="font-display mt-5 max-w-md text-lg font-medium leading-relaxed md:text-xl">{mood}</p>
+        <div className="relative mt-8 flex h-3 overflow-hidden rounded-full bg-white/15">
           {segs.map((g) => g.n > 0 && <div key={g.l} className={`meter-fill ${g.c}`} style={{ width: `${(g.n / total) * 100}%` }} />)}
         </div>
         <div className="relative mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -35,17 +35,20 @@ export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[]
           ))}
         </div>
       </div>
-      <div className="rise rounded-3xl border border-card-border bg-card p-6" style={{ animationDelay: '80ms' }}>
-        <h3 className="font-display text-xl font-semibold">Needs a hand</h3>
+      <div className="rise rounded-[2rem] border border-card-border bg-card p-6 md:p-7" style={{ animationDelay: '80ms' }}>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-xl font-semibold">Needs a hand</h3>
+          <span className="rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">{attention.length ? `${attention.length} to check` : 'All set'}</span>
+        </div>
         {attention.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">Nothing low right now. Nice work, house.</p>
+          <p className="mt-5 rounded-2xl bg-secondary/65 px-4 py-5 text-sm leading-relaxed text-muted-foreground">Nothing low right now. Nice work, house.</p>
         ) : (
-          <ul className="mt-4 space-y-4">
+          <ul className="mt-5 space-y-5">
             {attention.map((i) => {
               const h = health(i);
               return (
                 <li key={i.id} data-testid={`row-attention-${i.id}`}>
-                  <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium">{i.name}</span><span className="font-mono text-xs text-muted-foreground">{fmtQty(i.quantity)} {i.unit}</span></div>
+                  <div className="mb-2 flex justify-between gap-3 text-sm"><span className="font-medium">{i.name}</span><span className="shrink-0 font-mono text-xs text-muted-foreground">{fmtQty(i.quantity)} {i.unit}</span></div>
                   <Meter quantity={i.quantity} threshold={i.lowThreshold} h={h} />
                 </li>
               );
@@ -66,7 +69,7 @@ export function ActivityList({ events }: { events: InventoryEvent[] }) {
         const verb = EVENT_LABEL[e.eventType.toLowerCase()] ?? e.eventType;
         const Icon = e.eventType.toLowerCase().startsWith('delete') ? Trash2 : e.delta < 0 ? ArrowDownRight : e.delta > 0 ? ArrowUpRight : e.eventType.toLowerCase().startsWith('create') ? Plus : Pencil;
         return (
-          <li key={e.id} data-testid={`row-activity-${e.id}`} className="rise relative flex items-start gap-4 rounded-2xl p-2 transition-colors hover:bg-card" style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}>
+          <li key={e.id} data-testid={`row-activity-${e.id}`} className="rise relative flex items-start gap-3 rounded-2xl p-2.5 transition-colors hover:bg-card sm:gap-4" style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}>
             <span className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-background ${e.delta < 0 ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground'}`}><Icon className="h-4 w-4" /></span>
             <div className="flex-1 pt-1.5">
               <p className="text-sm"><b>{e.actorName}</b> {verb} <b>{e.itemName}</b>{e.delta !== 0 && <span className="ml-2 font-mono text-xs text-muted-foreground">{e.delta > 0 ? '+' : ''}{fmtQty(e.delta)} {e.unit}</span>}</p>

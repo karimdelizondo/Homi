@@ -1,0 +1,75 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap');
+
+:root {
+  --background: 38 45% 95%;
+  --foreground: 222 30% 17%;
+  --border: 35 22% 84%;
+  --card: 40 50% 98%;
+  --card-foreground: 222 30% 17%;
+  --card-border: 35 22% 86%;
+  --primary: 228 34% 24%;
+  --primary-foreground: 40 50% 97%;
+  --secondary: 36 38% 89%;
+  --secondary-foreground: 222 30% 17%;
+  --muted: 36 30% 90%;
+  --muted-foreground: 225 12% 42%;
+  --accent: 18 78% 58%;
+  --accent-foreground: 30 60% 98%;
+  --destructive: 352 58% 44%;
+  --destructive-foreground: 40 50% 97%;
+  --input: 35 20% 80%;
+  --ring: 18 78% 58%;
+  --ok: 158 30% 38%;
+  --warn: 36 86% 52%;
+  --app-font-sans: 'Outfit', sans-serif;
+  --app-font-serif: 'Fraunces', Georgia, serif;
+  --app-font-mono: 'Spline Sans Mono', monospace;
+}
+
+.dark {
+  --background: 38 45% 95%;
+  --foreground: 222 30% 17%;
+  --border: 35 22% 84%;
+  --card: 40 50% 98%;
+  --card-foreground: 222 30% 17%;
+  --card-border: 35 22% 86%;
+  --primary: 228 34% 24%;
+  --primary-foreground: 40 50% 97%;
+  --secondary: 36 38% 89%;
+  --secondary-foreground: 222 30% 17%;
+  --muted: 36 30% 90%;
+  --muted-foreground: 225 12% 42%;
+  --accent: 18 78% 58%;
+  --accent-foreground: 30 60% 98%;
+  --destructive: 352 58% 44%;
+  --destructive-foreground: 40 50% 97%;
+  --input: 35 20% 80%;
+  --ring: 18 78% 58%;
+  --ok: 158 30% 38%;
+  --warn: 36 86% 52%;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-card-border: hsl(var(--card-border));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --font-sans: var(--app-font-sans);
+  --font-serif: var(--app-font-serif);
+  --font-mono: var(--app-font-mono);
+}
+
+.font-display {
+  font-family: var(--app-font-serif);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}

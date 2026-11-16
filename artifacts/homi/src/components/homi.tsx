@@ -6,13 +6,14 @@ import { cn } from '@/lib/utils';
 
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
-      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden>
-        <path d="M3 22 Q16 4 29 22" fill="none" stroke="hsl(18 78% 58%)" strokeWidth="3" strokeLinecap="round" />
-        <rect x="9" y="17" width="14" height="11" rx="3" fill={light ? 'hsl(40 50% 97%)' : 'hsl(228 34% 24%)'} />
-        <rect x="14" y="21" width="4" height="7" rx="1.5" fill="hsl(18 78% 58%)" />
+    <span className={cn('inline-flex items-center gap-2.5', className)}>
+      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden>
+        <path d="M5 18.5 20 6l15 12.5v15a2.5 2.5 0 0 1-2.5 2.5h-25A2.5 2.5 0 0 1 5 33.5v-15Z" fill="none" stroke="hsl(151 36% 25%)" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M9 19.5 20 10l11 9.5v12a1.5 1.5 0 0 1-1.5 1.5h-19A1.5 1.5 0 0 1 9 31.5v-12Z" fill={light ? 'hsl(42 45% 97%)' : 'hsl(42 42% 98%)'} />
+        <path d="M16.5 33V24a3.5 3.5 0 0 1 7 0v9" fill="hsl(18 72% 67%)" />
+        <path d="M5 18.5 20 6l15 12.5" fill="none" stroke="hsl(18 72% 67%)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className={cn('font-display text-2xl font-semibold', light ? 'text-[hsl(40_50%_97%)]' : 'text-primary')}>homi</span>
+      <span className={cn('font-display text-[1.65rem] font-semibold tracking-[-0.06em]', light ? 'text-[hsl(42_45%_97%)]' : 'text-primary')}>homi<span className="text-accent">.</span></span>
     </span>
   );
 }

@@ -21,25 +21,30 @@ export default function Dashboard() {
   const greet = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
   return (
     <>
-      <PageHead eyebrow={`${greet} at ${current?.name ?? 'home'}`} title="How's the shelf?">
-        <Button asChild variant="outline" className="rounded-full"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
+      <PageHead eyebrow={`${greet} at ${current?.name ?? 'home'}`} title="How’s the shelf?">
+        <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
-      {hid && <div className="mb-8"><InventoryAgent householdId={hid} /></div>}
       {sum.isLoading ? <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
         : sum.error ? <ErrorPanel error={sum.error} onRetry={() => void sum.refetch()} />
         : sum.data && (sum.data.totalItems === 0
           ? <EmptyState title="Nothing on the shelf yet" body="Add the things your household actually shares: toilet paper, dish soap, laundry pods. Start small."><Button asChild className="rounded-full"><Link href="/inventory" data-testid="link-add-first">Add your first essential</Link></Button></EmptyState>
           : <SummaryBoard s={sum.data} items={inv.data} />)}
+      {hid && <div className="mt-8"><InventoryAgent householdId={hid} /></div>}
       <section className="mt-12">
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-semibold">Lately</h2>
-          <Link href="/activity" className="text-sm text-accent hover:underline" data-testid="link-all-activity">All activity</Link>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">A little household rhythm</p>
+            <h2 className="font-display mt-1 text-2xl font-semibold md:text-3xl">Lately</h2>
+          </div>
+          <Link href="/activity" className="shrink-0 text-sm font-semibold text-primary underline decoration-primary/30 underline-offset-4 transition hover:decoration-primary" data-testid="link-all-activity">All activity</Link>
         </div>
-        {act.isLoading ? <SkeletonRows n={3} /> : act.error ? <ErrorPanel error={act.error} onRetry={() => void act.refetch()} />
-          : !act.data?.length ? <p className="text-sm text-muted-foreground">No activity yet. It fills in as people add and use things.</p>
-          : <ActivityList events={act.data.slice(0, 6)} />}
+        <div className="rounded-[1.75rem] border border-card-border bg-card/75 p-3 sm:p-5">
+          {act.isLoading ? <SkeletonRows n={3} /> : act.error ? <ErrorPanel error={act.error} onRetry={() => void act.refetch()} />
+            : !act.data?.length ? <p className="px-3 py-5 text-sm text-muted-foreground">No activity yet. It fills in as people add and use things.</p>
+            : <ActivityList events={act.data.slice(0, 6)} />}
+        </div>
       </section>
-      <p className="mt-12 rounded-2xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">AI can explain stock patterns and suggest replenishment. Household proposals and exact CAD estimate splits are available under Purchases; recording a simulated purchase does not place an order, collect payment, or change inventory.</p>
+      <p className="mt-10 rounded-2xl border border-dashed border-border bg-secondary/35 px-4 py-3 text-xs leading-relaxed text-muted-foreground">AI can explain stock patterns and suggest replenishment. Household proposals and exact CAD estimate splits are available under Purchases; recording a simulated purchase does not place an order, collect payment, or change inventory.</p>
     </>
   );
 }

@@ -57,15 +57,15 @@ function AppShell({ children }: { children: ReactNode }) {
   }, [loc]);
   return (
     <div className="min-h-[100dvh] pb-24 md:pb-0">
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 md:px-8">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-[4.4rem] max-w-7xl items-center gap-3 px-4 md:gap-5 md:px-8">
           <Link href="/dashboard" data-testid="link-home"><Logo /></Link>
-          <nav className="ml-6 hidden items-center gap-1 md:flex">
+          <nav aria-label="Main navigation" className="ml-3 hidden items-center gap-1 md:flex lg:ml-7">
             {NAV.map((n) => {
               const active = loc === n.href;
               return (
-                <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`}
-                  className={cn('relative rounded-full px-4 py-2 text-sm font-medium transition-colors', active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground')}>
+                <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined}
+                  className={cn('relative rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200', active ? 'bg-secondary text-primary' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
                   {n.label}
                 </Link>
               );
@@ -74,26 +74,26 @@ function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-2">
             {households && households.length > 1 ? (
               <Select value={current?.id} onValueChange={select}>
-                <SelectTrigger data-testid="select-household" className="h-9 w-[170px] rounded-full bg-card"><SelectValue /></SelectTrigger>
+                <SelectTrigger data-testid="select-household" aria-label="Select household" className="h-9 w-[min(30vw,170px)] rounded-full border-border/80 bg-card text-xs font-medium sm:w-[170px] sm:text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {households.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             ) : (
-              <span data-testid="text-household-name" className="hidden max-w-[180px] truncate rounded-full bg-secondary px-3 py-1.5 text-sm font-medium sm:inline">{current?.name}</span>
+              <span data-testid="text-household-name" className="hidden max-w-[180px] truncate rounded-full bg-secondary/75 px-3.5 py-2 text-xs font-semibold text-primary sm:inline">{current?.name}</span>
             )}
             <NotificationBell householdId={current?.id ?? ''} />
-            <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground lg:inline">{name}</span>
-            <Button data-testid="button-signout" variant="ghost" size="icon" onClick={() => void signOut()} title="Sign out"><LogOut className="h-4 w-4" /></Button>
+            <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground xl:inline">{name}</span>
+            <Button data-testid="button-signout" variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-primary" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
-      <main key={current?.id} className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">{children}</main>
-      <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur md:hidden">
+      <main key={current?.id} className="mx-auto max-w-6xl px-4 py-7 sm:px-6 md:px-8 md:py-10">{children}</main>
+      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(151_36%_18%/.45)] backdrop-blur-xl md:hidden">
         {NAV.map((n) => {
           const active = loc === n.href;
           return (
-            <Link key={n.href} href={n.href} className={cn('flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition', active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>
+            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition-colors sm:text-[11px]', active ? 'bg-secondary text-primary' : 'text-muted-foreground hover:bg-secondary/60')}>
               <n.icon className="h-4 w-4" />{n.label}
             </Link>
           );
