@@ -39,17 +39,17 @@ The event key is unique per recipient, and all trigger inserts use
 
 ## Development database setup
 
-Review `supabase/migrations/008_m4_notifications.sql` and apply it only to the
-development Supabase project after approval. The migration is additive: it
-creates a notification table, recipient-only read policy, trigger functions,
-triggers, and the mark-read RPC. It does not rewrite existing household,
-inventory, purchase, authentication, or notification records.
+`supabase/migrations/008_m4_notifications.sql` was manually applied to the
+development Supabase project after review. The migration is additive: it
+creates a notification table, recipient-and-membership read policy, trigger
+functions, triggers, and the mark-read RPC. It does not rewrite existing
+household, inventory, purchase, authentication, or notification records. It
+does insert new notifications for items already low at installation time.
 
-The migration ends with read-only checks for table installation, RLS,
-privileges, all four event triggers, mark-read RPC access, and Realtime
-publication membership. **The migration has not been applied by this change.**
-Until it is applied, persistent notifications and live events cannot be
-confirmed and the notification API will report that setup is required.
+The migration's read-only verification row returned `true` for all ten checks:
+table installation, RLS enabled, authenticated read granted, direct writes
+blocked, mark-read RPC enabled, all four event triggers installed, and Realtime
+publication enabled.
 
 ## Verification record
 
@@ -65,9 +65,11 @@ confirmed and the notification API will report that setup is required.
   the migration was absent; existing household, inventory, summary, activity,
   and purchase endpoints continued returning successfully. This is expected
   setup gating, not proof of notification delivery.
-- Authenticated API, RLS, trigger behavior, duplicate-event behavior,
-  mark-read behavior, and Supabase Realtime delivery remain unverified until the
-  development migration is applied and tested with isolated household users.
+- After the migration was applied, the signed-in preview's notification-list
+  endpoint returned `200`. This verifies the route can read and validate the
+  response, not that recipient filtering or notification contents are correct.
+- Structural RLS/grant checks passed, but authenticated recipient isolation,
+  trigger event behavior, duplicate-event behavior, mark-read persistence, and
+  actual Supabase Realtime delivery remain unverified.
 - The signed-in notification interface was not visually verified because the
-  available preview session is signed out.
-- No database migration was run and no household data was modified.
+  screenshot browser has no signed-in session.
