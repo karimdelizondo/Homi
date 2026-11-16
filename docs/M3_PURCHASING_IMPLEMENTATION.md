@@ -92,12 +92,17 @@ documentation update.
 
 ## Acceptance checks still required
 
+- The 2026-11-16 offline suite passed 16 tests, including expense-split
+  integrity and saved product-search filtering/localization cases. These tests
+  do not exercise authenticated Supabase roles or duplicate requests.
 - Verify proposal visibility to other household members after refresh.
 - Verify duplicate proposal retries do not create extra proposals.
 - Verify non-admins cannot approve, reject, or record simulated purchases.
 - Verify proposal decision retry behavior and duplicate simulated-order retries.
 - Verify outsiders cannot read household proposals or allocations.
 - Verify inventory remains unchanged after a simulated purchase.
+- These authenticated security and idempotency checks remain unverified; the
+  passing offline suite is not evidence that they passed.
 
 The deferred M1 invitation-expiry and five-member-capacity tests remain
 outstanding as documented in `docs/M1_ACCEPTANCE_RESULTS.md`.
