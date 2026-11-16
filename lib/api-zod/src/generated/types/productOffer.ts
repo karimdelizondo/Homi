@@ -5,6 +5,11 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProductOfferCurrencyCode } from './productOfferCurrencyCode';
+import type { ProductOfferLocalAvailabilityStatus } from './productOfferLocalAvailabilityStatus';
+import type { ProductOfferLocalPriceStatus } from './productOfferLocalPriceStatus';
+import type { ProductOfferLocalStorePresence } from './productOfferLocalStorePresence';
+import type { ProductOfferPackageType } from './productOfferPackageType';
 import type { ProductOfferProductUrlType } from './productOfferProductUrlType';
 
 export interface ProductOffer {
@@ -23,8 +28,12 @@ export interface ProductOffer {
   packageQuantity: number | null;
   /** @nullable */
   packageUnit: string | null;
+  packageType: ProductOfferPackageType;
   /** @nullable */
   calculatedUnitPrice: string | null;
+  /** @nullable */
+  currencyCode: ProductOfferCurrencyCode;
+  currencyConfirmed: boolean;
   providerDetails: string[];
   /** @nullable */
   availability: string | null;
@@ -32,4 +41,12 @@ export interface ProductOffer {
   productUrl: string | null;
   /** @nullable */
   productUrlType: ProductOfferProductUrlType;
+  localAvailabilityStatus: ProductOfferLocalAvailabilityStatus;
+  localStorePresence: ProductOfferLocalStorePresence;
+  /** @nullable */
+  localCoverageSource: string | null;
+  /** @nullable */
+  localCoverageCheckedAt: Date | null;
+  localPriceStatus: ProductOfferLocalPriceStatus;
+  eligibleForLocalPriceRanking: boolean;
 }

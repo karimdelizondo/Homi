@@ -9,6 +9,8 @@ import type { ProductOffer } from './productOffer';
 
 export interface ProductOfferSearch {
   query: string;
+  location: string;
+  postalCodeUsed: boolean;
   searchedAt: Date;
   /**
      * @minimum 0

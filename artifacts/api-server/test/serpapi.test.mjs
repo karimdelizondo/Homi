@@ -26,6 +26,17 @@ test("both Google Shopping engines retain Canadian and Calgary localization", ()
   }
 });
 
+test("a user-supplied postal code can refine the outbound search location", () => {
+  const url = buildSerpApiSearchUrl(
+    "toilet tissue 12 pack 2 ply bathroom Canada",
+    "test-only-key",
+    "google_shopping",
+    "T3G5T4, Calgary, Alberta, Canada",
+  );
+  assert.equal(url.searchParams.get("location"), "T3G5T4, Calgary, Alberta, Canada");
+  assert.equal(url.searchParams.get("gl"), "ca");
+});
+
 test("the previously observed French cardboard-tube result is excluded", () => {
   // Saved-result title fragment from the approved Light search; no new search is made.
   const savedOffTopic = {
@@ -36,11 +47,20 @@ test("the previously observed French cardboard-tube result is excluded", () => {
     packDetails: null,
     packageQuantity: null,
     packageUnit: null,
+    packageType: "pack",
     calculatedUnitPrice: null,
+    currencyCode: null,
+    currencyConfirmed: false,
     providerDetails: [],
     availability: null,
     productUrl: "https://www.google.com/shopping/product/123?gl=ca",
     productUrlType: "google_shopping",
+    localAvailabilityStatus: "coverage_unknown",
+    localStorePresence: "unknown",
+    localCoverageSource: null,
+    localCoverageCheckedAt: null,
+    localPriceStatus: "provider_listing_only",
+    eligibleForLocalPriceRanking: false,
   };
 
   assert.deepEqual(filterRelevantOffers([savedOffTopic], "Toilet paper"), []);
@@ -55,11 +75,20 @@ test("toilet-paper accessories and craft materials are excluded", () => {
     packDetails: null,
     packageQuantity: null,
     packageUnit: null,
+    packageType: "unknown",
     calculatedUnitPrice: null,
+    currencyCode: null,
+    currencyConfirmed: false,
     providerDetails: [],
     availability: null,
     productUrl: "https://www.google.com/shopping/product/123?gl=ca",
     productUrlType: "google_shopping",
+    localAvailabilityStatus: "coverage_unknown",
+    localStorePresence: "unknown",
+    localCoverageSource: null,
+    localCoverageCheckedAt: null,
+    localPriceStatus: "provider_listing_only",
+    eligibleForLocalPriceRanking: false,
   });
   const irrelevant = [
     makeOffer("empty", "Empty toilet paper rolls for crafts"),
@@ -108,22 +137,27 @@ test("relevant product listings retain only complete comparable offers", () => {
   assert.equal(offers[0].packageQuantity, 12);
   assert.equal(offers[0].packageUnit, "rolls");
   assert.equal(offers[0].calculatedUnitPrice, "CA$1.20");
+  assert.equal(offers[0].currencyCode, "CAD");
+  assert.equal(offers[0].currencyConfirmed, true);
   assert.equal(offers[0].productUrlType, "google_shopping");
 });
 
-test("unit prices are omitted when the listing does not state package quantity", () => {
+test("a pack count is not mistaken for rolls and ambiguous currency is not labeled CAD", () => {
   const normalized = normalizeSerpApiOffers({
     shopping_results: [{
-      title: "Toilet tissue",
+      title: "DuraPlus 2-Ply Bathroom Tissue, 12 Pack",
       source: "Canadian Retailer",
-      price: "CA$14.40",
+      price: "$14.40",
       extracted_price: 14.4,
       product_link: "https://www.google.com/shopping/product/123?gl=ca",
     }],
   }, "Toilet paper", "rolls");
   assert.equal(normalized[0].packageQuantity, null);
+  assert.equal(normalized[0].packageType, "pack");
   assert.equal(normalized[0].calculatedUnitPrice, null);
-  assert.deepEqual(filterRelevantOffers(normalized, "Toilet paper"), []);
+  assert.equal(normalized[0].currencyCode, null);
+  assert.equal(normalized[0].currencyConfirmed, false);
+  assert.equal(filterRelevantOffers(normalized, "Toilet paper").length, 1);
 });
 
 test("toilet-tissue sheet counts are never mistaken for roll counts", () => {
@@ -148,10 +182,42 @@ test("toilet-tissue sheet counts are never mistaken for roll counts", () => {
 
   assert.equal(normalized[0].packageQuantity, null);
   assert.equal(normalized[0].calculatedUnitPrice, null);
-  assert.deepEqual(filterRelevantOffers([normalized[0]], "Toilet paper"), []);
+  const ambiguousCountOffer = filterRelevantOffers([normalized[0]], "Toilet paper");
+  assert.equal(ambiguousCountOffer.length, 1);
+  assert.equal(ambiguousCountOffer[0].packageQuantity, null);
+  assert.equal(ambiguousCountOffer[0].calculatedUnitPrice, null);
 
   assert.equal(normalized[1].packageQuantity, 12);
   assert.equal(normalized[1].packageUnit, "rolls");
+  assert.equal(normalized[1].packageType, "unknown");
   assert.equal(normalized[1].calculatedUnitPrice, "$0.66");
   assert.equal(filterRelevantOffers([normalized[1]], "Toilet paper").length, 1);
+});
+
+test("case and multi-pack titles preserve package type and count only explicit rolls", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Bathroom tissue case of 4 packs of 12 rolls",
+        source: "Example Retailer",
+        price: "CA$48.00",
+        extracted_price: 48,
+        product_link: "https://www.google.ca/shopping/product/case",
+      },
+      {
+        title: "Toilet tissue 2 packs of 12 rolls",
+        source: "Example Retailer",
+        price: "CA$24.00",
+        extracted_price: 24,
+        product_link: "https://www.google.ca/shopping/product/multipack",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+
+  assert.equal(offers[0].packageType, "case");
+  assert.equal(offers[0].packageQuantity, 48);
+  assert.equal(offers[0].calculatedUnitPrice, "CA$1.00");
+  assert.equal(offers[1].packageType, "pack");
+  assert.equal(offers[1].packageQuantity, 24);
+  assert.equal(offers[1].calculatedUnitPrice, "CA$1.00");
 });

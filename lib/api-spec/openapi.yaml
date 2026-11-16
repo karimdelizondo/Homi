@@ -186,9 +186,14 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/HouseholdId" }
         - { $ref: "#/components/parameters/ItemId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductOfferSearchInput" }
       responses:
         "200":
-          description: Provider-reported Google Shopping offers
+          description: Provider listings with retailer coverage and verification status
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProductOfferSearch" }
@@ -347,7 +352,7 @@ components:
           items: { $ref: "#/components/schemas/InventoryRecommendation" }
     ProductOffer:
       type: object
-      required: [id, title, retailer, listedPrice, packDetails, packageQuantity, packageUnit, calculatedUnitPrice, providerDetails, availability, productUrl, productUrlType]
+      required: [id, title, retailer, listedPrice, packDetails, packageQuantity, packageUnit, packageType, calculatedUnitPrice, currencyCode, currencyConfirmed, providerDetails, availability, productUrl, productUrlType, localAvailabilityStatus, localStorePresence, localCoverageSource, localCoverageCheckedAt, localPriceStatus, eligibleForLocalPriceRanking]
       properties:
         id: { type: string }
         title: { type: string }
@@ -356,18 +361,42 @@ components:
         packDetails: { type: ["string", "null"] }
         packageQuantity: { type: ["number", "null"], exclusiveMinimum: 0 }
         packageUnit: { type: ["string", "null"] }
+        packageType: { type: string, enum: [pack, case, unknown] }
         calculatedUnitPrice: { type: ["string", "null"] }
+        currencyCode: { type: ["string", "null"], enum: [CAD, USD, EUR, GBP, null] }
+        currencyConfirmed: { type: boolean }
         providerDetails:
           type: array
           items: { type: string }
         availability: { type: ["string", "null"] }
         productUrl: { type: ["string", "null"], format: uri }
         productUrlType: { type: ["string", "null"], enum: [google_shopping, retailer, null] }
+        localAvailabilityStatus:
+          type: string
+          enum: [pickup_verified, delivery_verified, local_store_availability_unverified, online_delivery_unverified, not_available_locally, coverage_unknown]
+        localStorePresence:
+          type: string
+          enum: [confirmed, not_listed, unknown]
+        localCoverageSource: { type: ["string", "null"], format: uri }
+        localCoverageCheckedAt: { type: ["string", "null"], format: date-time }
+        localPriceStatus: { type: string, enum: [provider_listing_only, local_price_verified] }
+        eligibleForLocalPriceRanking: { type: boolean }
+    ProductOfferSearchInput:
+      type: object
+      required: [city, province]
+      properties:
+        city: { type: string, minLength: 2, maxLength: 60 }
+        province: { type: string, minLength: 2, maxLength: 40 }
+        postalCode:
+          type: ["string", "null"]
+          pattern: "^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$"
     ProductOfferSearch:
       type: object
-      required: [query, searchedAt, searchesRemainingThisMonth, offers]
+      required: [query, location, postalCodeUsed, searchedAt, searchesRemainingThisMonth, offers]
       properties:
         query: { type: string }
+        location: { type: string }
+        postalCodeUsed: { type: boolean }
         searchedAt: { type: string, format: date-time }
         searchesRemainingThisMonth: { type: integer, minimum: 0, maximum: 100 }
         offers:

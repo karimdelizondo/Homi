@@ -40,6 +40,7 @@ import type {
   ItemUpdate,
   Member,
   ProductOfferSearch,
+  ProductOfferSearchInput,
   Summary
 } from './api.schemas';
 
@@ -1273,14 +1274,29 @@ export const getSearchProductOffersUrl = (householdId: string,
 }
 
 export const searchProductOffers = async (householdId: string,
-    itemId: string, options?: Parameters<typeof customFetch>[1]): Promise<ProductOfferSearch> => {
+    itemId: string,
+    productOfferSearchInput: ProductOfferSearchInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductOfferSearch> => {
 
-  return customFetch<ProductOfferSearch>(getSearchProductOffersUrl(householdId,itemId),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProductOfferSearch>(getSearchProductOffersUrl(householdId,itemId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(productOfferSearchInput)
   }
 );}
 
@@ -1305,9 +1321,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchProductOffers>>, SearchProductOffersMutationVariables> = (props) => {
-          const {householdId,itemId} = props ?? {};
+          const {householdId,itemId,data} = props ?? {};
 
-          return  searchProductOffers(householdId,itemId,requestOptions)
+          return  searchProductOffers(householdId,itemId,data,requestOptions)
         }
 
 
@@ -1318,9 +1334,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SearchProductOffersMutationResult = NonNullable<Awaited<ReturnType<typeof searchProductOffers>>>
-
+    export type SearchProductOffersMutationBody = BodyType<ProductOfferSearchInput>
     export type SearchProductOffersMutationError = ErrorType<void>
-    export type SearchProductOffersMutationVariables = {householdId: string;itemId: string}
+    export type SearchProductOffersMutationVariables = {householdId: string;itemId: string;data: BodyType<ProductOfferSearchInput>}
 
     export const useSearchProductOffers = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchProductOffers>>, TError,SearchProductOffersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

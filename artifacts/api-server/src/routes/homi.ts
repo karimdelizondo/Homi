@@ -7,7 +7,7 @@ import {
   ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
   JoinHouseholdResponse, CreateInviteResponse, ListMembersResponse, GetSummaryResponse,
   ListInventoryResponse, CreateItemResponse, UpdateItemResponse, ConsumeItemResponse,
-  ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse,
+  ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse, SearchProductOffersBody,
   SearchProductOffersParams, SearchProductOffersResponse,
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
@@ -17,6 +17,7 @@ import {
   filterRelevantOffers,
   searchSerpApiShopping,
 } from "../lib/serpapi";
+import { classifyRetailerCoverage } from "../lib/retailer-coverage";
 import { z } from "zod";
 
 const router: IRouter = Router();
@@ -266,6 +267,7 @@ router.post("/households/:householdId/inventory/:itemId/consume", async (req, re
 });
 router.post("/households/:householdId/inventory/:itemId/offers/search", async (req, res): Promise<void> => {
   const { householdId, itemId } = parse(SearchProductOffersParams, req.params);
+  const searchInput = parse(SearchProductOffersBody, req.body);
   const auth = await authenticate(req);
   await requireMember(auth, householdId);
 
@@ -290,13 +292,22 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   }
 
   const query = buildHouseholdProductQuery(item.name, item.unit);
+  const postalCode = searchInput.postalCode?.toUpperCase().replace(/\s/g, "");
+  const searchLocation = postalCode
+    ? `${postalCode}, ${searchInput.city}, ${searchInput.province}, Canada`
+    : `${searchInput.city}, ${searchInput.province}, Canada`;
   let offers;
   try {
     const providerOffers = await searchSerpApiShopping(query, apiKey, {
       itemName: item.name,
       itemUnit: item.unit,
+      location: searchLocation,
     });
-    offers = filterRelevantOffers(providerOffers, item.name);
+    offers = classifyRetailerCoverage(
+      filterRelevantOffers(providerOffers, item.name),
+      searchInput.city,
+      searchInput.province,
+    );
   } catch (error) {
     // Do not expose provider responses or the API key. A failed provider
     // attempt still counts against Homi's cap to avoid unbounded retries.
@@ -308,6 +319,8 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
 
   res.json(SearchProductOffersResponse.parse({
     query,
+    location: `${searchInput.city}, ${searchInput.province}, Canada`,
+    postalCodeUsed: Boolean(postalCode),
     searchedAt: new Date().toISOString(),
     searchesRemainingThisMonth: Math.max(0, 100 - used),
     offers,

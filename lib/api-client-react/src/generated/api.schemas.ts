@@ -202,6 +202,28 @@ export interface InventoryReview {
   recommendations: InventoryRecommendation[];
 }
 
+export type ProductOfferPackageType = typeof ProductOfferPackageType[keyof typeof ProductOfferPackageType];
+
+
+export const ProductOfferPackageType = {
+  pack: 'pack',
+  case: 'case',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ProductOfferCurrencyCode = typeof ProductOfferCurrencyCode[keyof typeof ProductOfferCurrencyCode] | null;
+
+
+export const ProductOfferCurrencyCode = {
+  CAD: 'CAD',
+  USD: 'USD',
+  EUR: 'EUR',
+  GBP: 'GBP',
+} as const;
+
 /**
  * @nullable
  */
@@ -211,6 +233,35 @@ export type ProductOfferProductUrlType = typeof ProductOfferProductUrlType[keyof
 export const ProductOfferProductUrlType = {
   google_shopping: 'google_shopping',
   retailer: 'retailer',
+} as const;
+
+export type ProductOfferLocalAvailabilityStatus = typeof ProductOfferLocalAvailabilityStatus[keyof typeof ProductOfferLocalAvailabilityStatus];
+
+
+export const ProductOfferLocalAvailabilityStatus = {
+  pickup_verified: 'pickup_verified',
+  delivery_verified: 'delivery_verified',
+  local_store_availability_unverified: 'local_store_availability_unverified',
+  online_delivery_unverified: 'online_delivery_unverified',
+  not_available_locally: 'not_available_locally',
+  coverage_unknown: 'coverage_unknown',
+} as const;
+
+export type ProductOfferLocalStorePresence = typeof ProductOfferLocalStorePresence[keyof typeof ProductOfferLocalStorePresence];
+
+
+export const ProductOfferLocalStorePresence = {
+  confirmed: 'confirmed',
+  not_listed: 'not_listed',
+  unknown: 'unknown',
+} as const;
+
+export type ProductOfferLocalPriceStatus = typeof ProductOfferLocalPriceStatus[keyof typeof ProductOfferLocalPriceStatus];
+
+
+export const ProductOfferLocalPriceStatus = {
+  provider_listing_only: 'provider_listing_only',
+  local_price_verified: 'local_price_verified',
 } as const;
 
 export interface ProductOffer {
@@ -229,8 +280,12 @@ export interface ProductOffer {
   packageQuantity: number | null;
   /** @nullable */
   packageUnit: string | null;
+  packageType: ProductOfferPackageType;
   /** @nullable */
   calculatedUnitPrice: string | null;
+  /** @nullable */
+  currencyCode: ProductOfferCurrencyCode;
+  currencyConfirmed: boolean;
   providerDetails: string[];
   /** @nullable */
   availability: string | null;
@@ -238,10 +293,38 @@ export interface ProductOffer {
   productUrl: string | null;
   /** @nullable */
   productUrlType: ProductOfferProductUrlType;
+  localAvailabilityStatus: ProductOfferLocalAvailabilityStatus;
+  localStorePresence: ProductOfferLocalStorePresence;
+  /** @nullable */
+  localCoverageSource: string | null;
+  /** @nullable */
+  localCoverageCheckedAt: string | null;
+  localPriceStatus: ProductOfferLocalPriceStatus;
+  eligibleForLocalPriceRanking: boolean;
+}
+
+export interface ProductOfferSearchInput {
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  city: string;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  province: string;
+  /**
+     * @nullable
+     * @pattern ^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$
+     */
+  postalCode?: string | null;
 }
 
 export interface ProductOfferSearch {
   query: string;
+  location: string;
+  postalCodeUsed: boolean;
   searchedAt: string;
   /**
      * @minimum 0

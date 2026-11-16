@@ -288,6 +288,21 @@ export const SearchProductOffersParams = zod.object({
   "itemId": zod.coerce.string().uuid()
 })
 
+export const searchProductOffersBodyCityMin = 2;
+export const searchProductOffersBodyCityMax = 60;
+
+export const searchProductOffersBodyProvinceMin = 2;
+export const searchProductOffersBodyProvinceMax = 40;
+
+export const searchProductOffersBodyPostalCodeRegExp = new RegExp('^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$');
+
+
+export const SearchProductOffersBody = zod.object({
+  "city": zod.string().min(searchProductOffersBodyCityMin).max(searchProductOffersBodyCityMax),
+  "province": zod.string().min(searchProductOffersBodyProvinceMin).max(searchProductOffersBodyProvinceMax),
+  "postalCode": zod.string().regex(searchProductOffersBodyPostalCodeRegExp).nullish()
+})
+
 export const searchProductOffersResponseSearchesRemainingThisMonthMin = 0;
 export const searchProductOffersResponseSearchesRemainingThisMonthMax = 100;
 
@@ -297,6 +312,8 @@ export const searchProductOffersResponseOffersItemPackageQuantityExclusiveMin = 
 
 export const SearchProductOffersResponse = zod.object({
   "query": zod.string(),
+  "location": zod.string(),
+  "postalCodeUsed": zod.boolean(),
   "searchedAt": zod.coerce.date(),
   "searchesRemainingThisMonth": zod.number().int().min(searchProductOffersResponseSearchesRemainingThisMonthMin).max(searchProductOffersResponseSearchesRemainingThisMonthMax),
   "offers": zod.array(zod.object({
@@ -307,11 +324,20 @@ export const SearchProductOffersResponse = zod.object({
   "packDetails": zod.string().nullable(),
   "packageQuantity": zod.number().gt(searchProductOffersResponseOffersItemPackageQuantityExclusiveMin).nullable(),
   "packageUnit": zod.string().nullable(),
+  "packageType": zod.enum(['pack', 'case', 'unknown']),
   "calculatedUnitPrice": zod.string().nullable(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
+  "currencyConfirmed": zod.boolean(),
   "providerDetails": zod.array(zod.string()),
   "availability": zod.string().nullable(),
   "productUrl": zod.string().url().nullable(),
-  "productUrlType": zod.union([zod.literal('google_shopping'),zod.literal('retailer'),zod.literal(null)]).nullable()
+  "productUrlType": zod.union([zod.literal('google_shopping'),zod.literal('retailer'),zod.literal(null)]).nullable(),
+  "localAvailabilityStatus": zod.enum(['pickup_verified', 'delivery_verified', 'local_store_availability_unverified', 'online_delivery_unverified', 'not_available_locally', 'coverage_unknown']),
+  "localStorePresence": zod.enum(['confirmed', 'not_listed', 'unknown']),
+  "localCoverageSource": zod.string().url().nullable(),
+  "localCoverageCheckedAt": zod.coerce.date().nullable(),
+  "localPriceStatus": zod.enum(['provider_listing_only', 'local_price_verified']),
+  "eligibleForLocalPriceRanking": zod.boolean()
 }))
 })
 

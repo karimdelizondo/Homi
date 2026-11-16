@@ -1,10 +1,12 @@
 # M3 product discovery — SerpApi
 
-**Status:** Product discovery is the only active M3 work. Homi now builds
-specific Canada-focused queries, filters unrelated/incomplete results, and
-shows provider-listed prices and retailers with honest package/unit pricing.
-The previous Light result was irrelevant; no further live search has run. One
-controlled standard Google Shopping search is waiting for owner approval.
+**Status:** SerpApi retrieval and relevance filtering work, but location-aware
+product discovery is **not complete**. Google Shopping's Calgary search origin
+does not verify a retailer's Calgary footprint, product stock, pickup or
+delivery eligibility, local checkout price, or currency. Homi now separates
+officially confirmed local-store presence from unverified product fulfillment
+and disables local price ranking until product-specific local price and CAD
+evidence are available.
 
 ## Scope delivered
 
@@ -12,20 +14,29 @@ controlled standard Google Shopping search is waiting for owner approval.
 - The authenticated API verifies household membership and reads only the
   selected inventory item's name and unit before making a search.
 - Searches use SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
-  Calgary location. Known household staples get specific queries; toilet
-  paper uses `toilet tissue 12 pack 2 ply bathroom Canada`. One click makes at
-  most one provider request; there is no automatic retry.
+  a user-selected city/province. An optional postal code is sent as a search
+  localization hint but does not check product availability or delivery. Known
+  household staples get specific queries; toilet paper uses
+  `toilet tissue 12 pack 2 ply bathroom Canada`. One click makes at most one
+  provider request; there is no automatic retry.
 - Results must have a product title, retailer, provider-listed price, and HTTPS
   product link. The relevance filter rejects holders, dispensers, empty rolls,
   cardboard tubes, and craft materials (including the previously observed
-  French-language result). Incomplete or unrelated results are omitted.
+  French-language result). Relevant offers with ambiguous package counts can
+  still display, but receive no unit price or local price rank.
 - The UI labels the listing price separately from a calculated per-unit price.
-  Homi calculates a unit price only when the provider listing states a
-  countable package quantity and a numeric extracted price. Otherwise the
-  package/unit price remains unavailable. Currency is not inferred.
+  Roll counts are accepted only when the listing explicitly states rolls;
+  pack/case counts are separate and never treated as roll counts. Homi
+  calculates a unit price only with an explicit comparable-unit count and
+  numeric provider price. Currency is labeled only when the provider explicitly
+  supplies a code/symbol; a bare `$` is not assumed to be CAD.
 - Direct retailer links are used when supplied; otherwise the link is labeled
   as a Google Shopping product page. Provider-supplied name, retailer, price,
   quantity and links remain unverified for current stock and final checkout.
+- Official Calgary store locators are used only to confirm that a retailer has
+  a local store. Current stock, local price, pickup, and delivery remain
+  unverified without product-specific retailer evidence. Unknown cities are
+  never treated as local coverage.
 - Gemini recommendation cards can open the offer dialog for the same inventory
   item and show the suggested restock amount. A roommate must still click Search;
   displaying an AI recommendation does not make a SerpApi request.
@@ -153,11 +164,13 @@ checkout pricing as verified. The live provider response and offline test do
 not prove the listing pages remain reachable or that the retailer will honor
 the displayed price.
 
-The owner approved one final verification request after the parser correction.
-It returned HTTP 200, six offers, and 94 searches remaining this month. All six
-were relevant toilet-tissue listings with a provider-listed retailer, package
-price, explicit roll quantity, calculated per-roll price, and an HTTPS Google
-Shopping listing URL:
+The owner approved one final verification request after the first quantity
+correction. It returned HTTP 200, six offers, and 94 searches remaining that
+month. A later review found two additional interpretation limits: the title
+“12 Pack” is not proof of 12 rolls, and a bare `$` is not provider-confirmed
+CAD. The table below records the provider's original values; under the current
+parser, only explicit roll counts receive a per-roll calculation, and none of
+these bare-dollar prices is labeled CAD:
 
 | Retailer | Provider listing | Package price | Rolls | Calculated per roll |
 |---|---|---:|---:|---:|
@@ -168,15 +181,68 @@ Shopping listing URL:
 | Staples Canada | DuraPlus bathroom tissue, 12 pack | $47.99 | 12 | $4.00 |
 | Walmart.ca | Cashmere double tissue, 24 rolls | $49.99 | 24 | $2.08 |
 
-The corrected live response no longer produced the erroneous 363-roll value
-from “363 Sheets.” The separate ambiguous “Triple Roll 363 Sheets” result
-from the first response was absent from this final response; the regression
-test confirms that such a title cannot receive a calculated roll price unless
-an explicit roll or pack count is present. No automatic retries were made.
+The response no longer produced the erroneous 363-roll value from “363
+Sheets.” The separate ambiguous “Triple Roll 363 Sheets” result was absent
+from the second response; tests now ensure that sheets and ambiguous pack
+counts do not become roll quantities. No automatic retries were made.
 Retailer availability was absent from all six provider records, and the
-Google Shopping links were not opened independently, so neither live stock
-nor destination-page reachability is claimed as verified. No inventory,
-household membership, purchase, or payment data was changed.
+Google Shopping links were not opened independently. Neither stock nor
+destination-page reachability is claimed as verified. No inventory, household
+membership, purchase, or payment data was changed.
+
+## Geographic coverage correction — 2026-11-16
+
+The owner identified that Food Basics' $6.99 listing must not be treated as a
+Calgary offer. A Google Shopping `location` parameter affects the search origin
+but does not prove that a merchant has a local store or can deliver a specific
+item to a postal code. SerpApi documents listing fields such as `source`,
+`price`, `delivery`, and `extensions`, but does not provide a reliable
+product-specific local store, pickup, delivery-eligibility, or currency-code
+field for these results.
+
+No new SerpApi request was made for this correction. Existing saved offer
+records are used for the offline tests. Official retailer locators checked on
+2026-11-16 show:
+
+- Walmart lists Calgary stores:
+  https://www.walmart.ca/en/stores-near-me/calgary-alberta-5726
+- RONA lists Calgary stores:
+  https://www.rona.ca/en/store/alberta/calgary/rona-calgary-bowness-66120
+- Staples lists Calgary stores:
+  https://stores.staples.ca/ab/calgary
+- Food Basics' official store finder lists Ontario as its available province
+  and no Calgary store:
+  https://www.foodbasics.ca/find-shopping-store
+
+The application attaches these locator sources to store-coverage status, not
+to item stock or price. Walmart, RONA, and Staples offers are labeled
+“Calgary store found; item availability unverified.” Food Basics is labeled
+“Online offer; Calgary delivery unverified” and is excluded from local
+comparison. Amazon and unknown merchants are likewise excluded unless
+delivery eligibility can be verified. Coverage data expires after 90 days;
+unsupported cities and stale records become `coverage_unknown`.
+
+The offer UI now separates local-store candidates from other online listings
+and reports when no offer qualifies for a local price ranking. Current
+provider offers all remain ineligible because there is no item-specific
+pickup/delivery confirmation plus a verified local price and explicit CAD
+currency. A bare `$` is displayed as provider text with currency unconfirmed.
+The app does not call any offer “cheapest locally.”
+
+Package parsing distinguishes a pack/case from its contents. `12 Pack` is
+recorded as package format only; it is not converted to 12 rolls. Counts and
+unit prices require explicit comparable units (for toilet paper, rolls).
+`363 Sheets` cannot become a roll count. Saved-result tests cover Food Basics
+exclusion, local store presence, unknown cities, stale coverage, provider
+availability text, ambiguous currency, packs/cases, and explicit roll counts.
+
+The search form lets a household member enter city and province/territory and
+optionally a Canadian postal code. The postal code is sent to SerpApi only as a
+search-location hint; Homi does not save it. This improves search localization
+but does **not** verify item-level fulfillment. Exact pickup/delivery
+verification and local price ranking remain blocked on a retailer or
+availability-data source that provides product-specific fulfillment,
+applicable local price, and explicit currency.
 
 ## Safety and remaining M3 scope
 

@@ -8,11 +8,26 @@ export type ProductOfferResult = {
   packDetails: string | null;
   packageQuantity: number | null;
   packageUnit: string | null;
+  packageType: "pack" | "case" | "unknown";
   calculatedUnitPrice: string | null;
+  currencyCode: "CAD" | "USD" | "EUR" | "GBP" | null;
+  currencyConfirmed: boolean;
   providerDetails: string[];
   availability: string | null;
   productUrl: string | null;
   productUrlType: "google_shopping" | "retailer" | null;
+  localAvailabilityStatus:
+    | "pickup_verified"
+    | "delivery_verified"
+    | "local_store_availability_unverified"
+    | "online_delivery_unverified"
+    | "not_available_locally"
+    | "coverage_unknown";
+  localStorePresence: "confirmed" | "not_listed" | "unknown";
+  localCoverageSource: string | null;
+  localCoverageCheckedAt: string | null;
+  localPriceStatus: "provider_listing_only" | "local_price_verified";
+  eligibleForLocalPriceRanking: boolean;
 };
 
 export type SerpApiShoppingEngine = "google_shopping" | "google_shopping_light";
@@ -135,18 +150,32 @@ function packageQuantity(
   // (for example, "363 sheets" for a triple roll). Only accept count units
   // that match the household item being compared.
   const countUnits = category === "toilet_paper"
-    ? "(?:rolls?|rouleaux|count|ct|pieces?|pcs?)"
+    ? "(?:rolls?|rouleaux)"
     : category === "paper_towels"
-      ? "(?:rolls?|count|ct|pieces?|pcs?)"
+      ? "(?:rolls?)"
       : category === "trash_bags"
-        ? "(?:bags?|count|ct|pieces?|pcs?)"
+        ? "(?:bags?)"
         : normalizedUnit === "sheet"
-          ? "(?:sheets?|count|ct|pieces?|pcs?)"
+          ? "(?:sheets?)"
           : normalizedUnit === "roll"
-            ? "(?:rolls?|count|ct|pieces?|pcs?)"
+            ? "(?:rolls?)"
             : normalizedUnit === "bag"
-              ? "(?:bags?|count|ct|pieces?|pcs?)"
-              : "(?:count|ct|pieces?|pcs?)";
+              ? "(?:bags?)"
+              : "(?:units?)";
+
+  if (category === "toilet_paper") {
+    const casePacks = text.match(/\b(\d+(?:[.,]\d+)?)\s*(?:cases?|cartons?)\s*(?:of\s*)?(\d+(?:[.,]\d+)?)\s*(?:packs?)\s*(?:of\s*)?(\d+(?:[.,]\d+)?)\s*rolls?\b/i);
+    if (casePacks) {
+      const quantity = casePacks.slice(1).reduce((total, value) => total * Number(value.replace(",", ".")), 1);
+      if (Number.isFinite(quantity) && quantity > 0) return { quantity, unit: "rolls" };
+    }
+    const multiPack = text.match(/\b(\d+(?:[.,]\d+)?)\s*(?:packs?|cases?|cartons?)\s*(?:of\s*)?(\d+(?:[.,]\d+)?)\s*rolls?\b/i);
+    if (multiPack) {
+      const quantity = Number(multiPack[1].replace(",", ".")) * Number(multiPack[2].replace(",", "."));
+      if (Number.isFinite(quantity) && quantity > 0) return { quantity, unit: "rolls" };
+    }
+  }
+
   const multiCount = text.match(new RegExp(
     `\\b(\\d+(?:[.,]\\d+)?)\\s*(?:x|×)\\s*(\\d+(?:[.,]\\d+)?)\\s*${countUnits}\\b`, "i",
   ));
@@ -163,11 +192,21 @@ function packageQuantity(
     if (Number.isFinite(quantity) && quantity > 0) return { quantity, unit: unitName };
   }
 
-  if (category === "toilet_paper") {
-    const packCount = text.match(/\b(?:(\d+(?:[.,]\d+)?)\s*(?:-\s*)?(?:pack|pk)|(?:pack|pk)\s*(?:of|de)\s*(\d+(?:[.,]\d+)?))\b/i);
-    const count = Number((packCount?.[1] ?? packCount?.[2] ?? "").replace(",", "."));
-    if (Number.isFinite(count) && count > 0) return { quantity: count, unit: "rolls" };
-  }
+  return null;
+}
+
+function packageType(text: string): "pack" | "case" | "unknown" {
+  if (/\b(?:case|cases|carton|cartons|case\s+pack)\b/i.test(text)) return "case";
+  if (/\b(?:multi[\s-]?pack|packs?|pk)\b/i.test(text)) return "pack";
+  return "unknown";
+}
+
+function explicitCurrency(value: string | null): "CAD" | "USD" | "EUR" | "GBP" | null {
+  if (!value) return null;
+  if (/\bCAD\b|CA\$|C\$/i.test(value)) return "CAD";
+  if (/\bUSD\b|US\$/i.test(value)) return "USD";
+  if (/\bEUR\b|€/.test(value)) return "EUR";
+  if (/\bGBP\b|£/.test(value)) return "GBP";
   return null;
 }
 
@@ -203,10 +242,12 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       result.unit_pricing_measure,
     ].map(value => providerText(value, 100)).find(Boolean) ?? null;
     const quantityInfo = packageQuantity([sizeDetails, title].filter(Boolean).join(" "), itemName, itemUnit);
+    const packageTypeValue = packageType([sizeDetails, title].filter(Boolean).join(" "));
     const link = productLink(result);
     const listedPrice = providerText(result.price, 100) ??
       (typeof result.extracted_price === "number" && Number.isFinite(result.extracted_price)
         ? String(result.extracted_price) : null);
+    const currencyCode = explicitCurrency(listedPrice);
     const providerDetails = [
       providerText(result.delivery),
       providerText(result.snippet),
@@ -221,11 +262,20 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       packDetails: sizeDetails ?? (quantityInfo ? `${quantityInfo.quantity} ${quantityInfo.unit}` : null),
       packageQuantity: quantityInfo?.quantity ?? null,
       packageUnit: quantityInfo?.unit ?? null,
+      packageType: packageTypeValue,
       calculatedUnitPrice: calculatedUnitPrice(listedPrice, result.extracted_price, quantityInfo?.quantity ?? null),
+      currencyCode,
+      currencyConfirmed: currencyCode !== null,
       providerDetails,
       availability: providerText(result.availability ?? result.stock_status, 160),
       productUrl: link.url,
       productUrlType: link.type,
+      localAvailabilityStatus: "coverage_unknown",
+      localStorePresence: "unknown",
+      localCoverageSource: null,
+      localCoverageCheckedAt: null,
+      localPriceStatus: "provider_listing_only",
+      eligibleForLocalPriceRanking: false,
     });
   }
   return offers;
@@ -249,8 +299,7 @@ export function filterRelevantOffers(
     if (category === "toilet_paper") {
       return TOILET_PAPER_TITLE.test(title) &&
         !TOILET_PAPER_ACCESSORY.test(title) &&
-        !CARDBOARD_TUBE.test(title) &&
-        Boolean(offer.packageQuantity && offer.packageUnit);
+        !CARDBOARD_TUBE.test(title);
     }
 
     if (category === "paper_towels") {
@@ -277,6 +326,7 @@ export function buildSerpApiSearchUrl(
   query: string,
   apiKey: string,
   engine: SerpApiShoppingEngine = "google_shopping",
+  location = "Calgary, Alberta, Canada",
 ): URL {
   const url = new URL("https://serpapi.com/search.json");
   url.searchParams.set("engine", engine);
@@ -284,7 +334,7 @@ export function buildSerpApiSearchUrl(
   url.searchParams.set("google_domain", "google.ca");
   url.searchParams.set("gl", "ca");
   url.searchParams.set("hl", "en");
-  url.searchParams.set("location", "Calgary, Alberta, Canada");
+  url.searchParams.set("location", location);
   url.searchParams.set("num", "10");
   url.searchParams.set("api_key", apiKey);
   return url;
@@ -297,9 +347,10 @@ export async function searchSerpApiShopping(
     engine?: SerpApiShoppingEngine;
     itemName?: string;
     itemUnit?: string;
+    location?: string;
   } = {},
 ): Promise<ProductOfferResult[]> {
-  const url = buildSerpApiSearchUrl(query, apiKey, options.engine);
+  const url = buildSerpApiSearchUrl(query, apiKey, options.engine, options.location);
 
   let response: Response;
   try {
