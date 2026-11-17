@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { NotificationBell } from '@/components/notification-bell';
+import { ProfileSettingsMenu } from '@/components/profile-settings-menu';
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: Gauge },
@@ -65,7 +66,7 @@ function AppShell({ children }: { children: ReactNode }) {
               const active = loc === n.href;
               return (
                 <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined}
-                  className={cn('relative rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200', active ? 'bg-secondary text-primary' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
+                  className={cn('relative rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
                   {n.label}
                 </Link>
               );
@@ -80,20 +81,21 @@ function AppShell({ children }: { children: ReactNode }) {
                 </SelectContent>
               </Select>
             ) : (
-              <span data-testid="text-household-name" className="hidden max-w-[180px] truncate rounded-full bg-secondary/75 px-3.5 py-2 text-xs font-semibold text-primary sm:inline">{current?.name}</span>
+              <span data-testid="text-household-name" className="hidden max-w-[180px] truncate rounded-full bg-secondary/75 px-3.5 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{current?.name}</span>
             )}
             <NotificationBell householdId={current?.id ?? ''} />
             <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground xl:inline">{name}</span>
+            <ProfileSettingsMenu name={name} />
             <Button data-testid="button-signout" variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-primary" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
       <main key={current?.id} className="mx-auto max-w-6xl px-4 py-7 sm:px-6 md:px-8 md:py-10">{children}</main>
-      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(151_36%_18%/.45)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(var(--primary)/.45)] backdrop-blur-xl md:hidden">
         {NAV.map((n) => {
           const active = loc === n.href;
           return (
-            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition-colors sm:text-[11px]', active ? 'bg-secondary text-primary' : 'text-muted-foreground hover:bg-secondary/60')}>
+            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition-colors sm:text-[11px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
               <n.icon className="h-4 w-4" />{n.label}
             </Link>
           );

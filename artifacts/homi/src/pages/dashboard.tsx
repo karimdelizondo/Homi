@@ -22,7 +22,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHead eyebrow={`${greet} at ${current?.name ?? 'home'}`} title="How’s the shelf?">
-        <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
+        <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary hover:text-secondary-foreground"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
       {sum.isLoading ? <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
         : sum.error ? <ErrorPanel error={sum.error} onRetry={() => void sum.refetch()} />

@@ -16,9 +16,9 @@ export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[]
   const attention = (items ?? []).filter((i) => health(i) !== 'ok').slice(0, 5);
   return (
     <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-      <div className="chinook-sky rise relative overflow-hidden rounded-[2rem] p-6 text-[hsl(42_45%_97%)] shadow-[0_18px_50px_-30px_hsl(151_36%_18%/.45)] md:p-9">
+      <div className="chinook-sky rise relative overflow-hidden rounded-[2rem] p-6 text-primary-foreground shadow-[0_18px_50px_-30px_hsl(var(--primary)/.45)] md:p-9">
         <svg className="absolute inset-x-0 bottom-0 w-full opacity-30" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 60 L60 22 L95 40 L150 8 L210 44 L260 18 L320 46 L370 24 L400 38 L400 60Z" fill="hsl(151 38% 18%)" />
+          <path d="M0 60 L60 22 L95 40 L150 8 L210 44 L260 18 L320 46 L370 24 L400 38 L400 60Z" fill="hsl(var(--primary) / .62)" />
         </svg>
         <p className="font-mono text-[11px] uppercase tracking-[0.22em] opacity-75">Stock health</p>
         <div className="mt-3 flex items-end gap-3">
@@ -38,7 +38,7 @@ export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[]
       <div className="rise rounded-[2rem] border border-card-border bg-card p-6 md:p-7" style={{ animationDelay: '80ms' }}>
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-xl font-semibold">Needs a hand</h3>
-          <span className="rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">{attention.length ? `${attention.length} to check` : 'All set'}</span>
+          <span className="rounded-full bg-secondary px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-secondary-foreground">{attention.length ? `${attention.length} to check` : 'All set'}</span>
         </div>
         {attention.length === 0 ? (
           <p className="mt-5 rounded-2xl bg-secondary/65 px-4 py-5 text-sm leading-relaxed text-muted-foreground">Nothing low right now. Nice work, house.</p>
@@ -87,7 +87,7 @@ export function MemberList({ members }: { members: Member[] }) {
     <ul className="divide-y divide-border">
       {members.map((m) => (
         <li key={m.userId} data-testid={`row-member-${m.userId}`} className="flex items-center gap-3 py-3">
-          <Avatar className="h-10 w-10"><AvatarFallback className="bg-secondary font-semibold text-primary">{initials(m.displayName)}</AvatarFallback></Avatar>
+          <Avatar className="h-10 w-10"><AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">{initials(m.displayName)}</AvatarFallback></Avatar>
           <div className="flex-1">
             <p className="font-medium">{m.displayName}</p>
             <p className="text-xs text-muted-foreground">Joined {new Date(m.joinedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}</p>

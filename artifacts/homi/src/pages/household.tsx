@@ -211,7 +211,7 @@ function InviteCard({ hid }: { hid: string }) {
     setCopied(what);
   };
   return (
-    <section className="rise chinook-sky rounded-3xl p-6 text-[hsl(40_50%_97%)]">
+    <section className="rise chinook-sky rounded-3xl p-6 text-primary-foreground">
       <UserPlus className="h-5 w-5 opacity-80" />
       <h2 className="font-display mt-2 text-2xl font-semibold">Invite a roommate</h2>
       <p className="mt-1 text-sm opacity-80">Each code works once and expires in 24 hours.</p>

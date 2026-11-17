@@ -110,7 +110,7 @@ export function NotificationBell({ householdId }: { householdId: string }) {
               {unreadCount === 0 ? 'You’re all caught up.' : `${unreadCount} unread`}
             </p>
           </div>
-          <span className="rounded-full bg-secondary p-2 text-primary">
+          <span className="rounded-full bg-secondary p-2 text-secondary-foreground">
             <Bell className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
@@ -137,7 +137,7 @@ export function NotificationBell({ householdId }: { householdId: string }) {
             </div>
           ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center px-5 py-9 text-center">
-              <span className="rounded-2xl bg-secondary p-3 text-primary">
+              <span className="rounded-2xl bg-secondary p-3 text-secondary-foreground">
                 <Check className="h-5 w-5" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-medium">Nothing new right now</p>

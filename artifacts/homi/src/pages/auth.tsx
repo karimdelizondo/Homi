@@ -20,7 +20,7 @@ export default function AuthPage() {
 
   return (
     <div className="grid min-h-[100dvh] lg:grid-cols-[1.1fr_1fr]">
-      <aside className="chinook-sky relative hidden overflow-hidden p-12 text-[hsl(40_50%_97%)] lg:flex lg:flex-col">
+      <aside className="chinook-sky relative hidden overflow-hidden p-12 text-primary-foreground lg:flex lg:flex-col">
         <Logo light />
         <div className="mt-auto max-w-lg">
           <p className="font-mono text-xs uppercase tracking-[0.25em] opacity-70">For 2 to 5 roommates in Calgary</p>
@@ -28,7 +28,7 @@ export default function AuthPage() {
           <p className="mt-6 text-lg opacity-85">Homi keeps the shared shelf visible. Log what you use, flag what is running low, and see who has been carrying the house.</p>
         </div>
         <svg className="absolute inset-x-0 bottom-0 w-full opacity-40" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 80 L50 34 L80 52 L140 12 L200 58 L250 26 L310 60 L360 30 L400 48 L400 80Z" fill="hsl(228 34% 14%)" />
+          <path d="M0 80 L50 34 L80 52 L140 12 L200 58 L250 26 L310 60 L360 30 L400 48 L400 80Z" fill="hsl(var(--primary) / .78)" />
         </svg>
       </aside>
       <main className="flex items-center justify-center p-6">

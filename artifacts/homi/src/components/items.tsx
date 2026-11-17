@@ -43,7 +43,7 @@ type CardProps = {
 export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, toggling, index = 0 }: CardProps) {
   const h = health(item);
   return (
-    <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(228_34%_24%/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
+    <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(var(--primary)/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{item.category}</p>
