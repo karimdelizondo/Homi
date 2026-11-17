@@ -53,7 +53,7 @@ export interface HouseholdInput {
 
 export interface InviteInput {
   /**
-     * @minLength 24
+     * @minLength 16
      * @maxLength 256
      */
   token: string;

@@ -1,7 +1,8 @@
 # Reusable household invitations
 
-**Status:** Migrations 011 and 012 are installed in Homi. Reusable short-code
-invites were live-tested with an isolated household. The five-member limit,
+**Status:** Migrations 011 and 012 are installed in Homi. Reusable 24-character
+invites were live-tested with an isolated household. Migration 013 is prepared
+but not applied; it reduces new codes to 16 characters. The five-member limit,
 expiry, revocation, and concurrent-capacity behavior remain unverified.
 
 ## Root cause
@@ -33,10 +34,15 @@ even though the household already had a five-member capacity check.
   does not change policies, table grants, household records, memberships, or
   inventory. It adds a nullable column and replaces functions only.
 - Migration `012_short_invite_codes.sql` changes new codes to 24 hexadecimal
-  characters, displayed in six four-character groups, and creates shorter
-  `/join?i=...` links. It accepts both new codes and existing 64-character
-  links, including grouped codes. It replaces invitation functions only; it
-  does not rewrite invitation rows or change RLS policies.
+  characters. It accepts both new codes and existing 64-character links,
+  including grouped codes. It replaces invitation functions only; it does not
+  rewrite invitation rows or change RLS policies.
+- Migration `013_compact_invite_links.sql` is prepared but not applied. It will
+  issue 16-character case-sensitive URL-safe codes (about 90 random bits),
+  display them in four-character groups, and issue `/j/<code>` links. It will
+  continue accepting existing 24- and 64-character codes until expiry or
+  revocation. The app accepts both current and future code formats and retains
+  support for older query-string invite links.
 
 ## Verification
 
@@ -65,10 +71,12 @@ household members, not the full five-member capacity.
   code joined a second distinct account. Both returned HTTP 200.
 - Repeating the grouped code as an existing member returned HTTP 400; the
   household remained at exactly three members and was then deleted (HTTP 204).
-- A preview check confirmed that an unauthenticated visit to the short `/join`
-  link retains the invite and shows the sign-in prompt.
+- Preview checks confirmed that unauthenticated visits to `/join` and `/j`
+  invite links retain the invite and show the sign-in prompt.
 - Legacy 64-character code acceptance was reviewed in SQL and source tests but
   has not been exercised against a live legacy invitation.
+- Migration 013 has not been installed or live-tested. Until it is applied,
+  Homi continues to issue 24-character codes.
 
 ### Still unverified
 
@@ -79,3 +87,6 @@ household members, not the full five-member capacity.
 3. Confirm an expired link is rejected.
 4. Race two isolated test users for the final slot; exactly one should join.
 5. Confirm members see the same household inventory and data.
+
+The Replit preview hostname itself cannot be shortened in app code. A custom
+domain would be needed to materially shorten that part of the invite URL.

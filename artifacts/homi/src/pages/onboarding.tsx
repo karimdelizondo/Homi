@@ -60,8 +60,8 @@ export default function Onboarding() {
           <form className="rise rounded-3xl bg-primary p-7 text-primary-foreground" style={{ animationDelay: '80ms' }} onSubmit={(e) => { e.preventDefault(); join.mutate({ data: { token: normalizeInviteCode(token) } }, { onSuccess: done }); }}>
             <span className="font-mono text-xs opacity-60">02 / join</span>
             <h2 className="font-display mt-2 text-3xl font-semibold">Join with an invite</h2>
-            <p className="mt-1 text-sm opacity-75">Paste the code a roommate shared. The same invitation can be used by multiple roommates and expires after 24 hours. Households can have up to five members.</p>
-            <Input data-testid="input-invite-token" className="mt-6 h-12 border-white/20 bg-white/10 font-mono text-sm tracking-wider text-primary-foreground placeholder:text-primary-foreground/40" value={token} onChange={(e) => setToken(e.target.value.toUpperCase())} placeholder="AB12-CD34-EF56-7890-ABCD-1234" />
+            <p className="mt-1 text-sm opacity-75">Paste the short code or open your roommate’s link. Each invite works for multiple roommates for 24 hours. Households can have up to five members.</p>
+            <Input data-testid="input-invite-token" className="mt-6 h-12 border-white/20 bg-white/10 font-mono text-sm tracking-wider text-primary-foreground placeholder:text-primary-foreground/40" value={token} onChange={(e) => setToken(e.target.value)} placeholder="aB12-Cd34-Ef56-Gh78" />
             {join.error && !isSetupError(join.error) && <p className="mt-3 text-sm text-[hsl(18_90%_75%)]">{errMsg(join.error)}</p>}
             <Button data-testid="button-join-household" type="submit" className="mt-6 h-11 rounded-full bg-accent px-6 text-accent-foreground hover:bg-accent/90" disabled={!isValidInviteCode(token) || join.isPending}>{join.isPending ? 'Joining...' : 'Join household'}</Button>
           </form>

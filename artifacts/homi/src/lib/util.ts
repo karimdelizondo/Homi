@@ -50,25 +50,34 @@ export function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'H';
 }
 export const JOIN_KEY = 'homi.joinToken';
-const inviteCodePattern = /^(?:[a-f0-9]{24}|[a-f0-9]{64})$/;
+const compactInviteCodePattern = /^[A-Za-z0-9._]{16}$/;
+const legacyInviteCodePattern = /^(?:[a-f0-9]{24}|[a-f0-9]{64})$/i;
 
 export function normalizeInviteCode(value: string) {
-  return value.trim().replace(/[\s-]/g, '').toLowerCase();
+  const compact = value.trim().replace(/[\s-]/g, '');
+  return legacyInviteCodePattern.test(compact) ? compact.toLowerCase() : compact;
 }
 
 export function isValidInviteCode(value: string) {
-  return inviteCodePattern.test(normalizeInviteCode(value));
+  const normalized = normalizeInviteCode(value);
+  return compactInviteCodePattern.test(normalized) || legacyInviteCodePattern.test(normalized);
 }
 
 export function formatInviteCode(value: string) {
   const normalized = normalizeInviteCode(value);
-  if (!/^[a-f0-9]{24}$/.test(normalized)) return value;
-  return normalized.toUpperCase().match(/.{4}/g)?.join('-') ?? value;
+  if (compactInviteCodePattern.test(normalized)) {
+    return normalized.match(/.{4}/g)?.join('-') ?? value;
+  }
+  if (/^[a-f0-9]{24}$/.test(normalized)) {
+    return normalized.toUpperCase().match(/.{4}/g)?.join('-') ?? value;
+  }
+  return value;
 }
 
 export function captureJoinToken() {
   const params = new URLSearchParams(window.location.search);
-  const t = params.get('i')?.trim() || params.get('token');
+  const pathToken = window.location.pathname.match(/(?:^|\/)j\/([A-Za-z0-9._]{16}|[a-fA-F0-9]{24})(?:\/|$)/)?.[1];
+  const t = pathToken || params.get('i')?.trim() || params.get('token');
   if (t) sessionStorage.setItem(JOIN_KEY, t);
   return t ?? sessionStorage.getItem(JOIN_KEY) ?? '';
 }

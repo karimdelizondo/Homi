@@ -61,7 +61,7 @@ export const DeleteHouseholdParams = zod.object({
 export const DeleteHouseholdResponse = zod.void()
 
 
-export const joinHouseholdBodyTokenMin = 24;
+export const joinHouseholdBodyTokenMin = 16;
 export const joinHouseholdBodyTokenMax = 256;
 
 

@@ -10,6 +10,10 @@ const shortCodeMigration = readFileSync(
   new URL("../../../supabase/migrations/012_short_invite_codes.sql", import.meta.url),
   "utf8",
 );
+const compactLinkMigration = readFileSync(
+  new URL("../../../supabase/migrations/013_compact_invite_links.sql", import.meta.url),
+  "utf8",
+);
 const routes = readFileSync(new URL("../src/routes/homi.ts", import.meta.url), "utf8");
 const supabase = readFileSync(new URL("../src/lib/supabase.ts", import.meta.url), "utf8");
 const householdPage = readFileSync(
@@ -81,8 +85,9 @@ test("active invitations can only be revoked by a household admin", () => {
 });
 
 test("invite help text describes reusable links and the 24-hour expiry", () => {
-  assert.match(householdPage, /Each person can use it until it expires in 24 hours or an admin revokes it/);
-  assert.match(onboardingPage, /same invitation can be used by multiple roommates/);
+  assert.match(householdPage, /Share this short link with up to four roommates/);
+  assert.match(householdPage, /works for 24 hours or until an admin revokes it/);
+  assert.match(onboardingPage, /Each invite works for multiple roommates for 24 hours/);
 });
 
 test("short invite codes remain readable and accept existing long links", () => {
@@ -99,14 +104,37 @@ test("short invite codes remain readable and accept existing long links", () => 
   assert.match(joinBody, /\[a-f0-9\]\{64\}/i, "existing long codes remain accepted");
   assert.match(joinBody, /regexp_replace[\s\S]*?\[\[:space:\]\]/i);
   assert.match(shortCodeMigration, /sha256[\s\S]*?v_token/i);
-  assert.match(householdPage, /join\?i=/);
+  assert.match(householdPage, /BASE_URL\}j\/\$\{encodeURIComponent\(invite\.token\)\}/);
   assert.match(householdPage, /formatInviteCode\(invite\.token\)/);
   assert.match(onboardingPage, /normalizeInviteCode\(token\)/);
   assert.match(onboardingPage, /isValidInviteCode\(token\)/);
   assert.match(util, /params\.get\('i'\)[\s\S]*?params\.get\('token'\)/);
   assert.match(app, /function OnboardingEntry\(\)[\s\S]*?captureJoinToken\(\)[\s\S]*?<RequireAuth needsHousehold=\{false\}>/);
   assert.match(app, /path="\/join" component=\{OnboardingEntry\}/);
-  assert.match(apiSpec, /token: \{ type: string, minLength: 24, maxLength: 256 \}/);
+  assert.match(apiSpec, /token: \{ type: string, minLength: 16, maxLength: 256 \}/);
+});
+
+test("compact invite links preserve code entropy and accept existing invitations", () => {
+  const createBody = compactLinkMigration.match(
+    /create or replace function public\.homi_create_invite\(p_household_id uuid\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
+  )?.[1];
+  const joinBody = compactLinkMigration.match(
+    /create or replace function public\.homi_join_household\(p_token text\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
+  )?.[1];
+  assert.ok(createBody);
+  assert.ok(joinBody);
+  assert.match(createBody, /substr[\s\S]*?uuid_send[\s\S]*?1,\s*12[\s\S]*?base64/i);
+  assert.match(createBody, /translate[\s\S]*?'\+\/'[\s\S]*?'\._'/i);
+  assert.match(joinBody, /\[A-Za-z0-9\._\]\{16\}/);
+  assert.match(joinBody, /\[a-fA-F0-9\]\{24\}/);
+  assert.match(joinBody, /\[a-fA-F0-9\]\{64\}/);
+  assert.match(householdPage, /BASE_URL\}j\/\$\{encodeURIComponent\(invite\.token\)\}/);
+  assert.match(app, /path="\/j\/:inviteCode"/);
+  assert.match(util, /pathToken = window\.location\.pathname\.match/);
+  assert.match(util, /\[A-Za-z0-9\._\]\{16\}\|\[a-fA-F0-9\]\{24\}/);
+  assert.match(apiSpec, /token: \{ type: string, minLength: 16, maxLength: 256 \}/);
+  assert.match(compactLinkMigration, /revoke all on function public\.homi_join_household\(text\)/i);
+  assert.match(compactLinkMigration, /grant execute on function public\.homi_join_household\(text\) to authenticated/i);
 });
 
 test("migration preserves existing rows and does not weaken RLS", () => {
@@ -117,4 +145,6 @@ test("migration preserves existing rows and does not weaken RLS", () => {
   assert.doesNotMatch(migration, /alter table public\.household_invites[^;]*disable row level security/i);
   assert.doesNotMatch(shortCodeMigration, /\b(delete|truncate|drop)\s+(from|table|public\.)/i);
   assert.doesNotMatch(shortCodeMigration, /disable row level security/i);
+  assert.doesNotMatch(compactLinkMigration, /\b(delete|truncate|drop)\s+(from|table|public\.)/i);
+  assert.doesNotMatch(compactLinkMigration, /disable row level security/i);
 });

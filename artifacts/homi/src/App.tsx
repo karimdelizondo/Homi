@@ -30,6 +30,7 @@ function Router() {
         <Route path="/" component={AuthPage} />
         <Route path="/demo" component={Demo} />
         <Route path="/join" component={OnboardingEntry} />
+        <Route path="/j/:inviteCode" component={OnboardingEntry} />
         <Route path="/onboarding" component={OnboardingEntry} />
         <Route path="/dashboard">{() => <RequireAuth><Dashboard /></RequireAuth>}</Route>
         <Route path="/inventory">{() => <RequireAuth><Inventory /></RequireAuth>}</Route>

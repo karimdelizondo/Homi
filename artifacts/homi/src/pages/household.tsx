@@ -208,7 +208,7 @@ function InviteCard({ hid }: { hid: string }) {
     const timer = setTimeout(() => setCopied(null), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  const link = invite ? `${window.location.origin}${import.meta.env.BASE_URL}join?i=${encodeURIComponent(invite.token)}` : '';
+  const link = invite ? `${window.location.origin}${import.meta.env.BASE_URL}j/${encodeURIComponent(invite.token)}` : '';
   const copy = async (what: 'code' | 'link') => {
     if (!invite) return;
     await navigator.clipboard.writeText(what === 'code' ? formatInviteCode(invite.token) : link);
@@ -218,10 +218,11 @@ function InviteCard({ hid }: { hid: string }) {
     <section className="rise chinook-sky rounded-3xl p-6 text-primary-foreground">
       <UserPlus className="h-5 w-5 opacity-80" />
       <h2 className="font-display mt-2 text-2xl font-semibold">Invite a roommate</h2>
-      <p className="mt-1 text-sm opacity-80">Share one link with up to four roommates. Each person can use it until it expires in 24 hours or an admin revokes it.</p>
+       <p className="mt-1 text-sm opacity-80">Share this short link with up to four roommates. It works for 24 hours or until an admin revokes it.</p>
       {invite && (
         <div className="mt-4 rounded-2xl bg-black/20 p-3">
           <p data-testid="text-invite-token" className="font-mono text-sm tracking-wider">{formatInviteCode(invite.token)}</p>
+          <p className="mt-1 text-xs opacity-70">Code is case-sensitive. Sharing the link is easiest.</p>
           <p className="mt-2 text-xs opacity-70">Expires {new Date(invite.expiresAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p>
           <div className="mt-3 flex gap-2">
             <Button data-testid="button-copy-code" size="sm" variant="secondary" className="rounded-full" onClick={() => void copy('code')}>{copied === 'code' ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}Code</Button>
