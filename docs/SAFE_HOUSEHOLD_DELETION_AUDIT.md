@@ -24,9 +24,11 @@ counters are not household-owned and are intentionally preserved.
 The live database also contained `public.homi_delete_household(uuid)`, a
 privileged owner/admin function missing from the checked-in migration history.
 Its fail-closed guard would reject the current M3/M4 relationships before its
-delete statements. It was not called. The local notification migration file is
-empty, so the live catalog export—not that file—was used to establish the
-deletion scope. The old function also mentions optional `agent_runs` and
+delete statements. It was not called. At the time of this audit, the local
+notification migration file was empty, so the live catalog export—not that
+file—was used to establish the deletion scope. The original notification SQL
+has since been restored from Git history without changing its contents. The old
+function also mentions optional `agent_runs` and
 `restock_requests` tables. The replacement migration stops if either still
 exists, because their scope was not present in the live catalog export.
 
