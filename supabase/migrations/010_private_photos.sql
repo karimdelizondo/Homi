@@ -48,6 +48,38 @@ begin
 
   if exists (
     select 1
+      from pg_catalog.pg_class as relation
+     where relation.oid in ('public.profiles'::regclass, 'public.households'::regclass)
+       and not relation.relrowsecurity
+  ) then
+    raise exception 'Photo migration stopped: row-level security is not enabled on profiles and households.'
+      using errcode = '55000';
+  end if;
+
+  if exists (
+    select 1
+      from pg_catalog.pg_policies
+     where schemaname = 'public'
+       and tablename in ('profiles', 'households')
+       and cmd in ('UPDATE', 'ALL')
+  ) then
+    raise exception 'Photo migration stopped: an UPDATE-capable policy exists on profiles or households. Review it before continuing.'
+      using errcode = '55000';
+  end if;
+
+  -- The photo path is added below. Reject table-level UPDATE grants now:
+  -- they would apply to the new column too. Homi writes these records through
+  -- checked RPCs; no direct-table write path is part of the current design.
+  if has_table_privilege('anon', 'public.profiles', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.profiles', 'UPDATE')
+     or has_table_privilege('anon', 'public.households', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.households', 'UPDATE') then
+    raise exception 'Photo migration stopped: direct UPDATE privileges exist on profiles or households. Review them before continuing.'
+      using errcode = '55000';
+  end if;
+
+  if exists (
+    select 1
       from pg_catalog.pg_attribute
      where attrelid = 'public.profiles'::regclass
        and attname = 'photo_path'
@@ -105,7 +137,7 @@ insert into storage.buckets (
 -- The existing helper checks the signed-in user's admin membership for the
 -- supplied household. RLS policies need EXECUTE permission to call it.
 revoke all on function homi_private.is_admin(uuid)
-  from public, anon, authenticated, service_role;
+  from public, anon;
 grant execute on function homi_private.is_admin(uuid) to authenticated;
 
 -- The household deletion RPC removes its database rows atomically. This
