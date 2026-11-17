@@ -6,9 +6,8 @@ import { getListHouseholdsQueryKey, getListMembersQueryKey } from '@workspace/ap
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
-import { usePrivatePhotoUrl } from '@/lib/photo-queries';
+import { useOwnProfilePhotoPath, useOwnProfilePhotoUrl, usePrivatePhotoUrl } from '@/lib/photo-queries';
 import { PHOTO_ACCEPT, PHOTO_MAX_BYTES, preparePhotoFile, removePhoto, uploadPhoto, validatePhotoFile } from '@/lib/photo-storage';
-import { useOwnProfilePhotoPath } from '@/lib/photo-queries';
 import { initials, errMsg } from '@/lib/util';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -104,8 +103,11 @@ function HouseholdPhotoActions({ household, openEditor }: { household: Household
 }
 
 export function ProfilePhotoManager({ name, userId }: { name: string; userId: string | null }) {
-  const ownPhoto = useOwnProfilePhotoPath().data ?? null;
-  const imageUrl = usePrivatePhotoUrl(ownPhoto);
+  const photoPathQuery = useOwnProfilePhotoPath();
+  const ownPhoto = photoPathQuery.data ?? null;
+  const imageQuery = useOwnProfilePhotoUrl(ownPhoto);
+  const imageUrl = imageQuery.data ?? null;
+  const loadError = photoPathQuery.error ?? imageQuery.error;
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -122,7 +124,9 @@ export function ProfilePhotoManager({ name, userId }: { name: string; userId: st
         </Avatar>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">Your profile photo</span>
-          <span className="block text-xs text-muted-foreground">{ownPhoto ? 'Change or remove photo' : 'Add a photo'}</span>
+          {loadError
+            ? <span role="status" className="block text-xs text-destructive">{errMsg(loadError)}</span>
+            : <span className="block text-xs text-muted-foreground">{ownPhoto ? 'Change or remove photo' : 'Add a photo'}</span>}
         </span>
         <Camera className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-y-[-1px]" />
       </button>
@@ -287,7 +291,12 @@ function PhotoEditorDialog({
                   aria-label={`Choose ${owner?.kind ?? 'profile'} photo`}
                   className="sr-only"
                   disabled={pending}
-                  onChange={(event) => void selectFile(event.currentTarget.files?.[0])}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const selected = input.files?.[0];
+                    input.value = '';
+                    void selectFile(selected);
+                  }}
                 />
                 <ImagePlus className="mr-2 h-4 w-4" />Choose photo
               </label>

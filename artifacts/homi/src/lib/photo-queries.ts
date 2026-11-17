@@ -36,9 +36,40 @@ export function useOwnProfilePhotoPath() {
         .select('photo_path')
         .eq('id', userId)
         .maybeSingle();
-      if (error && ['42703', 'PGRST204'].includes(error.code ?? '')) return null;
-      if (error) throw new Error('Could not load your profile photo.');
+      if (error && ['42703', 'PGRST204'].includes(error.code ?? '')) {
+        throw new Error(`Profile photo support is missing from the connected Supabase project (${error.code}).`);
+      }
+      if (error) {
+        console.error('[Homi photo] profile path read failed', { code: error.code ?? null });
+        throw new Error(`Could not load your profile photo${error.code ? ` (${error.code})` : ''}.`);
+      }
       return (data?.photo_path as string | null | undefined) ?? null;
+    },
+  });
+}
+
+export function useOwnProfilePhotoUrl(photoPath: string | null | undefined) {
+  const { client } = useAuth();
+  return useQuery({
+    queryKey: ['homi-own-profile-photo-url', photoPath],
+    enabled: !!client && !!photoPath,
+    staleTime: 10 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      if (!client || !photoPath) return null;
+      const { data, error } = await client.storage.from(PHOTO_BUCKET)
+        .createSignedUrl(photoPath, PHOTO_URL_TTL_SECONDS);
+      if (error) {
+        const status = error.statusCode ?? null;
+        console.error('[Homi photo] profile signed URL request failed', {
+          code: error.name ?? null,
+          status,
+        });
+        const diagnostic = status ? ` HTTP ${status}` : error.name ? ` (${error.name})` : '';
+        throw new Error(`Your profile photo is saved, but its private image could not be loaded${diagnostic}.`);
+      }
+      return data.signedUrl;
     },
   });
 }
