@@ -12,6 +12,7 @@ import {
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { invokeHouseholdDeletion } from "../lib/household-deletion";
+import { drainPhotoCleanup } from "../lib/photo-cleanup";
 import { demoHome } from "../lib/demo";
 import { buildHouseholdProductQuery, filterRelevantOffers, searchSerpApiShopping } from "../lib/serpapi";
 import { classifyRetailerCoverage } from "../lib/retailer-coverage";
@@ -51,6 +52,9 @@ function cleanItem<T extends { name: string; unit: string; quantity: number; low
   }
   return { ...input, name, unit };
 }
+function isMissingPhotoColumn(error: { code?: string } | null): boolean {
+  return error?.code === "42703" || error?.code === "PGRST204";
+}
 async function rpc(req: Request, name: string, params: object) {
   const auth = await authenticate(req);
   const { data, error } = await auth.db.rpc(name, params);
@@ -60,8 +64,17 @@ async function rpc(req: Request, name: string, params: object) {
 
 router.get("/households", async (req, res): Promise<void> => {
   const auth = await authenticate(req);
-  const { data, error } = await auth.db.from("household_members")
-    .select("role,households(id,name,currency,created_at,owner_id)").eq("user_id", auth.userId).order("joined_at");
+  let { data, error } = await auth.db.from("household_members")
+    .select("role,households(id,name,currency,created_at,owner_id,photo_path)").eq("user_id", auth.userId).order("joined_at");
+  if (isMissingPhotoColumn(error)) {
+    const fallback = await auth.db.from("household_members")
+      .select("role,households(id,name,currency,created_at,owner_id)").eq("user_id", auth.userId).order("joined_at");
+    error = fallback.error;
+    data = (fallback.data ?? []).map((row: any) => ({
+      ...row,
+      households: row.households ? { ...row.households, photo_path: null } : null,
+    })) as typeof data;
+  }
   checkDb(error);
   res.json(ListHouseholdsResponse.parse((data ?? []).map((r: any) => mapHousehold(r.households, r.role, auth.userId))));
 });
@@ -84,6 +97,10 @@ router.delete("/households/:householdId", sensitiveLimit, async (req, res): Prom
     const { error } = await auth.db.rpc(name, args);
     return { error };
   }, householdId, { HttpError, checkDb });
+  const photoCleanupComplete = await drainPhotoCleanup(auth.db);
+  if (!photoCleanupComplete) {
+    req.log.warn({ householdId }, "Household deleted; private photo cleanup remains queued for retry.");
+  }
   res.status(204).send();
 });
 router.post("/households/:householdId/invites", sensitiveLimit, async (req, res): Promise<void> => {
@@ -98,11 +115,21 @@ router.get("/households/:householdId/members", async (req, res): Promise<void> =
   const { householdId } = parse(ListMembersParams, req.params);
   const auth = await authenticate(req);
   await requireMember(auth, householdId);
-  const { data, error } = await auth.db.from("household_members")
-    .select("user_id,role,joined_at,profiles(display_name)").eq("household_id", householdId).order("joined_at");
+  let { data, error } = await auth.db.from("household_members")
+    .select("user_id,role,joined_at,profiles(display_name,photo_path)").eq("household_id", householdId).order("joined_at");
+  if (isMissingPhotoColumn(error)) {
+    const fallback = await auth.db.from("household_members")
+      .select("user_id,role,joined_at,profiles(display_name)").eq("household_id", householdId).order("joined_at");
+    error = fallback.error;
+    data = (fallback.data ?? []).map((row: any) => ({
+      ...row,
+      profiles: row.profiles ? { ...row.profiles, photo_path: null } : null,
+    })) as typeof data;
+  }
   checkDb(error);
   res.json(ListMembersResponse.parse((data ?? []).map((r: any) => ({
-    userId: r.user_id, role: r.role, displayName: r.profiles?.display_name ?? "Roommate", joinedAt: r.joined_at,
+    userId: r.user_id, role: r.role, displayName: r.profiles?.display_name ?? "Roommate",
+    joinedAt: r.joined_at, photoPath: r.profiles?.photo_path ?? null,
   }))));
 });
 router.get("/households/:householdId/summary", async (req, res): Promise<void> => {

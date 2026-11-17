@@ -7,6 +7,7 @@ import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/hom
 import { SummaryBoard, ActivityList } from '@/components/views';
 import { Button } from '@/components/ui/button';
 import { InventoryAgent } from '@/components/inventory-agent';
+import { HouseholdPhoto } from '@/components/photo-surfaces';
 
 const POLL = { refetchInterval: 20000, refetchOnWindowFocus: true } as const;
 
@@ -24,6 +25,7 @@ export default function Dashboard() {
       <PageHead eyebrow={`${greet} at ${current?.name ?? 'home'}`} title="How’s the shelf?">
         <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary hover:text-secondary-foreground"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
+      {current && <div className="mb-6 max-w-xl"><HouseholdPhoto household={current} /></div>}
       {sum.isLoading ? <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
         : sum.error ? <ErrorPanel error={sum.error} onRetry={() => void sum.refetch()} />
         : sum.data && (sum.data.totalItems === 0

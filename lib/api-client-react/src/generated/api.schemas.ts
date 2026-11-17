@@ -39,6 +39,8 @@ export interface Household {
   role: HouseholdRole;
   createdAt: string;
   canDelete: boolean;
+  /** @nullable */
+  photoPath: string | null;
 }
 
 export interface HouseholdInput {
@@ -75,6 +77,8 @@ export interface Member {
   displayName: string;
   role: MemberRole;
   joinedAt: string;
+  /** @nullable */
+  photoPath: string | null;
 }
 
 export type ItemInputCategory = typeof ItemInputCategory[keyof typeof ItemInputCategory];

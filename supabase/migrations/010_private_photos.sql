@@ -96,7 +96,8 @@ create table homi_private.photo_cleanup_queue (
   requested_by uuid not null,
   queued_at timestamptz not null default now(),
   constraint photo_cleanup_queue_path_format check (
-    object_path ~ '^households/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
+    object_path ~ '^profiles/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
+    or object_path ~ '^households/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
   )
 );
 revoke all on table homi_private.photo_cleanup_queue
@@ -160,6 +161,50 @@ create trigger homi_queue_household_photo_cleanup
   before delete on public.households
   for each row
   execute function homi_private.queue_household_photo_cleanup();
+
+-- Replacements and removals queue the old object in the same transaction as
+-- the photo-path update. The Storage API can then delete it safely; if that
+-- fails, the caller can retry without losing the cleanup record.
+create function homi_private.queue_replaced_photo_cleanup()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $function$
+begin
+  if old.photo_path is distinct from new.photo_path
+     and old.photo_path is not null
+     and auth.uid() is not null then
+    insert into homi_private.photo_cleanup_queue (
+      object_path,
+      requested_by,
+      queued_at
+    ) values (
+      old.photo_path,
+      auth.uid(),
+      clock_timestamp()
+    )
+    on conflict (object_path) do update
+      set requested_by = excluded.requested_by,
+          queued_at = excluded.queued_at;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function homi_private.queue_replaced_photo_cleanup()
+  from public, anon, authenticated, service_role;
+
+create trigger homi_queue_replaced_profile_photo
+  before update of photo_path on public.profiles
+  for each row
+  when (old.photo_path is distinct from new.photo_path)
+  execute function homi_private.queue_replaced_photo_cleanup();
+
+create trigger homi_queue_replaced_household_photo
+  before update of photo_path on public.households
+  for each row
+  when (old.photo_path is distinct from new.photo_path)
+  execute function homi_private.queue_replaced_photo_cleanup();
 
 -- The signed-in app retrieves only its own cleanup queue after household
 -- deletion, removes each object through Supabase Storage, then acknowledges

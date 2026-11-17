@@ -12,4 +12,6 @@ export interface Member {
   displayName: string;
   role: MemberRole;
   joinedAt: string;
+  /** @nullable */
+  photoPath: string | null;
 }

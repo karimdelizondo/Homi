@@ -11,6 +11,7 @@ import { afterHouseholdDeletion } from '@/lib/household-state';
 import { errMsg, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, SkeletonRows } from '@/components/homi';
 import { MemberList } from '@/components/views';
+import { HouseholdPhoto } from '@/components/photo-surfaces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -31,6 +32,7 @@ export default function HouseholdPage() {
       <PageHead eyebrow={current?.name ?? ''} title="Household">
         <Button asChild variant="outline" className="rounded-full"><Link href="/onboarding" data-testid="link-add-household">Join or start another</Link></Button>
       </PageHead>
+      {current && <div className="mb-6"><HouseholdPhoto household={current} prominent /></div>}
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className="rise rounded-3xl border border-card-border bg-card p-6">
           <div className="flex items-baseline justify-between">

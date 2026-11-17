@@ -368,7 +368,7 @@ components:
         milestone: { type: string }
     Household:
       type: object
-      required: [id, name, currency, role, createdAt, canDelete]
+      required: [id, name, currency, role, createdAt, canDelete, photoPath]
       properties:
         id: { type: string }
         name: { type: string }
@@ -376,6 +376,7 @@ components:
         role: { type: string, enum: [admin, member] }
         createdAt: { type: string }
         canDelete: { type: boolean }
+        photoPath: { type: ["string", "null"] }
     HouseholdInput:
       type: object
       required: [name]
@@ -394,12 +395,13 @@ components:
         expiresAt: { type: string }
     Member:
       type: object
-      required: [userId, displayName, role, joinedAt]
+      required: [userId, displayName, role, joinedAt, photoPath]
       properties:
         userId: { type: string }
         displayName: { type: string }
         role: { type: string, enum: [admin, member] }
         joinedAt: { type: string }
+        photoPath: { type: ["string", "null"] }
     ItemInput:
       type: object
       required: [name, category, quantity, unit, lowThreshold]

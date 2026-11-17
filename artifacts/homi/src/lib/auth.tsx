@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { setAuthTokenGetter, useGetConfig, getGetConfigQueryKey, getGetDemoQueryKey, type AppConfig } from '@workspace/api-client-react';
+import { drainPhotoCleanup } from '@/lib/photo-storage';
 
 type AuthCtx = {
   config: AppConfig | undefined;
@@ -74,6 +75,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthTokenGetter(null);
     };
   }, [client, config]);
+
+  useEffect(() => {
+    if (!client || !session?.user.id) return;
+    let active = true;
+    const retryPendingPhotoCleanup = () => {
+      if (active) void drainPhotoCleanup(client).catch(() => undefined);
+    };
+    retryPendingPhotoCleanup();
+    window.addEventListener('focus', retryPendingPhotoCleanup);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', retryPendingPhotoCleanup);
+    };
+  }, [client, session?.user.id]);
 
   const value: AuthCtx = {
     config,

@@ -1,9 +1,9 @@
 import { formatDistanceToNow } from 'date-fns';
 import { ArrowDownRight, ArrowUpRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { InventoryEvent, InventoryItem, Member, Summary } from '@workspace/api-client-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { fmtQty, health, initials } from '@/lib/util';
+import { fmtQty, health } from '@/lib/util';
 import { Meter } from '@/components/homi';
+import { MemberPhotoAvatar } from '@/components/photo-surfaces';
 
 export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[] }) {
   const total = Math.max(s.totalItems, 1);
@@ -87,7 +87,7 @@ export function MemberList({ members }: { members: Member[] }) {
     <ul className="divide-y divide-border">
       {members.map((m) => (
         <li key={m.userId} data-testid={`row-member-${m.userId}`} className="flex items-center gap-3 py-3">
-          <Avatar className="h-10 w-10"><AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">{initials(m.displayName)}</AvatarFallback></Avatar>
+          <MemberPhotoAvatar member={m} />
           <div className="flex-1">
             <p className="font-medium">{m.displayName}</p>
             <p className="text-xs text-muted-foreground">Joined {new Date(m.joinedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}</p>

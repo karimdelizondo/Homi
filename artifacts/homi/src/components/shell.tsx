@@ -85,7 +85,7 @@ function AppShell({ children }: { children: ReactNode }) {
             )}
             <NotificationBell householdId={current?.id ?? ''} />
             <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground xl:inline">{name}</span>
-            <ProfileSettingsMenu name={name} />
+            <ProfileSettingsMenu name={name} userId={session?.user.id ?? null} />
             <Button data-testid="button-signout" variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-primary" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>

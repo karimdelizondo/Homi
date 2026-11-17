@@ -94,6 +94,7 @@ export function mapHousehold(row: any, role = "admin", userId?: string) {
     role,
     createdAt: row.created_at,
     canDelete: role === "admin" || (!!userId && row.owner_id === userId),
+    photoPath: row.photo_path ?? null,
   };
 }
 export function mapItem(row: any) {

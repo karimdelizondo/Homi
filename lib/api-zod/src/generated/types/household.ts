@@ -15,4 +15,6 @@ export interface Household {
   role: HouseholdRole;
   createdAt: string;
   canDelete: boolean;
+  /** @nullable */
+  photoPath: string | null;
 }

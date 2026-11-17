@@ -10,8 +10,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AppearanceDialog } from '@/components/appearance-dialog';
+import { ProfilePhotoManager } from '@/components/photo-surfaces';
 
-export function ProfileSettingsMenu({ name }: { name: string }) {
+export function ProfileSettingsMenu({ name, userId }: { name: string; userId: string | null }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   return (
@@ -33,6 +34,9 @@ export function ProfileSettingsMenu({ name }: { name: string }) {
           <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
             {name || 'Your account'}
           </DropdownMenuLabel>
+          <div className="px-2 pb-1">
+            <ProfilePhotoManager name={name} userId={userId} />
+          </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             data-testid="menu-appearance"
