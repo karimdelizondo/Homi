@@ -1,7 +1,7 @@
 # Reusable household invitations
 
-**Status:** Migration 011 was applied to the Homi project as confirmed by the
-owner. Reuse was live-tested with an isolated household; the five-member limit,
+**Status:** Migrations 011 and 012 are installed in Homi. Reusable short-code
+invites were live-tested with an isolated household. The five-member limit,
 expiry, revocation, and concurrent-capacity behavior remain unverified.
 
 ## Root cause
@@ -32,12 +32,11 @@ even though the household already had a five-member capacity check.
 - The existing household row-level security remains enabled. The migration
   does not change policies, table grants, household records, memberships, or
   inventory. It adds a nullable column and replaces functions only.
-- Migration `012_short_invite_codes.sql` is prepared but not applied. It changes
-  new codes to 24 hexadecimal characters, displayed in six four-character
-  groups, and creates shorter `/join?i=...` links. The join function accepts
-  both new codes and existing 64-character links, including grouped codes.
-  Applying it replaces invitation functions only; it does not rewrite invite
-  rows or change RLS policies.
+- Migration `012_short_invite_codes.sql` changes new codes to 24 hexadecimal
+  characters, displayed in six four-character groups, and creates shorter
+  `/join?i=...` links. It accepts both new codes and existing 64-character
+  links, including grouped codes. It replaces invitation functions only; it
+  does not rewrite invitation rows or change RLS policies.
 
 ## Verification
 
@@ -49,9 +48,9 @@ copy. These checks do not execute PostgreSQL functions.
 
 ### Live test results
 
-The owner confirmed migration 011 was installed in Homi and approved a
-disposable test there. Five configured credential entries resolved to only
-three distinct test accounts, so the test verified reuse for three total
+The owner confirmed the migrations were installed in Homi and approved
+disposable tests there. Five configured credential entries resolved to only
+three distinct test accounts, so the tests verified reuse for three total
 household members, not the full five-member capacity.
 
 - Created a temporary household and one invitation.
@@ -61,9 +60,15 @@ household members, not the full five-member capacity.
 - The household still had exactly three members after the rejected repeat.
 - Deleted the temporary household successfully (HTTP 204). No existing
   household was used or changed.
-- The shorter-code migration has not been applied or live-tested. Until
-  migration 012 is manually installed, Supabase will continue issuing the
-  existing 64-character codes.
+- After migration 012, Supabase issued a 24-character lowercase hexadecimal
+  code. An uppercase, hyphen-grouped version joined one test account; the raw
+  code joined a second distinct account. Both returned HTTP 200.
+- Repeating the grouped code as an existing member returned HTTP 400; the
+  household remained at exactly three members and was then deleted (HTTP 204).
+- A preview check confirmed that an unauthenticated visit to the short `/join`
+  link retains the invite and shows the sign-in prompt.
+- Legacy 64-character code acceptance was reviewed in SQL and source tests but
+  has not been exercised against a live legacy invitation.
 
 ### Still unverified
 
