@@ -6,14 +6,16 @@ import { cn } from '@/lib/utils';
 
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden>
-        <path d="M5 18.5 20 6l15 12.5v15a2.5 2.5 0 0 1-2.5 2.5h-25A2.5 2.5 0 0 1 5 33.5v-15Z" fill="none" stroke="hsl(151 36% 25%)" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M9 19.5 20 10l11 9.5v12a1.5 1.5 0 0 1-1.5 1.5h-19A1.5 1.5 0 0 1 9 31.5v-12Z" fill={light ? 'hsl(42 45% 97%)' : 'hsl(42 42% 98%)'} />
-        <path d="M16.5 33V24a3.5 3.5 0 0 1 7 0v9" fill="hsl(18 72% 67%)" />
-        <path d="M5 18.5 20 6l15 12.5" fill="none" stroke="hsl(18 72% 67%)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span className={cn('font-display text-[1.65rem] font-semibold tracking-[-0.06em]', light ? 'text-[hsl(42_45%_97%)]' : 'text-primary')}>homi<span className="text-accent">.</span></span>
+    <span className={cn(
+      'inline-flex w-fit min-w-0 items-center',
+      light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1',
+      className,
+    )}>
+      <img
+        src={`${import.meta.env.BASE_URL}homi-logo-concept1.png`}
+        alt="Homi"
+        className="block h-auto w-[104px] max-w-full sm:w-[132px]"
+      />
     </span>
   );
 }
