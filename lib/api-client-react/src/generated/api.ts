@@ -664,6 +664,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateInviteMutationOptions(options), queryClient);
     }
 
+export const getRevokeHouseholdInvitesUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/invites`
+}
+
+export const revokeHouseholdInvites = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeHouseholdInvitesUrl(householdId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeHouseholdInvitesMutationKey = () => ['revokeHouseholdInvites'] as const;
+
+export const getRevokeHouseholdInvitesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeHouseholdInvites>>, TError,RevokeHouseholdInvitesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeHouseholdInvites>>, TError,RevokeHouseholdInvitesMutationVariables, TContext> => {
+
+const mutationKey = getRevokeHouseholdInvitesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeHouseholdInvites>>, RevokeHouseholdInvitesMutationVariables> = (props) => {
+          const {householdId} = props ?? {};
+
+          return  revokeHouseholdInvites(householdId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeHouseholdInvitesMutationResult = NonNullable<Awaited<ReturnType<typeof revokeHouseholdInvites>>>
+
+    export type RevokeHouseholdInvitesMutationError = ErrorType<void>
+    export type RevokeHouseholdInvitesMutationVariables = {householdId: string}
+
+    export const useRevokeHouseholdInvites = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeHouseholdInvites>>, TError,RevokeHouseholdInvitesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeHouseholdInvites>>,
+        TError,
+        RevokeHouseholdInvitesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeHouseholdInvitesMutationOptions(options), queryClient);
+    }
+
 export const getListMembersUrl = (householdId: string,) => {
 
 

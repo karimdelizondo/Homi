@@ -57,6 +57,7 @@ export function checkDb(error: { code?: string; message: string } | null): void 
     const safe = [
       "This invitation is invalid, expired, or already used.",
       "This household already has five members.",
+      "This household has reached its maximum of 5 members.",
       "You already belong to this household.",
       "Household name must contain 2 to 60 characters.",
       "Quantity cannot be negative or exceed 100000.",

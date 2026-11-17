@@ -91,6 +91,13 @@ export const CreateInviteResponse = zod.object({
 })
 
 
+export const RevokeHouseholdInvitesParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const RevokeHouseholdInvitesResponse = zod.void()
+
+
 export const ListMembersParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

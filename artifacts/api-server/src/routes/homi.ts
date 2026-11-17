@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
-  CreateHouseholdBody, JoinHouseholdBody, DeleteHouseholdParams, CreateInviteParams, ListMembersParams,
+  CreateHouseholdBody, JoinHouseholdBody, DeleteHouseholdParams, CreateInviteParams, RevokeHouseholdInvitesParams, ListMembersParams,
   GetSummaryParams, ListInventoryParams, CreateItemParams, CreateItemBody,
   UpdateItemParams, UpdateItemBody, DeleteItemParams, ConsumeItemParams, ConsumeItemBody,
   ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
@@ -110,6 +110,14 @@ router.post("/households/:householdId/invites", sensitiveLimit, async (req, res)
   const { data, error } = await auth.db.rpc("homi_create_invite", { p_household_id: householdId });
   checkDb(error);
   res.status(201).json(CreateInviteResponse.parse({ token: data.token, expiresAt: data.expires_at }));
+});
+router.delete("/households/:householdId/invites", sensitiveLimit, async (req, res): Promise<void> => {
+  const { householdId } = parse(RevokeHouseholdInvitesParams, req.params);
+  const auth = await authenticate(req);
+  await requireMember(auth, householdId, true);
+  const { error } = await auth.db.rpc("homi_revoke_invites", { p_household_id: householdId });
+  checkDb(error);
+  res.status(204).send();
 });
 router.get("/households/:householdId/members", async (req, res): Promise<void> => {
   const { householdId } = parse(ListMembersParams, req.params);

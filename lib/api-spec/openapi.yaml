@@ -85,10 +85,19 @@ paths:
         - { $ref: "#/components/parameters/HouseholdId" }
       responses:
         "201":
-          description: Single-use invitation
+          description: Reusable invitation valid until expiry or administrative revocation
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Invite" }
+    delete:
+      operationId: revokeHouseholdInvites
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "204":
+          description: All currently active invitations were revoked
+        "403":
+          description: Only a household administrator may revoke invitations
   /households/{householdId}/members:
     get:
       operationId: listMembers

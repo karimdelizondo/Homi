@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, Copy, Lock, Trash2, UserPlus } from 'lucide-react';
 import {
-  useListMembers, getListMembersQueryKey, useCreateInvite, useDeleteHousehold,
+  useListMembers, getListMembersQueryKey, useCreateInvite, useRevokeHouseholdInvites, useDeleteHousehold,
   getListHouseholdsQueryKey, type Household, type Invite,
 } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
@@ -199,8 +199,10 @@ function DeleteHousehold({ household, households }: { household: Household; hous
 
 function InviteCard({ hid }: { hid: string }) {
   const create = useCreateInvite();
+  const revoke = useRevokeHouseholdInvites();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const [revokeOpen, setRevokeOpen] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(null), 1600);
@@ -216,7 +218,7 @@ function InviteCard({ hid }: { hid: string }) {
     <section className="rise chinook-sky rounded-3xl p-6 text-primary-foreground">
       <UserPlus className="h-5 w-5 opacity-80" />
       <h2 className="font-display mt-2 text-2xl font-semibold">Invite a roommate</h2>
-      <p className="mt-1 text-sm opacity-80">Each code works once and expires in 24 hours.</p>
+      <p className="mt-1 text-sm opacity-80">Share one link with up to four roommates. Each person can use it until it expires in 24 hours or an admin revokes it.</p>
       {invite && (
         <div className="mt-4 rounded-2xl bg-black/20 p-3">
           <p data-testid="text-invite-token" className="break-all font-mono text-xs">{invite.token}</p>
@@ -228,10 +230,54 @@ function InviteCard({ hid }: { hid: string }) {
         </div>
       )}
       {create.error && <p className="mt-3 text-sm text-[hsl(18_90%_80%)]">{errMsg(create.error)}</p>}
-      <Button data-testid="button-create-invite" className="mt-4 rounded-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={create.isPending}
+      {revoke.error && <p role="alert" className="mt-3 text-sm text-[hsl(18_90%_80%)]">{errMsg(revoke.error)}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+      <Button data-testid="button-create-invite" className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={create.isPending}
         onClick={() => create.mutate({ householdId: hid }, { onSuccess: setInvite })}>
-        {create.isPending ? 'Creating...' : invite ? 'New code' : 'Create invite code'}
+        {create.isPending ? 'Creating...' : invite ? 'Create another link' : 'Create invite link'}
       </Button>
+      <Button
+        data-testid="button-revoke-invites"
+        type="button"
+        variant="secondary"
+        className="rounded-full"
+        disabled={revoke.isPending}
+        onClick={() => setRevokeOpen(true)}
+      >
+        {revoke.isPending ? 'Revoking…' : 'Revoke active links'}
+      </Button>
+      </div>
+      <AlertDialog open={revokeOpen} onOpenChange={(open) => !revoke.isPending && setRevokeOpen(open)}>
+        <AlertDialogContent className="rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-xl">Revoke active invite links?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Roommates will no longer be able to join with any active invitation links for this household. You can create a new link afterward. Current members and household data will not be affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={revoke.isPending}>Keep links</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="button-confirm-revoke-invites"
+              disabled={revoke.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                revoke.mutate({ householdId: hid }, {
+                  onSuccess: () => {
+                    setInvite(null);
+                    setCopied(null);
+                    setRevokeOpen(false);
+                    revoke.reset();
+                  },
+                });
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {revoke.isPending ? 'Revoking…' : 'Revoke links'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

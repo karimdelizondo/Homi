@@ -67,12 +67,20 @@ Use separate browser profiles/private sessions for A, B, C (and D/E for capacity
 ### Authentication and households
 - [ ] A signs up, verifies email, signs in, and creates a home.
 - [ ] A is admin. Default currency/split/approval are CAD/equal/admin.
-- [ ] A creates one invite; B signs up and joins using it.
-- [ ] Reusing that invitation fails. An expired invitation fails.
+- [ ] A creates one invite; B, C, D and E each sign up and join using the same link.
+- [ ] All five members see the same household data; joining twice does not create another membership.
+- [ ] A sixth person receives: "This household has reached its maximum of 5 members."
+- [ ] An expired or administrator-revoked invitation is rejected.
 - [ ] C has a different household and cannot see A/B's home through direct API **or Supabase Data API**, even with a known household/item UUID.
 - [x] Verified non-member C cannot read The Kensington Crib via API or direct Supabase queries, including known target/item identifiers. C owning another home was not required or verified.
-- [ ] B cannot generate invitations or promote themselves via API, direct table write, or RPC.
-- [ ] Concurrent invitation joins cannot exceed five members.
+- [ ] B cannot generate or revoke invitations or promote themselves via API, direct table write, or RPC.
+- [ ] Two simultaneous joins with one member slot remaining result in one success and one capacity rejection.
+
+The reusable-invitation implementation is staged in
+`supabase/migrations/011_reusable_household_invites.sql`. These checklist items
+remain unverified until the migration is manually installed and the isolated
+acceptance tests are run. Historical M1 results in
+`docs/M1_ACCEPTANCE_RESULTS.md` remain unchanged.
 
 ### Inventory and concurrency
 - [ ] A adds, edits, flags low, consumes, and deletes an item; visible results survive refresh.
