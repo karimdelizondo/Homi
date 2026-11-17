@@ -15,7 +15,9 @@ or policy has been changed.
 - The database stores only private Storage paths. The app requests 15-minute
   signed URLs for display.
 - Storage policies and photo-setting RPCs restrict profile updates to the
-  signed-in user and household-photo updates to current household members.
+  signed-in user and shared household-photo changes to household admins.
+  Household members can view their household photo but cannot upload, replace,
+  or delete it.
 - Replaced and removed image paths are queued transactionally. The signed-in
   app removes files through the Supabase Storage API and acknowledges cleanup
   only after the object is gone. Household deletion queues household-folder

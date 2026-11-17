@@ -8,6 +8,17 @@ set local statement_timeout = '30s';
 
 do $preflight$
 begin
+  if to_regprocedure('homi_private.is_admin(uuid)') is null
+     or not exists (
+       select 1
+         from pg_catalog.pg_proc as proc
+        where proc.oid = to_regprocedure('homi_private.is_admin(uuid)')
+          and proc.prosecdef
+     ) then
+    raise exception 'Photo migration stopped: the SECURITY DEFINER household-admin helper is missing. Review the base schema first.'
+      using errcode = '55000';
+  end if;
+
   if exists (
     select 1 from storage.buckets where id = 'homi-private-photos'
   ) then
@@ -20,13 +31,18 @@ begin
       from pg_catalog.pg_policies
      where schemaname = 'storage'
        and tablename = 'objects'
-       and policyname in (
-         'homi_private_photos_read',
-         'homi_private_photos_insert',
-         'homi_private_photos_delete'
-       )
   ) then
-    raise exception 'Photo migration stopped: one or more photo storage policies already exist. Review them before continuing.'
+    raise exception 'Photo migration stopped: storage.objects already has policies. Review and merge them before continuing.'
+      using errcode = '55000';
+  end if;
+
+  if not exists (
+    select 1
+      from pg_catalog.pg_class as relation
+     where relation.oid = 'storage.objects'::regclass
+       and relation.relrowsecurity
+  ) then
+    raise exception 'Photo migration stopped: row-level security is not enabled on storage.objects.'
       using errcode = '55000';
   end if;
 
@@ -85,6 +101,12 @@ insert into storage.buckets (
   5242880,
   array['image/jpeg', 'image/png', 'image/webp']::text[]
 );
+
+-- The existing helper checks the signed-in user's admin membership for the
+-- supplied household. RLS policies need EXECUTE permission to call it.
+revoke all on function homi_private.is_admin(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function homi_private.is_admin(uuid) to authenticated;
 
 -- The household deletion RPC removes its database rows atomically. This
 -- private queue preserves Storage object paths across that deletion so the
@@ -295,8 +317,8 @@ create policy homi_private_photos_read
     )
   );
 
--- Members may upload only into their own profile folder or a household folder
--- for a household they belong to. Unique names avoid in-place overwrites.
+-- Users may upload only into their own profile folder. Only household admins
+-- may upload into a household folder. Unique names avoid in-place overwrites.
 create policy homi_private_photos_insert
   on storage.objects
   for insert
@@ -307,13 +329,14 @@ create policy homi_private_photos_insert
       when name ~ '^profiles/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
         then split_part(name, '/', 2) = auth.uid()::text
       when name ~ '^households/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
-        then homi_private.is_member(split_part(name, '/', 2)::uuid)
+        then homi_private.is_admin(split_part(name, '/', 2)::uuid)
       else false
     end
   );
 
--- A user can remove only their own profile images; a household member can
--- remove household images for their household. No UPDATE policy is needed.
+-- A user can remove only their own profile images. Only a household admin can
+-- remove its shared photo; queued cleanup is limited to the caller who initiated
+-- the authorized replacement or household deletion. No UPDATE policy is needed.
 create policy homi_private_photos_delete
   on storage.objects
   for delete
@@ -325,7 +348,7 @@ create policy homi_private_photos_delete
         when name ~ '^profiles/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
           then split_part(name, '/', 2) = auth.uid()::text
         when name ~ '^households/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
-          then homi_private.is_member(split_part(name, '/', 2)::uuid)
+          then homi_private.is_admin(split_part(name, '/', 2)::uuid)
         else false
       end
       or homi_private.can_delete_queued_photo(name)
@@ -381,7 +404,7 @@ begin
 end;
 $function$;
 
--- Any current household member may manage that household's shared photo.
+-- Only a current household admin may manage that household's shared photo.
 create function public.homi_set_household_photo(p_household_id uuid, p_photo_path text)
 returns text
 language plpgsql
@@ -391,7 +414,7 @@ as $function$
 declare
   v_old_path text;
 begin
-  perform homi_private.require_member(p_household_id);
+  perform homi_private.require_member(p_household_id, true);
 
   if p_photo_path is not null
      and p_photo_path !~ (
@@ -438,7 +461,7 @@ grant execute on function public.homi_set_household_photo(uuid, text) to authent
 comment on function public.homi_set_profile_photo(text) is
   'Sets only the signed-in user profile photo path and returns its previous path for private object cleanup.';
 comment on function public.homi_set_household_photo(uuid, text) is
-  'Sets a shared photo only for a household the signed-in user belongs to and returns the previous path for cleanup.';
+  'Sets a shared photo only for a household where the signed-in user is an admin and returns the previous path for cleanup.';
 comment on function public.homi_list_photo_cleanup() is
   'Lists only the signed-in user’s queued household-photo objects for retryable private Storage cleanup.';
 comment on function public.homi_finish_photo_cleanup(uuid) is

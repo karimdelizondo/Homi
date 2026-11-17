@@ -38,6 +38,7 @@ function HouseFallback({ name, compact = false }: { name: string; compact?: bool
 export function HouseholdPhoto({ household, prominent = false }: { household: Household; prominent?: boolean }) {
   const imageUrl = usePrivatePhotoUrl(household.photoPath);
   const [editorOpen, setEditorOpen] = useState(false);
+  const canManage = household.role === 'admin';
   return (
     <>
       <section
@@ -53,7 +54,9 @@ export function HouseholdPhoto({ household, prominent = false }: { household: Ho
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Your shared place</p>
               <h2 className="font-display mt-2 text-2xl font-semibold leading-tight">{household.name}</h2>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">A familiar photo makes this little corner of Homi feel like yours.</p>
-              <HouseholdPhotoActions household={household} openEditor={() => setEditorOpen(true)} />
+              {canManage
+                ? <HouseholdPhotoActions household={household} openEditor={() => setEditorOpen(true)} />
+                : <span className="mt-5 text-xs text-muted-foreground">Shared with your roommates</span>}
             </div>
           </div>
         ) : (
@@ -65,22 +68,26 @@ export function HouseholdPhoto({ household, prominent = false }: { household: Ho
               <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted-foreground">Your household</p>
               <p data-testid="text-dashboard-household-name" className="truncate font-display text-lg font-semibold">{household.name}</p>
             </div>
-            <Button type="button" variant="ghost" size="icon" aria-label="Manage household photo" title="Manage household photo" data-testid="button-manage-household-photo" onClick={() => setEditorOpen(true)} className="mr-1 rounded-full text-muted-foreground">
-              <Camera className="h-4 w-4" />
-            </Button>
+            {canManage && (
+              <Button type="button" variant="ghost" size="icon" aria-label="Manage household photo" title="Manage household photo" data-testid="button-manage-household-photo" onClick={() => setEditorOpen(true)} className="mr-1 rounded-full text-muted-foreground">
+                <Camera className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         )}
       </section>
-      <PhotoEditorDialog
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        owner={{ kind: 'household', ownerId: household.id }}
-        currentPath={household.photoPath}
-        title={`Photo for ${household.name}`}
-        description="Choose a clear photo of the place you share. The full image stays in view."
-        fallback={<HouseFallback name={household.name} />}
-        householdId={household.id}
-      />
+      {canManage && (
+        <PhotoEditorDialog
+          open={editorOpen}
+          onOpenChange={setEditorOpen}
+          owner={{ kind: 'household', ownerId: household.id }}
+          currentPath={household.photoPath}
+          title={`Photo for ${household.name}`}
+          description="Choose a clear photo of the place you share. The full image stays in view."
+          fallback={<HouseFallback name={household.name} />}
+          householdId={household.id}
+        />
+      )}
     </>
   );
 }
