@@ -329,6 +329,14 @@ revoke all on function public.homi_finish_photo_cleanup(uuid)
 grant execute on function public.homi_list_photo_cleanup() to authenticated;
 grant execute on function public.homi_finish_photo_cleanup(uuid) to authenticated;
 
+-- Storage RLS evaluates these helpers as the signed-in user. Grant only the
+-- schema visibility and helper execution required by the three policies below.
+grant usage on schema homi_private to authenticated;
+grant execute on function homi_private.is_member(uuid) to authenticated;
+grant execute on function homi_private.shares_home(uuid) to authenticated;
+grant execute on function homi_private.is_admin(uuid) to authenticated;
+grant execute on function homi_private.can_delete_queued_photo(text) to authenticated;
+
 -- Profile images can be read by the owner and their current household-mates.
 -- Household images can only be read by members of that household.
 create policy homi_private_photos_read
@@ -340,7 +348,8 @@ create policy homi_private_photos_read
     and (
       case
         when name ~ '^profiles/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
-          then homi_private.shares_home(split_part(name, '/', 2)::uuid)
+          then split_part(name, '/', 2)::uuid = auth.uid()
+            or homi_private.shares_home(split_part(name, '/', 2)::uuid)
         when name ~ '^households/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|jpeg|png|webp)$'
           then homi_private.is_member(split_part(name, '/', 2)::uuid)
         else false
