@@ -102,44 +102,59 @@ function HouseholdPhotoActions({ household, openEditor }: { household: Household
   );
 }
 
-export function ProfilePhotoManager({ name, userId }: { name: string; userId: string | null }) {
+export function ProfilePhotoManager({ name, onOpen }: { name: string; onOpen: () => void }) {
   const photoPathQuery = useOwnProfilePhotoPath();
   const ownPhoto = photoPathQuery.data ?? null;
   const imageQuery = useOwnProfilePhotoUrl(ownPhoto);
   const imageUrl = imageQuery.data ?? null;
   const loadError = photoPathQuery.error ?? imageQuery.error;
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <button
-        type="button"
-        data-testid="button-open-profile-photo"
-        onClick={() => setOpen(true)}
-        aria-label="Manage your profile photo"
-        className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Avatar className="h-10 w-10 border border-border">
-          {imageUrl && <AvatarImage src={imageUrl} alt={`${name || 'Your'} profile`} data-testid="img-own-profile-photo" />}
-          <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{initials(name)}</AvatarFallback>
-        </Avatar>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">Your profile photo</span>
-          {loadError
-            ? <span role="status" className="block text-xs text-destructive">{errMsg(loadError)}</span>
-            : <span className="block text-xs text-muted-foreground">{ownPhoto ? 'Change or remove photo' : 'Add a photo'}</span>}
-        </span>
-        <Camera className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-y-[-1px]" />
-      </button>
-      <PhotoEditorDialog
-        open={open}
-        onOpenChange={setOpen}
-        owner={userId ? { kind: 'profile', ownerId: userId } : null}
-        currentPath={ownPhoto}
-        title="Your profile photo"
-        description="A photo helps your roommates recognize you. Your complete image stays uncropped."
-        fallback={<div className="flex min-h-[168px] items-center justify-center rounded-2xl bg-secondary text-4xl font-semibold text-secondary-foreground">{initials(name)}</div>}
-      />
-    </>
+    <button
+      type="button"
+      data-testid="button-open-profile-photo"
+      onClick={onOpen}
+      aria-label="Manage your profile photo"
+      className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Avatar className="h-10 w-10 border border-border">
+        {imageUrl && <AvatarImage src={imageUrl} alt={`${name || 'Your'} profile`} data-testid="img-own-profile-photo" />}
+        <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{initials(name)}</AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">Your profile photo</span>
+        {loadError
+          ? <span role="status" className="block text-xs text-destructive">{errMsg(loadError)}</span>
+          : <span className="block text-xs text-muted-foreground">{ownPhoto ? 'Change or remove photo' : 'Add a photo'}</span>}
+      </span>
+      <Camera className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-y-[-1px]" />
+    </button>
+  );
+}
+
+export function ProfilePhotoEditor({
+  name,
+  userId,
+  open,
+  onOpenChange,
+}: {
+  name: string;
+  userId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const photoPathQuery = useOwnProfilePhotoPath();
+  const ownPhoto = photoPathQuery.data ?? null;
+
+  return (
+    <PhotoEditorDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      owner={userId ? { kind: 'profile', ownerId: userId } : null}
+      currentPath={ownPhoto}
+      title="Your profile photo"
+      description="A photo helps your roommates recognize you. Your complete image stays uncropped."
+      fallback={<div className="flex min-h-[168px] items-center justify-center rounded-2xl bg-secondary text-4xl font-semibold text-secondary-foreground">{initials(name)}</div>}
+    />
   );
 }
 

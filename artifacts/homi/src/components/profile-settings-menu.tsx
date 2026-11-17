@@ -10,10 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AppearanceDialog } from '@/components/appearance-dialog';
-import { ProfilePhotoManager } from '@/components/photo-surfaces';
+import { ProfilePhotoEditor, ProfilePhotoManager } from '@/components/photo-surfaces';
 
 export function ProfileSettingsMenu({ name, userId }: { name: string; userId: string | null }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [profilePhotoOpen, setProfilePhotoOpen] = useState(false);
 
   return (
     <>
@@ -35,7 +36,7 @@ export function ProfileSettingsMenu({ name, userId }: { name: string; userId: st
             {name || 'Your account'}
           </DropdownMenuLabel>
           <div className="px-2 pb-1">
-            <ProfilePhotoManager name={name} userId={userId} />
+            <ProfilePhotoManager name={name} onOpen={() => setProfilePhotoOpen(true)} />
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -48,6 +49,12 @@ export function ProfileSettingsMenu({ name, userId }: { name: string; userId: st
         </DropdownMenuContent>
       </DropdownMenu>
       <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />
+      <ProfilePhotoEditor
+        name={name}
+        userId={userId}
+        open={profilePhotoOpen}
+        onOpenChange={setProfilePhotoOpen}
+      />
     </>
   );
 }
