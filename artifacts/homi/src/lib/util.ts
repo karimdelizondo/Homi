@@ -50,8 +50,25 @@ export function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'H';
 }
 export const JOIN_KEY = 'homi.joinToken';
+const inviteCodePattern = /^(?:[a-f0-9]{24}|[a-f0-9]{64})$/;
+
+export function normalizeInviteCode(value: string) {
+  return value.trim().replace(/[\s-]/g, '').toLowerCase();
+}
+
+export function isValidInviteCode(value: string) {
+  return inviteCodePattern.test(normalizeInviteCode(value));
+}
+
+export function formatInviteCode(value: string) {
+  const normalized = normalizeInviteCode(value);
+  if (!/^[a-f0-9]{24}$/.test(normalized)) return value;
+  return normalized.toUpperCase().match(/.{4}/g)?.join('-') ?? value;
+}
+
 export function captureJoinToken() {
-  const t = new URLSearchParams(window.location.search).get('token');
+  const params = new URLSearchParams(window.location.search);
+  const t = params.get('i')?.trim() || params.get('token');
   if (t) sessionStorage.setItem(JOIN_KEY, t);
   return t ?? sessionStorage.getItem(JOIN_KEY) ?? '';
 }

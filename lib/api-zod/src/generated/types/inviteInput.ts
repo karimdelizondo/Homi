@@ -8,7 +8,7 @@
 
 export interface InviteInput {
   /**
-     * @minLength 32
+     * @minLength 24
      * @maxLength 256
      */
   token: string;

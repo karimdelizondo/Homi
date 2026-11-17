@@ -1,10 +1,11 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/lib/auth';
+import { captureJoinToken } from '@/lib/util';
 import { ThemeProvider } from '@/lib/theme';
 import { HouseholdProvider } from '@/lib/household';
 import { RequireAuth } from '@/components/shell';
@@ -28,7 +29,8 @@ function Router() {
       <Switch>
         <Route path="/" component={AuthPage} />
         <Route path="/demo" component={Demo} />
-        <Route path="/onboarding">{() => <RequireAuth needsHousehold={false}><Onboarding /></RequireAuth>}</Route>
+        <Route path="/join" component={OnboardingEntry} />
+        <Route path="/onboarding" component={OnboardingEntry} />
         <Route path="/dashboard">{() => <RequireAuth><Dashboard /></RequireAuth>}</Route>
         <Route path="/inventory">{() => <RequireAuth><Inventory /></RequireAuth>}</Route>
         <Route path="/activity">{() => <RequireAuth><ActivityPage /></RequireAuth>}</Route>
@@ -38,6 +40,17 @@ function Router() {
       </Switch>
     </RoutedErrorBoundary>
   );
+}
+
+function OnboardingEntry() {
+  const [captured, setCaptured] = useState(false);
+  useEffect(() => {
+    captureJoinToken();
+    setCaptured(true);
+  }, []);
+
+  if (!captured) return null;
+  return <RequireAuth needsHousehold={false}><Onboarding /></RequireAuth>;
 }
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {

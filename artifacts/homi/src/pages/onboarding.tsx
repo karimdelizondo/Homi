@@ -5,7 +5,7 @@ import { LogOut } from 'lucide-react';
 import { useCreateHousehold, useJoinHousehold, getListHouseholdsQueryKey, type Household } from '@workspace/api-client-react';
 import { useAuth } from '@/lib/auth';
 import { useHousehold } from '@/lib/household';
-import { JOIN_KEY, captureJoinToken, errMsg, isSetupError, usePageMeta } from '@/lib/util';
+import { JOIN_KEY, captureJoinToken, errMsg, formatInviteCode, isValidInviteCode, normalizeInviteCode, isSetupError, usePageMeta } from '@/lib/util';
 import { Logo, ErrorPanel } from '@/components/homi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +18,7 @@ export default function Onboarding() {
   const { signOut, session } = useAuth();
   const { select, households } = useHousehold();
   const [name, setName] = useState('');
-  const [token, setToken] = useState(() => captureJoinToken());
+  const [token, setToken] = useState(() => formatInviteCode(captureJoinToken()));
   const create = useCreateHousehold();
   const join = useJoinHousehold();
   const display = (session?.user.user_metadata?.display_name as string | undefined) ?? 'there';
@@ -57,13 +57,13 @@ export default function Onboarding() {
             {create.error && !isSetupError(create.error) && <p className="mt-3 text-sm text-destructive">{errMsg(create.error)}</p>}
             <Button data-testid="button-create-household" type="submit" className="mt-6 h-11 rounded-full px-6" disabled={name.trim().length < 2 || create.isPending}>{create.isPending ? 'Creating...' : 'Create household'}</Button>
           </form>
-          <form className="rise rounded-3xl bg-primary p-7 text-primary-foreground" style={{ animationDelay: '80ms' }} onSubmit={(e) => { e.preventDefault(); join.mutate({ data: { token: token.trim() } }, { onSuccess: done }); }}>
+          <form className="rise rounded-3xl bg-primary p-7 text-primary-foreground" style={{ animationDelay: '80ms' }} onSubmit={(e) => { e.preventDefault(); join.mutate({ data: { token: normalizeInviteCode(token) } }, { onSuccess: done }); }}>
             <span className="font-mono text-xs opacity-60">02 / join</span>
             <h2 className="font-display mt-2 text-3xl font-semibold">Join with an invite</h2>
             <p className="mt-1 text-sm opacity-75">Paste the code a roommate shared. The same invitation can be used by multiple roommates and expires after 24 hours. Households can have up to five members.</p>
-            <Input data-testid="input-invite-token" className="mt-6 h-12 border-white/20 bg-white/10 font-mono text-sm text-primary-foreground placeholder:text-primary-foreground/40" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Invite code" />
+            <Input data-testid="input-invite-token" className="mt-6 h-12 border-white/20 bg-white/10 font-mono text-sm tracking-wider text-primary-foreground placeholder:text-primary-foreground/40" value={token} onChange={(e) => setToken(e.target.value.toUpperCase())} placeholder="AB12-CD34-EF56-7890-ABCD-1234" />
             {join.error && !isSetupError(join.error) && <p className="mt-3 text-sm text-[hsl(18_90%_75%)]">{errMsg(join.error)}</p>}
-            <Button data-testid="button-join-household" type="submit" className="mt-6 h-11 rounded-full bg-accent px-6 text-accent-foreground hover:bg-accent/90" disabled={token.trim().length < 32 || join.isPending}>{join.isPending ? 'Joining...' : 'Join household'}</Button>
+            <Button data-testid="button-join-household" type="submit" className="mt-6 h-11 rounded-full bg-accent px-6 text-accent-foreground hover:bg-accent/90" disabled={!isValidInviteCode(token) || join.isPending}>{join.isPending ? 'Joining...' : 'Join household'}</Button>
           </form>
         </div>
       </main>

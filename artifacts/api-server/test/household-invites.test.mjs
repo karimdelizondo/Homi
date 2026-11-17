@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL("../../../supabase/migrations/011_reusable_household_invites.sql", import.meta.url),
   "utf8",
 );
+const shortCodeMigration = readFileSync(
+  new URL("../../../supabase/migrations/012_short_invite_codes.sql", import.meta.url),
+  "utf8",
+);
 const routes = readFileSync(new URL("../src/routes/homi.ts", import.meta.url), "utf8");
 const supabase = readFileSync(new URL("../src/lib/supabase.ts", import.meta.url), "utf8");
 const householdPage = readFileSync(
@@ -14,6 +18,12 @@ const householdPage = readFileSync(
 );
 const onboardingPage = readFileSync(
   new URL("../../homi/src/pages/onboarding.tsx", import.meta.url),
+  "utf8",
+);
+const util = readFileSync(new URL("../../homi/src/lib/util.ts", import.meta.url), "utf8");
+const app = readFileSync(new URL("../../homi/src/App.tsx", import.meta.url), "utf8");
+const apiSpec = readFileSync(
+  new URL("../../../lib/api-spec/openapi.yaml", import.meta.url),
   "utf8",
 );
 
@@ -75,10 +85,36 @@ test("invite help text describes reusable links and the 24-hour expiry", () => {
   assert.match(onboardingPage, /same invitation can be used by multiple roommates/);
 });
 
+test("short invite codes remain readable and accept existing long links", () => {
+  const createBody = shortCodeMigration.match(
+    /create or replace function public\.homi_create_invite\(p_household_id uuid\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
+  )?.[1];
+  const joinBody = shortCodeMigration.match(
+    /create or replace function public\.homi_join_household\(p_token text\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
+  )?.[1];
+  assert.ok(createBody, "short-code creation RPC is replaced");
+  assert.ok(joinBody, "short-code join RPC is replaced");
+  assert.match(createBody, /substr\([\s\S]*?1,\s*24\s*\)/i);
+  assert.match(joinBody, /\[a-f0-9\]\{24\}/i);
+  assert.match(joinBody, /\[a-f0-9\]\{64\}/i, "existing long codes remain accepted");
+  assert.match(joinBody, /regexp_replace[\s\S]*?\[\[:space:\]\]/i);
+  assert.match(shortCodeMigration, /sha256[\s\S]*?v_token/i);
+  assert.match(householdPage, /join\?i=/);
+  assert.match(householdPage, /formatInviteCode\(invite\.token\)/);
+  assert.match(onboardingPage, /normalizeInviteCode\(token\)/);
+  assert.match(onboardingPage, /isValidInviteCode\(token\)/);
+  assert.match(util, /params\.get\('i'\)[\s\S]*?params\.get\('token'\)/);
+  assert.match(app, /function OnboardingEntry\(\)[\s\S]*?captureJoinToken\(\)[\s\S]*?<RequireAuth needsHousehold=\{false\}>/);
+  assert.match(app, /path="\/join" component=\{OnboardingEntry\}/);
+  assert.match(apiSpec, /token: \{ type: string, minLength: 24, maxLength: 256 \}/);
+});
+
 test("migration preserves existing rows and does not weaken RLS", () => {
   assert.match(migration, /row-level security is not enabled/i);
   assert.match(migration, /add column if not exists revoked_at timestamptz/i);
   assert.doesNotMatch(migration, /\b(delete|truncate|drop)\s+(from|table|public\.)/i);
   assert.doesNotMatch(migration, /disable row level security/i);
   assert.doesNotMatch(migration, /alter table public\.household_invites[^;]*disable row level security/i);
+  assert.doesNotMatch(shortCodeMigration, /\b(delete|truncate|drop)\s+(from|table|public\.)/i);
+  assert.doesNotMatch(shortCodeMigration, /disable row level security/i);
 });

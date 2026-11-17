@@ -32,6 +32,12 @@ even though the household already had a five-member capacity check.
 - The existing household row-level security remains enabled. The migration
   does not change policies, table grants, household records, memberships, or
   inventory. It adds a nullable column and replaces functions only.
+- Migration `012_short_invite_codes.sql` is prepared but not applied. It changes
+  new codes to 24 hexadecimal characters, displayed in six four-character
+  groups, and creates shorter `/join?i=...` links. The join function accepts
+  both new codes and existing 64-character links, including grouped codes.
+  Applying it replaces invitation functions only; it does not rewrite invite
+  rows or change RLS policies.
 
 ## Verification
 
@@ -55,6 +61,9 @@ household members, not the full five-member capacity.
 - The household still had exactly three members after the rejected repeat.
 - Deleted the temporary household successfully (HTTP 204). No existing
   household was used or changed.
+- The shorter-code migration has not been applied or live-tested. Until
+  migration 012 is manually installed, Supabase will continue issuing the
+  existing 64-character codes.
 
 ### Still unverified
 

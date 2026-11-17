@@ -395,7 +395,7 @@ components:
       type: object
       required: [token]
       properties:
-        token: { type: string, minLength: 32, maxLength: 256 }
+        token: { type: string, minLength: 24, maxLength: 256 }
     Invite:
       type: object
       required: [token, expiresAt]
