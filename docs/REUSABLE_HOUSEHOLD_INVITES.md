@@ -1,7 +1,8 @@
 # Reusable household invitations
 
-**Status:** Code and migration prepared; migration 011 has not been applied to
-Supabase. Database-backed behavior and acceptance tests remain unverified.
+**Status:** Migration 011 was applied to the Homi project as confirmed by the
+owner. Reuse was live-tested with an isolated household; the five-member limit,
+expiry, revocation, and concurrent-capacity behavior remain unverified.
 
 ## Root cause
 
@@ -40,19 +41,27 @@ authorization, locking order, reusable redemption, duplicate protection,
 expiry/revocation checks, the five-member limit, API wiring, and user-facing
 copy. These checks do not execute PostgreSQL functions.
 
-Still required after the owner reviews and manually applies migration 011 to
-the intended Supabase project:
+### Live test results
 
-1. Join two different test accounts using the same invitation.
-2. Retry with an account that already joined and confirm no duplicate
-   membership is created.
-3. Fill an isolated test household to five members; confirm a sixth join is
+The owner confirmed migration 011 was installed in Homi and approved a
+disposable test there. Five configured credential entries resolved to only
+three distinct test accounts, so the test verified reuse for three total
+household members, not the full five-member capacity.
+
+- Created a temporary household and one invitation.
+- Two different test accounts joined using the same invitation; both requests
+  returned HTTP 200.
+- A repeat join by an account already in the test household returned HTTP 400.
+- The household still had exactly three members after the rejected repeat.
+- Deleted the temporary household successfully (HTTP 204). No existing
+  household was used or changed.
+
+### Still unverified
+
+1. Fill a household to five members and confirm a sixth distinct user is
    rejected with the exact capacity message.
-4. Revoke a link as admin and confirm it fails; confirm a non-admin cannot
+2. Revoke a link as admin; confirm it fails afterward and a non-admin cannot
    revoke it.
-5. Confirm an expired link is rejected.
-6. Race two isolated test users for the final slot; exactly one should join.
-7. Confirm the members see the same inventory and household data.
-
-No SQL was executed and no production or household data was changed while
-preparing this update.
+3. Confirm an expired link is rejected.
+4. Race two isolated test users for the final slot; exactly one should join.
+5. Confirm members see the same household inventory and data.
