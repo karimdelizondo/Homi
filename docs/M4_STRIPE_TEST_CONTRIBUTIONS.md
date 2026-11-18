@@ -141,6 +141,30 @@ flow.
   public configuration is complete. The sign-in page loaded; the browser was
   not signed into a Development account. No Stripe test credentials are set.
 
+### Development Test Mode setup — 2026-11-18
+
+- The user added the Development Stripe Test Mode API key and webhook signing
+  secret through Replit Secrets. The Test Mode webhook endpoint was created in
+  Stripe with the Checkout events required by this app.
+- `HOMI_DEV_TEST_CHECKOUT_ENABLED=true` was set in the Development environment
+  only. The API workflow was restarted; startup completed and `/api/healthz`
+  returned HTTP 200. No Stripe API request or Checkout Session was created by
+  this setup.
+- The user created a new account in the Development-connected app. The
+  authenticated household-list request returned HTTP 200. A disposable
+  Development household was created (API returned HTTP 201), and the user added
+  a toilet-paper inventory item (API returned HTTP 201).
+- The first product-offer search, made after a postal code was entered,
+  returned a generic SerpApi failure; the API log recorded HTTP 503 but not the
+  provider error category, so the postal-code cause has not been independently
+  verified. A later user-initiated search returned HTTP 200, and the user
+  reported that toilet-paper results appeared. Both attempts count against the
+  application's monthly search cap; no further search was made by the agent.
+- Because the purchase proposal form requires a product listing URL, no
+  proposal was created. No Stripe Checkout Session, test-card payment, real
+  payment, retailer order, or transfer has been attempted. End-to-end Checkout
+  and webhook delivery remain unverified and paused.
+
 ## References
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
