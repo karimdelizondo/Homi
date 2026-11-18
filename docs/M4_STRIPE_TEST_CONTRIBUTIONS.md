@@ -177,6 +177,11 @@ flow.
   for the app's test key still needs verification. Webhook delivery and
   persisted `paid_test` status remain unverified; no real payment, retailer
   order, or transfer has occurred.
+- A later Workbench Logs screenshot, with POST requests included, showed only
+  `POST /v1/webhook_endpoints` and no `POST /v1/checkout/sessions` for the
+  checkout window. The Stripe account/environment currently viewed therefore
+  has not yet been shown to match the account used by Homi's Test Mode key.
+  Do not repeat checkout until this context is confirmed.
 
 ## References
 
