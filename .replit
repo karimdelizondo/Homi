@@ -23,3 +23,6 @@ timeoutMs = 20000
 
 [userenv.shared]
 DISABLE_LIVE_PURCHASING = "true"
+
+[userenv.development]
+HOMI_DEV_TEST_CHECKOUT_ENABLED = "true"
