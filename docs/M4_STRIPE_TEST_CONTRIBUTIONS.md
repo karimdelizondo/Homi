@@ -172,9 +172,11 @@ flow.
   initially showed zero deliveries. The endpoint configuration was imported
   from Live Mode into Test Mode, the user updated
   `HOMI_DEV_STRIPE_WEBHOOK_SECRET` to the Test Mode endpoint's signing secret,
-  and the API restarted cleanly. Webhook delivery and persisted `paid_test`
-  status remain unverified; no real payment, retailer order, or transfer has
-  occurred.
+  and the API restarted cleanly. The user also reports that Stripe's Test Mode
+  Events view contains no events, so the matching Stripe account/environment
+  for the app's test key still needs verification. Webhook delivery and
+  persisted `paid_test` status remain unverified; no real payment, retailer
+  order, or transfer has occurred.
 
 ## References
 
