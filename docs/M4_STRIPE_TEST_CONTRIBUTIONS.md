@@ -127,14 +127,19 @@ flow.
   `SUPABASE_PUBLISHABLE_KEY` exist in Shared Secrets and point at original
   Homi. The Development-only `HOMI_DEV_*` variables were not present at that
   check. Secret values were not read or displayed.
-- After adding explicit Development-only Supabase and Stripe variable names,
-  the API suite passed all 10 Stripe tests, workspace typecheck passed, and the
+- After updating the code to use explicit Development-only Supabase and Stripe
+  variable names, the API suite passed all 10 Stripe tests, workspace typecheck passed, and the
   API build passed. A regression test verifies the Test Checkout flow is not
   enabled until Development Supabase settings are provided and rejects the
   original Shared Homi URL when configured as the Development URL.
 - The API was restarted cleanly after those changes and `/api/healthz` returned
   HTTP 200. Live database requests and Stripe Checkout/webhook flows remain
   untested.
+- The user added Homi Development URL, publishable key, and server key as
+  Development secrets. A sanitized `/api/config` check confirmed the app uses
+  that Development URL, that it differs from Shared original Homi, and that
+  public configuration is complete. The sign-in page loaded; the browser was
+  not signed into a Development account. No Stripe test credentials are set.
 
 ## References
 
