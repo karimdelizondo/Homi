@@ -160,10 +160,21 @@ flow.
   verified. A later user-initiated search returned HTTP 200, and the user
   reported that toilet-paper results appeared. Both attempts count against the
   application's monthly search cap; no further search was made by the agent.
-- Because the purchase proposal form requires a product listing URL, no
-  proposal was created. No Stripe Checkout Session, test-card payment, real
-  payment, retailer order, or transfer has been attempted. End-to-end Checkout
-  and webhook delivery remain unverified and paused.
+- The user reports that toilet-paper offers appeared and selected a Walmart
+  listing. The proposal was created successfully (API returned HTTP 201), then
+  approved in the app. No additional product search was performed by the agent.
+- The contribution-checkout API returned HTTP 200 and created a Stripe Test
+  Mode Checkout Session. The user reports Stripe displayed a successful test
+  payment and returned to Purchases. After refresh, Homi still displayed
+  "Continue Test Checkout", correctly reflecting that no verified webhook has
+  updated the saved contribution status.
+- API logs contain no POST to `/api/stripe/webhook`, and the Stripe endpoint
+  initially showed zero deliveries. The endpoint configuration was imported
+  from Live Mode into Test Mode, the user updated
+  `HOMI_DEV_STRIPE_WEBHOOK_SECRET` to the Test Mode endpoint's signing secret,
+  and the API restarted cleanly. Webhook delivery and persisted `paid_test`
+  status remain unverified; no real payment, retailer order, or transfer has
+  occurred.
 
 ## References
 
