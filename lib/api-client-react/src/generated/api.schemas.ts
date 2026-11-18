@@ -365,6 +365,68 @@ export interface PurchaseAllocation {
   amountCents: number;
 }
 
+export type PurchaseContributionCurrencyCode = typeof PurchaseContributionCurrencyCode[keyof typeof PurchaseContributionCurrencyCode];
+
+
+export const PurchaseContributionCurrencyCode = {
+  CAD: 'CAD',
+} as const;
+
+export type PurchaseContributionStatus = typeof PurchaseContributionStatus[keyof typeof PurchaseContributionStatus];
+
+
+export const PurchaseContributionStatus = {
+  pending_test: 'pending_test',
+  paid_test: 'paid_test',
+  failed_test: 'failed_test',
+  cancelled_test: 'cancelled_test',
+} as const;
+
+export interface PurchaseContribution {
+  id: string;
+  proposalId: string;
+  userId: string;
+  displayName: string;
+  /** @minimum 0 */
+  amountCents: number;
+  currencyCode: PurchaseContributionCurrencyCode;
+  status: PurchaseContributionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PurchaseContributionInput {
+  idempotencyKey: string;
+}
+
+export type PurchaseContributionCheckoutCurrencyCode = typeof PurchaseContributionCheckoutCurrencyCode[keyof typeof PurchaseContributionCheckoutCurrencyCode];
+
+
+export const PurchaseContributionCheckoutCurrencyCode = {
+  CAD: 'CAD',
+} as const;
+
+export type PurchaseContributionCheckoutStatus = typeof PurchaseContributionCheckoutStatus[keyof typeof PurchaseContributionCheckoutStatus];
+
+
+export const PurchaseContributionCheckoutStatus = {
+  pending_test: 'pending_test',
+  paid_test: 'paid_test',
+  failed_test: 'failed_test',
+  cancelled_test: 'cancelled_test',
+} as const;
+
+export interface PurchaseContributionCheckout {
+  id: string;
+  proposalId: string;
+  /** @minimum 50 */
+  amountCents: number;
+  currencyCode: PurchaseContributionCheckoutCurrencyCode;
+  status: PurchaseContributionCheckoutStatus;
+  /** @nullable */
+  checkoutUrl: string | null;
+}
+
 /**
  * @nullable
  */
@@ -418,6 +480,7 @@ export interface PurchaseProposal {
   /** @nullable */
   decisionByName: string | null;
   allocations: PurchaseAllocation[];
+  contributions: PurchaseContribution[];
 }
 
 export type SimulatedPurchaseStatus = typeof SimulatedPurchaseStatus[keyof typeof SimulatedPurchaseStatus];
@@ -445,6 +508,8 @@ export interface SimulatedPurchase {
 export interface Purchases {
   proposals: PurchaseProposal[];
   history: SimulatedPurchase[];
+  contributionsEnabled: boolean;
+  testCheckoutReady: boolean;
 }
 
 /**

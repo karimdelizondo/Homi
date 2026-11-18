@@ -329,6 +329,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SimulatedPurchase" }
+  /households/{householdId}/purchase-proposals/{proposalId}/contribution-checkout:
+    post:
+      operationId: startPurchaseContribution
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseContributionInput" }
+      responses:
+        "200":
+          description: This member's server-calculated CAD allocation and test Checkout URL, if not already paid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseContributionCheckout" }
+        "403":
+          description: The member has no allocation on this proposal
+        "409":
+          description: The proposal or allocation is no longer eligible for test checkout
+        "503":
+          description: Test-mode Stripe or the development migration is not configured
   /demo:
     get:
       operationId: getDemo
@@ -552,9 +575,37 @@ components:
         userId: { type: string, format: uuid }
         displayName: { type: string }
         amountCents: { type: integer, minimum: 0 }
+    PurchaseContribution:
+      type: object
+      required: [id, proposalId, userId, displayName, amountCents, currencyCode, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        amountCents: { type: integer, minimum: 0 }
+        currencyCode: { type: string, enum: [CAD] }
+        status: { type: string, enum: [pending_test, paid_test, failed_test, cancelled_test] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PurchaseContributionInput:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey: { type: string, format: uuid }
+    PurchaseContributionCheckout:
+      type: object
+      required: [id, proposalId, amountCents, currencyCode, status, checkoutUrl]
+      properties:
+        id: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        amountCents: { type: integer, minimum: 50 }
+        currencyCode: { type: string, enum: [CAD] }
+        status: { type: string, enum: [pending_test, paid_test, failed_test, cancelled_test] }
+        checkoutUrl: { type: ["string", "null"], format: uri }
     PurchaseProposal:
       type: object
-      required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations]
+      required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations, contributions]
       properties:
         id: { type: string, format: uuid }
         householdId: { type: string, format: uuid }
@@ -574,6 +625,9 @@ components:
         allocations:
           type: array
           items: { $ref: "#/components/schemas/PurchaseAllocation" }
+        contributions:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseContribution" }
     SimulatedPurchase:
       type: object
       required: [id, proposalId, receiptCode, itemName, productTitle, retailer, productUrl, totalCents, createdAt, status, allocations]
@@ -593,7 +647,7 @@ components:
           items: { $ref: "#/components/schemas/PurchaseAllocation" }
     Purchases:
       type: object
-      required: [proposals, history]
+      required: [proposals, history, contributionsEnabled, testCheckoutReady]
       properties:
         proposals:
           type: array
@@ -601,6 +655,10 @@ components:
         history:
           type: array
           items: { $ref: "#/components/schemas/SimulatedPurchase" }
+        contributionsEnabled:
+          type: boolean
+        testCheckoutReady:
+          type: boolean
     PurchaseProposalInput:
       type: object
       required: [itemId, itemName, productTitle, retailer, productUrl, estimatedTotalCents, estimateBasis, idempotencyKey]

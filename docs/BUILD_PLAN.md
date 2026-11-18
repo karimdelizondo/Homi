@@ -67,7 +67,7 @@ Implementation note: frontend/API and migration have been authored. The owner su
 **Acceptance:** Connected roommates see safe in-app alerts; repeated scheduled checks do not create duplicate proposals.
 
 ## M5 — Optional third-party demonstrations (only if stable)
-- [ ] Stripe Sandbox test checkout **only**, webhook signature verification, test payment status.
+- [x] Stripe Test Mode contribution scope is approved; implementation and verification are tracked in `docs/M4_STRIPE_TEST_CONTRIBUTIONS.md`.
 - [ ] Crossmint **research-only / optional spike**: confirm Canada, eligibility, approved budget, safe test environment. Feature flag `DISABLE_LIVE_PURCHASING=true` remains true for school demo.
 
 **Acceptance:** Each optional integration is explicitly labeled live/test/mock; missing providers do not prevent P0 demonstration. If test environment cannot be verified, skip Crossmint coding.

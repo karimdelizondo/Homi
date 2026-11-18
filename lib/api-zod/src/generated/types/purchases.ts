@@ -11,4 +11,6 @@ import type { SimulatedPurchase } from './simulatedPurchase';
 export interface Purchases {
   proposals: PurchaseProposal[];
   history: SimulatedPurchase[];
+  contributionsEnabled: boolean;
+  testCheckoutReady: boolean;
 }

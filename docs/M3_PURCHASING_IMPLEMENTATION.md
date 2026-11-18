@@ -28,6 +28,10 @@ and duplicate-prevention checks remain unverified.
 
 - Supabase remains the only data service used by this workflow; no new paid
   provider or API credential is required.
+- This M3 simulation remains unchanged. The separately scoped M4 Stripe Test
+  Mode contribution demonstration is documented in
+  `docs/M4_STRIPE_TEST_CONTRIBUTIONS.md`; it does not fund or complete these
+  simulated purchases.
 - New tables enable RLS and allow household members to read only their
   household's proposals, allocations, approvals, and mock orders. Client-side
   table writes are not granted; writes go through membership-checked

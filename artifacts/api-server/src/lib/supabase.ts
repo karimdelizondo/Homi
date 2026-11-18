@@ -52,6 +52,9 @@ export function checkDb(error: { code?: string; message: string } | null): void 
   if (error.code === "P0002") throw new HttpError(404, "This record is not available in your household.");
   if (["PT409", "40001"].includes(error.code ?? "")) throw new HttpError(409, "A roommate changed this item. Refresh and try again.");
   if (error.code === "23505") throw new HttpError(409, "This action has already been recorded.");
+  if (error.code === "22023" && error.message === "Only an approved proposal can start a test contribution.") {
+    throw new HttpError(409, "Only approved proposals can start a test contribution.");
+  }
   if (["22023", "23514", "P0001"].includes(error.code ?? "")) {
     // SQL raises only these allowlisted user-safe validation messages.
     const safe = [
@@ -73,6 +76,11 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "Only approved proposals can be recorded as simulated purchases.",
       "Request key required.",
       "This request key was already used for a different action.",
+      "A proposal and request key are required.",
+      "This saved share is below Stripe Checkout’s minimum of 50 CAD cents.",
+      "The saved allocation changed; this request cannot be reused.",
+      "Stripe returned an invalid test Checkout link.",
+      "A different Checkout session is already attached.",
     ];
     throw new HttpError(400, safe.includes(error.message) ? error.message : "Some item details are invalid. Check your entries.");
   }

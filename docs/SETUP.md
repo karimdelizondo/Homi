@@ -109,3 +109,16 @@ The public sample endpoint is static and read-only; refresh restores its view. F
 ## Publishing
 
 Publishing is not approved yet. Supabase migrations are external and are **not** applied by Replit Publish. Before any publication, complete M1 isolation checks, configure the exact public Auth redirect URLs, review logs and environment settings, and get separate approval.
+
+## M4 Stripe Test Mode contributions
+
+This optional demonstration is separate from simulated purchase history. It uses
+Stripe-hosted Test Mode Checkout for a member's saved CAD allocation only. The
+webhook, not the return page, is the source of payment status. It does not pool
+funds, place an order, transfer money, or change inventory. Setup and verification
+instructions are in `docs/M4_STRIPE_TEST_CONTRIBUTIONS.md`.
+
+**Do not add these credentials to Shared or Production Secrets.** First apply the
+reviewed migration to Homi Development and use development-only secrets. The
+Supabase server key is highly privileged and must never be added to the browser
+app or shared project environment.

@@ -4,7 +4,7 @@
 
 > **Product promise:** Shared household essentials without one roommate becoming the designated buyer, bookkeeper, and reminder system.
 >
-> **Safety/scope:** Purchasing, Stripe, Crossmint, payment collection, and transfers are not enabled or authorized. Any future checkout flow must remain mock-only until separately approved. The app cannot move pooled roommate funds to a retailer or make live purchases. Crossmint is the selected prospective ordering provider, **not yet validated for Canadian delivery, production eligibility, or a safe test environment**. Never imply the demo is placing real orders.
+> **Safety/scope:** Stripe Checkout is authorized only for a clearly labeled Test Mode contribution demonstration tied to an approved Homi proposal. Test contributions do not pool funds, complete purchases, trigger transfers, place retailer orders, or change inventory. Live payments, Stripe Connect, Crossmint transactions, and retailer orders remain disabled and require separate approval.
 
 ## 1. Overview and product opportunity
 
@@ -54,7 +54,7 @@ Homi couples **shared consumable inventory + projected restock timing + multi-pe
 | F07 | SerpApi shopping search behind a server adapter; preserve provider-supplied prices, quantities, availability, retailers, and links without inventing missing fields | P1 | At least one real result is shown when quota/access permits and labeled non-binding; any later mock fallback is visibly labeled simulated |
 | F08 | Household split rules: default equal; adjustable percentages totaling 100% | P0 | $24.00 among 4 equals $6.00 each; rounding totals exactly match total |
 | F09 | Approval workflow and household/admin spending caps | P0 | Over-cap, missing approval, or stale price is blocked |
-| F10 | Stripe test/sandbox contribution demonstration, with clearly labeled test transactions | P1 | Test checkout/webhook recorded without any real charge; no test settlement interpreted as pooled spendable cash |
+| F10 | Stripe Test Mode contribution demonstration for a member's saved CAD allocation | P1 | Server-calculated amount, signed/deduplicated webhook status, and clear Test Mode labels; no live charge, transfer, retailer order, or inventory change |
 | F11 | Mock retailer checkout through a provider-neutral ordering adapter | P0 | Simulated order has receipt-like ID and immutable audit trail; no real retailer called |
 | F12 | Crossmint Agent Checkouts integration behind `DISABLE_LIVE_PURCHASING=true` | P2 (research/optional demo spike) | Only tested after feasibility, cost, and permission review; no live purchase in course MVP |
 | F13 | In-app notifications backed by Supabase PostgreSQL and Realtime | P0 | A member sees approval, low-stock, order-state updates while connected and after refresh |
@@ -91,7 +91,7 @@ Homi couples **shared consumable inventory + projected restock timing + multi-pe
 4. Purchasing Agent creates a **purchase proposal** with item, quantity, merchant, product URL, quote timestamp, and explicit approval status. Do not claim inventory or a Google Shopping price guarantees stock.
 5. Finance Agent explains the proposed split; **server calculates exact CAD cents**. Example: $24.00 total, 4 equal members, $6.00 each.
 6. Household authorization is checked independently: membership, budget, per-order cap, fresh quote, approval requirements, missing/failed test contributions, and duplicate request.
-7. Approved P0 flow calls **MockOrderAdapter**; optional Stripe test flow records test status via verified webhook. No provider is allowed to charge a real card or order real goods.
+7. Approved P0 flow calls **MockOrderAdapter**; the separately approved Stripe Test Mode demonstration records a member's saved allocation through a verified webhook. Neither flow charges a real card, transfers funds, or orders real goods.
 8. Backend logs a `simulated` order, links item and split allocations, and generates Supabase in-app notifications.
 9. When the household **confirms** delivery, inventory can be incremented and purchase history updated; merely placing an order never automatically marks it delivered.
 10. `Buy Again` reads the prior item and product link from Supabase, **re-fetches current availability/price**, creates a new proposal, and repeats approval; never initiates a payment from an old receipt.
@@ -174,7 +174,7 @@ Homi's **three agents are logical, narrowly scoped Gemini workflows**, not neces
 Every route requires a validated Supabase session and scoped household membership except registration/invitation endpoints. Webhooks (if activated) require signed verification and replay protection. Rate-limit sensitive operations.
 
 ### Secrets/configuration (names only; never put values in files)
-`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (backend-only if needed), `STRIPE_SECRET_KEY` (test only), `STRIPE_WEBHOOK_SECRET` (test only), `VITE_STRIPE_PUBLISHABLE_KEY` (test), `SERPAPI_API_KEY`, `CROSSMINT_API_KEY` (NOT for live checkout until approval), `DISABLE_LIVE_PURCHASING=true`.
+`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY` (development API server only, webhook RPC), `STRIPE_SECRET_KEY` (test key only), `STRIPE_WEBHOOK_SECRET` (development test endpoint only), `SERPAPI_API_KEY`, `CROSSMINT_API_KEY` (NOT for live checkout until separate approval), `DISABLE_LIVE_PURCHASING=true`. Homi uses Stripe-hosted Checkout, so no browser Stripe key is required.
 
 ## 8. Acceptance tests and safety requirements
 
@@ -195,7 +195,7 @@ Every route requires a validated Supabase session and scoped household membershi
 ## 9. Explicit MVP exclusions and deferred decisions
 
 - **Not in MVP:** real retailer purchases, unattended live agent payment, custody/pooling of roommate money, merchant contracts, native iOS/Android app, closed-app push/SMS, price or stock guarantees, computer vision inventory, enterprise-level inventory analytics.
-- **Deferred / verify before integrating:** SerpApi Canadian data quality and refresh budget; Crossmint permitted retailers in Calgary, eligible developer access, stable API, pricing and staging/test environment; whether Stripe/Crossmint can support future approved funds flows legally; native push provider if future app requires it.
+- **Deferred / verify before integrating:** SerpApi Canadian data quality and refresh budget; Crossmint permitted retailers in Calgary, eligible developer access, stable API, pricing and staging/test environment; whether any future real-money roommate settlement is legally and operationally viable; native push provider if future app requires it. Stripe Test Mode contributions are a non-settling demo only, not evidence that real funds flows are supported.
 - **Replit Agent must not resolve these by inventing unsupported API features** or silently creating accounts/activating billing.
 - **M1 limitation accepted by owner (2026-11-15):** invitation-expiry and five-member-capacity tests remain untested; these are explicitly deferred, not marked as passed.
 - **M2 AI constraint:** Gemini `gemini-3.5-flash-lite` only, Google Free tier, server-side `GEMINI_API_KEY`, 20 calls/day across Homi. Google Free-tier prompts may be used to improve Google's products; send only minimal inventory signals. Paid fallback is disabled.

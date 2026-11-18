@@ -1,6 +1,6 @@
 # Homi — Decision Register
 
-**Updated:** 2026-11-16 · **Scope:** Product-level selections confirmed by project owner in conversation; final service terms/technical viability still require testing.
+**Updated:** 2026-11-17 · **Scope:** Product-level selections confirmed by project owner in conversation; final service terms/technical viability still require testing.
 
 | Decision | Chosen | Confirmation / limitation |
 |---|---|---|
@@ -41,5 +41,8 @@ On 2026-11-15, the owner explicitly deferred invitation expiry and five-member c
 On 2026-11-15, the owner chose product discovery as the first M3 feature, supplied `SERPAPI_API_KEY` through Replit Secrets, and limited use to the provider's Free plan. Homi's application cap remains 100 searches per UTC month. On 2026-11-16, the owner approved restoring broader Calgary-localized provider listings with unverified labels; no exact postal-area or physical-branch claim may be made. M3 work remains staged: no real orders, Stripe/Crossmint transactions, payment collection, or transfers are authorized.
 
 The development usage migration was applied on 2026-11-15 and all three installation/access checks passed. The owner confirmed Google's HTML response was a sign-in page and SerpApi reported a successful but fully empty Shopping result for the Canadian query. One owner-approved Light search returned ten listings, but its first listing was unrelated to toilet paper. Existing relevance filters remain enabled; restored results are clearly labeled as provider listings with unverified local availability.
+
+### M4 Stripe contribution demo
+The active M4 task authorizes a Stripe-hosted Checkout demonstration using test-mode keys only, for each signed-in member's saved CAD allocation on an approved proposal. Contribution status can change only from signed, deduplicated test webhook events. Test contributions do not pool funds, complete a purchase, create a retailer order, update inventory, or transfer money. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the Supabase server key are development-only; no live key or production database is authorized.
 
 Log: date, proposer/approver, feature/vendor, reason, alternatives, impact, and new acceptance tests. Current document is a decision summary, not proof that any live connection was tested.

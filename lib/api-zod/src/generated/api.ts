@@ -426,6 +426,8 @@ export const ListPurchasesParams = zod.object({
 
 export const listPurchasesResponseProposalsItemAllocationsItemAmountCentsMin = 0;
 
+export const listPurchasesResponseProposalsItemContributionsItemAmountCentsMin = 0;
+
 
 export const listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin = 0;
 
@@ -452,6 +454,17 @@ export const ListPurchasesResponse = zod.object({
   "userId": zod.string().uuid(),
   "displayName": zod.string(),
   "amountCents": zod.number().int().min(listPurchasesResponseProposalsItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(listPurchasesResponseProposalsItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 }))
 })),
   "history": zod.array(zod.object({
@@ -470,7 +483,9 @@ export const ListPurchasesResponse = zod.object({
   "displayName": zod.string(),
   "amountCents": zod.number().int().min(listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin)
 }))
-}))
+})),
+  "contributionsEnabled": zod.boolean(),
+  "testCheckoutReady": zod.boolean()
 })
 
 
@@ -508,6 +523,8 @@ export const CreatePurchaseProposalBody = zod.object({
 
 export const createPurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
 
+export const createPurchaseProposalResponseContributionsItemAmountCentsMin = 0;
+
 
 
 export const CreatePurchaseProposalResponse = zod.object({
@@ -530,6 +547,17 @@ export const CreatePurchaseProposalResponse = zod.object({
   "userId": zod.string().uuid(),
   "displayName": zod.string(),
   "amountCents": zod.number().int().min(createPurchaseProposalResponseAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(createPurchaseProposalResponseContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 }))
 })
 
@@ -545,6 +573,8 @@ export const DecidePurchaseProposalBody = zod.object({
 
 
 export const decidePurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
+
+export const decidePurchaseProposalResponseContributionsItemAmountCentsMin = 0;
 
 
 
@@ -568,6 +598,17 @@ export const DecidePurchaseProposalResponse = zod.object({
   "userId": zod.string().uuid(),
   "displayName": zod.string(),
   "amountCents": zod.number().int().min(decidePurchaseProposalResponseAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(decidePurchaseProposalResponseContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 }))
 })
 
@@ -602,6 +643,29 @@ export const RecordSimulatedPurchaseResponse = zod.object({
   "displayName": zod.string(),
   "amountCents": zod.number().int().min(recordSimulatedPurchaseResponseAllocationsItemAmountCentsMin)
 }))
+})
+
+
+export const StartPurchaseContributionParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const StartPurchaseContributionBody = zod.object({
+  "idempotencyKey": zod.string().uuid()
+})
+
+export const startPurchaseContributionResponseAmountCentsMin = 50;
+
+
+
+export const StartPurchaseContributionResponse = zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "amountCents": zod.number().int().min(startPurchaseContributionResponseAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "checkoutUrl": zod.string().url().nullable()
 })
 
 

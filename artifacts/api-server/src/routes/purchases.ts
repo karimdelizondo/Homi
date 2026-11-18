@@ -11,9 +11,18 @@ import {
   RecordSimulatedPurchaseBody,
   RecordSimulatedPurchaseParams,
   RecordSimulatedPurchaseResponse,
+  StartPurchaseContributionBody,
+  StartPurchaseContributionParams,
+  StartPurchaseContributionResponse,
 } from "@workspace/api-zod";
 import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase";
 import { assertExactEqualSplit } from "../lib/expense-splits";
+import {
+  createServiceSupabaseClient,
+  getDevelopmentAppOrigin,
+  getStripeTestClient,
+  isTestCheckoutConfigured,
+} from "../lib/stripe-test";
 
 const router: IRouter = Router();
 
@@ -39,6 +48,20 @@ async function loadPurchases(req: Request, householdId: string) {
   checkDb(proposals.error);
   checkDb(allocations.error);
   checkDb(orders.error);
+  const proposalIds = (proposals.data ?? []).map((row) => row.id);
+  const contributionsQuery = auth.db.from("purchase_contributions").select(
+    "id,proposal_id,user_id,amount_cents,currency_code,status,created_at,updated_at",
+  );
+  const contributionResult = proposalIds.length
+    ? await contributionsQuery.in("proposal_id", proposalIds).order("created_at", { ascending: false })
+    : await contributionsQuery.limit(0);
+  const contributionsEnabled = !contributionResult.error;
+  if (
+    contributionResult.error
+    && !["PGRST205", "42P01"].includes(contributionResult.error.code ?? "")
+  ) {
+    checkDb(contributionResult.error);
+  }
 
   const byProposal = new Map<string, Array<{
     userId: string; displayName: string; amountCents: number;
@@ -54,6 +77,44 @@ async function loadPurchases(req: Request, householdId: string) {
   }
   const proposalRows = proposals.data ?? [];
   const proposalById = new Map(proposalRows.map((row) => [row.id, row]));
+  const contributionsByProposal = new Map<string, Array<{
+    id: string;
+    proposalId: string;
+    userId: string;
+    displayName: string;
+    amountCents: number;
+    currencyCode: "CAD";
+    status: "pending_test" | "paid_test" | "failed_test" | "cancelled_test";
+    createdAt: string;
+    updatedAt: string;
+  }>>();
+  const allocationNames = new Map<string, string>();
+  const latestContributionKeys = new Set<string>();
+  for (const allocation of allocations.data ?? []) {
+    allocationNames.set(`${allocation.proposal_id}:${allocation.user_id}`, allocation.display_name);
+  }
+  for (const row of contributionResult.data ?? []) {
+    const contributionKey = `${row.proposal_id}:${row.user_id}`;
+    if (latestContributionKeys.has(contributionKey)) continue;
+    latestContributionKeys.add(contributionKey);
+    const displayName = allocationNames.get(`${row.proposal_id}:${row.user_id}`);
+    if (!displayName) {
+      throw new HttpError(502, "A saved test contribution no longer matches its household allocation.", "CONTRIBUTION_INTEGRITY_ERROR");
+    }
+    const list = contributionsByProposal.get(row.proposal_id) ?? [];
+    list.push({
+      id: row.id,
+      proposalId: row.proposal_id,
+      userId: row.user_id,
+      displayName,
+      amountCents: Number(row.amount_cents),
+      currencyCode: "CAD",
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    });
+    contributionsByProposal.set(row.proposal_id, list);
+  }
   for (const row of proposalRows) {
     if (row.status === "approved" || row.status === "recorded_simulated") {
       try {
@@ -80,6 +141,7 @@ async function loadPurchases(req: Request, householdId: string) {
     decisionAt: row.decision_at,
     decisionByName: row.decision_by_name,
     allocations: byProposal.get(row.id) ?? [],
+    contributions: contributionsByProposal.get(row.id) ?? [],
   });
 
   const history = (orders.data ?? []).flatMap((order: any) => {
@@ -103,6 +165,8 @@ async function loadPurchases(req: Request, householdId: string) {
   return ListPurchasesResponse.parse({
     proposals: proposalRows.map(proposalDto),
     history,
+    contributionsEnabled,
+    testCheckoutReady: contributionsEnabled && isTestCheckoutConfigured(),
   });
 }
 
@@ -167,6 +231,7 @@ router.post("/households/:householdId/purchase-proposals", async (req, res): Pro
     decisionAt: proposal.decision_at,
     decisionByName: proposal.decision_by_name,
     allocations: [],
+    contributions: [],
   }));
 });
 
@@ -202,6 +267,110 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/record-simu
   const purchase = purchases.history.find((entry) => entry.proposalId === proposalId);
   if (!purchase) throw new HttpError(404, "Simulated purchase record not found.");
   res.status(201).json(RecordSimulatedPurchaseResponse.parse(purchase));
+});
+
+router.post("/households/:householdId/purchase-proposals/:proposalId/contribution-checkout", async (req, res): Promise<void> => {
+  const params = parse(StartPurchaseContributionParams, req.params);
+  const body = parse(StartPurchaseContributionBody, req.body);
+  const auth = await authenticate(req);
+  await requireMember(auth, params.householdId);
+  if (!isTestCheckoutConfigured()) {
+    throw new HttpError(
+      503,
+      "Stripe Test Mode contributions are not configured in this development environment.",
+      "TEST_CHECKOUT_SETUP_REQUIRED",
+    );
+  }
+
+  const { data, error } = await auth.db.rpc("homi_start_purchase_contribution", {
+    p_household_id: params.householdId,
+    p_proposal_id: params.proposalId,
+    p_idempotency_key: body.idempotencyKey,
+  });
+  checkDb(error);
+  const attempt = data as any;
+  const existingCheckoutUrl = attempt.status === "pending_test"
+    ? attempt.checkout_url ?? null
+    : null;
+  const responseFor = (row: any, checkoutUrl: string | null) => StartPurchaseContributionResponse.parse({
+    id: row.id,
+    proposalId: row.proposal_id,
+    amountCents: Number(row.amount_cents),
+    currencyCode: row.currency_code,
+    status: row.status,
+    checkoutUrl,
+  });
+
+  if (attempt.status !== "pending_test" || existingCheckoutUrl) {
+    res.json(responseFor(attempt, existingCheckoutUrl));
+    return;
+  }
+
+  const stripe = getStripeTestClient();
+  const origin = getDevelopmentAppOrigin(req);
+  const successUrl = new URL("/purchases", origin);
+  successUrl.searchParams.set("contribution", "success");
+  successUrl.searchParams.set("proposal_id", params.proposalId);
+  const cancelUrl = new URL("/purchases", origin);
+  cancelUrl.searchParams.set("contribution", "cancel");
+  cancelUrl.searchParams.set("proposal_id", params.proposalId);
+
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [{
+        quantity: 1,
+        price_data: {
+          currency: "cad",
+          unit_amount: Number(attempt.amount_cents),
+          product_data: {
+            name: "Homi roommate contribution",
+            description: "Test Mode only. Does not fund or complete a purchase.",
+          },
+        },
+      }],
+      success_url: successUrl.toString(),
+      cancel_url: cancelUrl.toString(),
+      client_reference_id: attempt.id,
+      metadata: {
+        homi_contribution_id: attempt.id,
+        homi_proposal_id: params.proposalId,
+        homi_household_id: params.householdId,
+        homi_user_id: auth.userId,
+      },
+    }, { idempotencyKey: `homi-contribution-${attempt.id}` });
+  } catch (stripeError) {
+    req.log.error({
+      attemptId: attempt.id,
+      errorType: stripeError instanceof Error ? stripeError.name : "Error",
+    }, "Stripe test Checkout session creation failed.");
+    throw new HttpError(502, "Stripe could not create a test Checkout session. Your contribution is still unpaid.");
+  }
+
+  if (
+    session.livemode !== false
+    || !session.id.startsWith("cs_test_")
+    || !session.url
+    || !session.url.startsWith("https://checkout.stripe.com/")
+    || session.mode !== "payment"
+    || session.amount_total !== Number(attempt.amount_cents)
+    || session.currency !== "cad"
+  ) {
+    req.log.error({ attemptId: attempt.id }, "Stripe returned a Checkout session outside Homi's test-only contract.");
+    throw new HttpError(502, "Stripe did not return a matching test-only CAD Checkout session.");
+  }
+
+  const { data: attached, error: attachError } = await createServiceSupabaseClient()
+    .rpc("homi_attach_purchase_contribution_checkout", {
+    p_household_id: params.householdId,
+    p_contribution_id: attempt.id,
+    p_user_id: auth.userId,
+    p_session_id: session.id,
+    p_checkout_url: session.url,
+  });
+  checkDb(attachError);
+  res.json(responseFor(attached, (attached as any)?.checkout_url ?? session.url));
 });
 
 export default router;

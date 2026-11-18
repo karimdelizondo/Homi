@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PurchaseAllocation } from './purchaseAllocation';
+import type { PurchaseContribution } from './purchaseContribution';
 import type { PurchaseProposalCurrencyCode } from './purchaseProposalCurrencyCode';
 import type { PurchaseProposalEstimateBasis } from './purchaseProposalEstimateBasis';
 import type { PurchaseProposalStatus } from './purchaseProposalStatus';
@@ -32,4 +33,5 @@ export interface PurchaseProposal {
   /** @nullable */
   decisionByName: string | null;
   allocations: PurchaseAllocation[];
+  contributions: PurchaseContribution[];
 }
