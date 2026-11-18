@@ -8,10 +8,10 @@ import {
   verifyStripeWebhook,
 } from "../src/lib/stripe-test";
 
-const oldStripeKey = process.env.STRIPE_SECRET_KEY;
-const oldWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+const oldStripeKey = process.env.HOMI_DEV_STRIPE_SECRET_KEY;
+const oldWebhookSecret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET;
 const oldNodeEnv = process.env.NODE_ENV;
-const oldFeatureFlag = process.env.HOMI_TEST_CHECKOUT_ENABLED;
+const oldFeatureFlag = process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED;
 const webhookSecret = "whsec_homi_test_secret";
 const householdId = "00000000-0000-4000-8000-000000000001";
 const proposalId = "00000000-0000-4000-8000-000000000002";
@@ -19,20 +19,21 @@ const contributionId = "00000000-0000-4000-8000-000000000003";
 const userId = "00000000-0000-4000-8000-000000000004";
 
 before(() => {
-  process.env.STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
-  process.env.STRIPE_WEBHOOK_SECRET = webhookSecret;
-  process.env.HOMI_TEST_CHECKOUT_ENABLED = "true";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
+  process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET = webhookSecret;
+  process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "true";
+  process.env.NODE_ENV = "development";
 });
 
 after(() => {
-  if (oldStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
-  else process.env.STRIPE_SECRET_KEY = oldStripeKey;
-  if (oldWebhookSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
-  else process.env.STRIPE_WEBHOOK_SECRET = oldWebhookSecret;
+  if (oldStripeKey === undefined) delete process.env.HOMI_DEV_STRIPE_SECRET_KEY;
+  else process.env.HOMI_DEV_STRIPE_SECRET_KEY = oldStripeKey;
+  if (oldWebhookSecret === undefined) delete process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET;
+  else process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET = oldWebhookSecret;
   if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = oldNodeEnv;
-  if (oldFeatureFlag === undefined) delete process.env.HOMI_TEST_CHECKOUT_ENABLED;
-  else process.env.HOMI_TEST_CHECKOUT_ENABLED = oldFeatureFlag;
+  if (oldFeatureFlag === undefined) delete process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED;
+  else process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = oldFeatureFlag;
 });
 
 function makeEvent(
@@ -95,62 +96,77 @@ function mockServiceDb(
 }
 
 test("only Stripe test keys can create a Checkout client", () => {
-  process.env.HOMI_TEST_CHECKOUT_ENABLED = "true";
-  process.env.STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
+  process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "true";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
   assert.ok(getStripeTestClient());
-  process.env.STRIPE_SECRET_KEY = "sk_live_not_allowed";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_live_not_allowed";
   assert.throws(() => getStripeTestClient(), /not configured/i);
-  process.env.STRIPE_SECRET_KEY = "rk_test_restricted_test_key";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "rk_test_restricted_test_key";
   assert.ok(getStripeTestClient());
-  process.env.STRIPE_SECRET_KEY = "rk_live_not_allowed";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "rk_live_not_allowed";
   assert.throws(() => getStripeTestClient(), /not configured/i);
-  process.env.STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
-  process.env.NODE_ENV = "production";
-  assert.throws(() => getStripeTestClient(), /not configured/i);
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
   process.env.NODE_ENV = "test";
-  process.env.HOMI_TEST_CHECKOUT_ENABLED = "false";
   assert.throws(() => getStripeTestClient(), /not configured/i);
-  process.env.HOMI_TEST_CHECKOUT_ENABLED = "true";
-  process.env.STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
+  process.env.NODE_ENV = "development";
+  process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "false";
+  assert.throws(() => getStripeTestClient(), /not configured/i);
+  process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "true";
+  process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
 });
 
 test("Checkout readiness requires test credentials in a non-production development host", async () => {
   const old = {
-    stripe: process.env.STRIPE_SECRET_KEY,
-    webhook: process.env.STRIPE_WEBHOOK_SECRET,
-    url: process.env.SUPABASE_URL,
-    supabaseSecret: process.env.SUPABASE_SECRET_KEY,
+    stripe: process.env.HOMI_DEV_STRIPE_SECRET_KEY,
+    webhook: process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET,
+    url: process.env.HOMI_DEV_SUPABASE_URL,
+    publishableKey: process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY,
+    supabaseSecret: process.env.HOMI_DEV_SUPABASE_SECRET_KEY,
+    sharedUrl: process.env.SUPABASE_URL,
     domain: process.env.REPLIT_DEV_DOMAIN,
     env: process.env.NODE_ENV,
-    featureFlag: process.env.HOMI_TEST_CHECKOUT_ENABLED,
+    featureFlag: process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED,
   };
   try {
-    process.env.STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
-    process.env.STRIPE_WEBHOOK_SECRET = webhookSecret;
-    process.env.HOMI_TEST_CHECKOUT_ENABLED = "true";
-    process.env.SUPABASE_URL = "https://homi-development.supabase.co";
-    process.env.SUPABASE_SECRET_KEY = "sb_secret_homi_dev_unit_test";
+    process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
+    process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET = webhookSecret;
+    process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "true";
+    process.env.HOMI_DEV_SUPABASE_URL = "https://homi-development.supabase.co";
+    process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_homi_dev_unit_test";
+    process.env.HOMI_DEV_SUPABASE_SECRET_KEY = "sb_secret_homi_dev_unit_test";
     process.env.REPLIT_DEV_DOMAIN = "homi-test.replit.dev";
     process.env.NODE_ENV = "development";
     const { isTestCheckoutConfigured } = await import("../src/lib/stripe-test");
     assert.equal(isTestCheckoutConfigured(), true);
+    process.env.SUPABASE_URL = "https://original-homi.supabase.co";
+    assert.equal(isTestCheckoutConfigured(), true);
+    process.env.HOMI_DEV_SUPABASE_URL = "https://original-homi.supabase.co";
+    assert.equal(isTestCheckoutConfigured(), false);
+    delete process.env.HOMI_DEV_SUPABASE_URL;
+    delete process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.HOMI_DEV_SUPABASE_SECRET_KEY;
+    assert.equal(isTestCheckoutConfigured(), false);
     process.env.NODE_ENV = "production";
     assert.equal(isTestCheckoutConfigured(), false);
   } finally {
-    if (old.stripe === undefined) delete process.env.STRIPE_SECRET_KEY;
-    else process.env.STRIPE_SECRET_KEY = old.stripe;
-    if (old.webhook === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
-    else process.env.STRIPE_WEBHOOK_SECRET = old.webhook;
-    if (old.url === undefined) delete process.env.SUPABASE_URL;
-    else process.env.SUPABASE_URL = old.url;
-    if (old.supabaseSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
-    else process.env.SUPABASE_SECRET_KEY = old.supabaseSecret;
+    if (old.stripe === undefined) delete process.env.HOMI_DEV_STRIPE_SECRET_KEY;
+    else process.env.HOMI_DEV_STRIPE_SECRET_KEY = old.stripe;
+    if (old.webhook === undefined) delete process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET;
+    else process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET = old.webhook;
+    if (old.url === undefined) delete process.env.HOMI_DEV_SUPABASE_URL;
+    else process.env.HOMI_DEV_SUPABASE_URL = old.url;
+    if (old.publishableKey === undefined) delete process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY = old.publishableKey;
+    if (old.supabaseSecret === undefined) delete process.env.HOMI_DEV_SUPABASE_SECRET_KEY;
+    else process.env.HOMI_DEV_SUPABASE_SECRET_KEY = old.supabaseSecret;
+    if (old.sharedUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = old.sharedUrl;
     if (old.domain === undefined) delete process.env.REPLIT_DEV_DOMAIN;
     else process.env.REPLIT_DEV_DOMAIN = old.domain;
     if (old.env === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = old.env;
-    if (old.featureFlag === undefined) delete process.env.HOMI_TEST_CHECKOUT_ENABLED;
-    else process.env.HOMI_TEST_CHECKOUT_ENABLED = old.featureFlag;
+    if (old.featureFlag === undefined) delete process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED;
+    else process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = old.featureFlag;
   }
 });
 

@@ -11,11 +11,12 @@ This does not pool or transfer funds, place a retailer order, change inventory,
 or enable live Stripe, Crossmint, or any other real payment flow. The application
 continues to keep its existing simulated-purchase workflow.
 
-**Implementation is prepared; the database migration and live test-mode flow are
-not yet verified.** No SQL has been run by Replit Agent, no Checkout session has
-been created, and no payment credential has been added to the app environment.
-The app currently keeps existing Purchases pages usable when this migration is
-not installed and shows a setup notice instead of exposing contribution buttons.
+**The implementation is prepared and the user reports that migration 014 was
+applied.** The attached Supabase export shows all 12 post-install assertions
+returned `true`. The export does not identify the project, so the project target
+is based on the user's report and the prior instruction to apply it in Homi
+Development. The app still needs Development-specific Supabase and Stripe
+configuration; no Checkout session or payment has been created.
 
 ## Data and security design
 
@@ -48,39 +49,32 @@ not installed and shows a setup notice instead of exposing contribution buttons.
 Keep the current Homi database unchanged. Apply this only to the separate
 **Homi Development** Supabase project.
 
-1. In Supabase, confirm the project name at the top says **Homi Development**.
-   Open **SQL Editor**, paste the complete contents of
-   `supabase/migrations/014_m4_stripe_test_contributions.sql`, review the
-   preflight and final verification query, then run it once. If the preflight
-   stops, do not remove the guard or rerun a partial version; share the exact
-   error first.
-2. Before switching the app, preserve the original Homi `SUPABASE_URL` and
-   `SUPABASE_PUBLISHABLE_KEY`. They currently exist in Replit's **Shared**
-   Secrets and point the app at the original Homi project. Replit does not allow
-   a conflicting Shared value to be overridden by a Development value. If you
-   want to keep the original project available, first copy its current values
-   from the Homi Supabase dashboard into Production Secrets (if production is
-   used), remove the Shared versions, then add the Homi Development URL and
-   publishable key under Development. Do not change Shared values until the
-   original values have been preserved.
-3. Add these Development Secrets:
-   - `HOMI_TEST_CHECKOUT_ENABLED`: the literal value `true`. This explicit
-     development-only switch is required in addition to test keys.
-   - `STRIPE_SECRET_KEY`: a Stripe **test** API key (`sk_test_...`); never use
-     an `sk_live_...` key.
-   - `STRIPE_WEBHOOK_SECRET`: the `whsec_...` signing secret from the
-     development test webhook endpoint.
-   - `SUPABASE_SECRET_KEY` (preferred) or the existing
-     `SUPABASE_SERVICE_ROLE_KEY`: the Homi Development server key. This key is
-     highly privileged and must stay in Replit Development Secrets only, never
-     in browser code or Shared/Production Secrets.
+1. The user reports that migration 014 was run. The attached export confirms
+   all 12 database/RLS/grant assertions passed. It does not include the Supabase
+   project name, so confirm Homi Development was selected if uncertain.
+2. Keep the existing Shared `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`
+   unchanged. They point to original Homi. Add these two values from the
+   **Homi Development** Supabase project as Development-only secrets:
+   `HOMI_DEV_SUPABASE_URL` and `HOMI_DEV_SUPABASE_PUBLISHABLE_KEY`. When both
+   are present, the development app uses them; Shared values remain unchanged.
+   Add `HOMI_DEV_SUPABASE_SECRET_KEY` only in Development; it is highly
+   privileged and never belongs in browser code or Shared/Production Secrets.
+   Test Checkout remains disabled until the development URL, server key, and
+   other Test Mode settings are all valid.
+3. Add these Development-only values after the app is pointed at Homi
+   Development:
+   - `HOMI_DEV_TEST_CHECKOUT_ENABLED`: the literal value `true`.
+   - `HOMI_DEV_STRIPE_SECRET_KEY`: a Stripe **test** API key (`sk_test_...`);
+     never use an `sk_live_...` key.
+   - `HOMI_DEV_STRIPE_WEBHOOK_SECRET`: the `whsec_...` signing secret from the
+     development Test Mode webhook endpoint.
 4. In Stripe's **Test Mode**, create a webhook endpoint pointing at the current
    Replit development host plus `/api/stripe/webhook`. Subscribe to the snapshot
    events `checkout.session.completed`,
    `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, and
-   `checkout.session.expired`. Copy the endpoint's signing secret into the
-   Development `STRIPE_WEBHOOK_SECRET`.
+   `checkout.session.expired`. Store the endpoint's signing secret as
+   `HOMI_DEV_STRIPE_WEBHOOK_SECRET` in Development.
 5. Use a disposable Homi Development household and an approved proposal whose
    member allocation is at least CAD $0.50. Test with a Stripe test card only.
    Confirm the saved share and Test Mode status in Homi, resend the same webhook
@@ -105,6 +99,18 @@ function behavior, connected webhook delivery, roommate account isolation, or
 post-refresh status visibility. Those remain pending the manual Development
 setup above. Results must be recorded only after those checks actually run.
 
+### Development migration verification — user-run
+
+The user reports applying migration 014. Their attached SQL export returned
+`true` for all 12 checks: contribution/session/event tables installed; RLS on
+all three; client write and private reads blocked; idempotency key hidden;
+authenticated start RPC enabled; authenticated attach and webhook RPCs blocked;
+service-role attach and webhook RPCs enabled; anonymous start RPC blocked. The
+export does not name the Supabase project, so the target is based on the user's
+report and the earlier instruction to use Homi Development. These results do
+not verify the application is connected to that project or complete a Checkout
+flow.
+
 ### Results completed — 2026-11-17
 
 - Workspace TypeScript checks passed.
@@ -114,12 +120,21 @@ setup above. Results must be recorded only after those checks actually run.
 - The API returned HTTP 200 from `/api/healthz`; the Homi preview loaded its
   sign-in screen. The browser is not signed in, so the protected Purchases page
   was not visually verified.
-- No Supabase SQL was applied and no Stripe network call, Checkout Session, or
-  charge was created.
+- No Supabase SQL was applied by Replit Agent, and no Stripe network call,
+  Checkout Session, or charge was created.
 - A read-only secret-existence check found no Stripe test key, webhook secret,
   feature flag, or Supabase server key. `SUPABASE_URL` and
-  `SUPABASE_PUBLISHABLE_KEY` exist in Shared Secrets and the app currently
-  points at the original Homi project. Their values were not read or displayed.
+  `SUPABASE_PUBLISHABLE_KEY` exist in Shared Secrets and point at original
+  Homi. The Development-only `HOMI_DEV_*` variables were not present at that
+  check. Secret values were not read or displayed.
+- After adding explicit Development-only Supabase and Stripe variable names,
+  the API suite passed all 10 Stripe tests, workspace typecheck passed, and the
+  API build passed. A regression test verifies the Test Checkout flow is not
+  enabled until Development Supabase settings are provided and rejects the
+  original Shared Homi URL when configured as the Development URL.
+- The API was restarted cleanly after those changes and `/api/healthz` returned
+  HTTP 200. Live database requests and Stripe Checkout/webhook flows remain
+  untested.
 
 ## References
 

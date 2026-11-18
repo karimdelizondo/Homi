@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import type { Request } from "express";
-import { HttpError } from "./supabase";
+import { HttpError, publicConfig } from "./supabase";
 
 export class StripeConfigurationError extends HttpError {
   constructor() {
@@ -29,10 +29,10 @@ const isLegacyServiceRoleKey = (key: string): boolean => {
 };
 
 export function getStripeTestClient(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY?.trim() ?? "";
+  const key = process.env.HOMI_DEV_STRIPE_SECRET_KEY?.trim() ?? "";
   if (
-    process.env.HOMI_TEST_CHECKOUT_ENABLED !== "true"
-    || process.env.NODE_ENV === "production"
+    process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
+    || process.env.NODE_ENV !== "development"
     || (!key.startsWith("sk_test_") && !key.startsWith("rk_test_"))
   ) {
     throw new StripeConfigurationError();
@@ -41,24 +41,27 @@ export function getStripeTestClient(): Stripe {
 }
 
 export function getStripeWebhookSecret(): string {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
-  if (!secret.startsWith("whsec_")) throw new StripeConfigurationError();
+  const secret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+  if (
+    process.env.NODE_ENV !== "development"
+    || process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
+    || !secret.startsWith("whsec_")
+  ) throw new StripeConfigurationError();
   return secret;
 }
 
 export function isTestCheckoutConfigured(): boolean {
-  const stripeKey = process.env.STRIPE_SECRET_KEY?.trim() ?? "";
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
-  const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
-  const supabaseSecret = process.env.SUPABASE_SECRET_KEY?.trim()
-    || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-    || "";
-  return process.env.NODE_ENV !== "production"
-    && process.env.HOMI_TEST_CHECKOUT_ENABLED === "true"
+  const stripeKey = process.env.HOMI_DEV_STRIPE_SECRET_KEY?.trim() ?? "";
+  const webhookSecret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+  const supabaseUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
+  const supabaseSecret = process.env.HOMI_DEV_SUPABASE_SECRET_KEY?.trim() ?? "";
+  return process.env.NODE_ENV === "development"
+    && process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED === "true"
     && (stripeKey.startsWith("sk_test_") || stripeKey.startsWith("rk_test_"))
     && webhookSecret.startsWith("whsec_")
     && Boolean(process.env.REPLIT_DEV_DOMAIN?.trim())
     && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl)
+    && publicConfig().supabaseUrl === supabaseUrl
     && (supabaseSecret.startsWith("sb_secret_") || isLegacyServiceRoleKey(supabaseSecret));
 }
 
@@ -82,13 +85,17 @@ export function getDevelopmentAppOrigin(req: Request): string {
 }
 
 export function createServiceSupabaseClient() {
-  const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
-  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim()
-    || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-    || "";
+  const supabaseUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
+  const secretKey = process.env.HOMI_DEV_SUPABASE_SECRET_KEY?.trim() ?? "";
   const validUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl);
   const validSecret = secretKey.startsWith("sb_secret_") || isLegacyServiceRoleKey(secretKey);
-  if (!validUrl || !validSecret) throw new StripeConfigurationError();
+  if (
+    process.env.NODE_ENV !== "development"
+    || process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
+    || publicConfig().supabaseUrl !== supabaseUrl
+    || !validUrl
+    || !validSecret
+  ) throw new StripeConfigurationError();
 
   return createClient(supabaseUrl, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

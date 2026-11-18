@@ -8,8 +8,17 @@ export class HttpError extends Error {
 }
 
 export function publicConfig() {
-  const supabaseUrl = process.env.SUPABASE_URL?.trim() ?? "";
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  const developmentUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
+  const developmentKey = process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  const hasDevelopmentConfig = process.env.NODE_ENV === "development"
+    && Boolean(developmentUrl || developmentKey);
+  const sharedUrl = process.env.SUPABASE_URL?.trim() ?? "";
+  const supabaseUrl = hasDevelopmentConfig
+    ? developmentUrl
+    : sharedUrl;
+  const key = hasDevelopmentConfig
+    ? developmentKey
+    : process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
   // Never accidentally expose a secret/service key stored under the wrong name.
   let publishable = key.startsWith("sb_publishable_");
   if (!publishable && key.split(".").length === 3) {
@@ -18,7 +27,12 @@ export function publicConfig() {
       publishable = payload.role === "anon";
     } catch { /* Invalid public configuration: fail closed. */ }
   }
-  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl) && publishable;
+  const developmentProjectIsDistinct = !hasDevelopmentConfig
+    || !sharedUrl
+    || supabaseUrl !== sharedUrl;
+  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl)
+    && publishable
+    && developmentProjectIsDistinct;
   return {
     supabaseUrl: configured ? supabaseUrl : "",
     supabasePublishableKey: configured ? key : "",
