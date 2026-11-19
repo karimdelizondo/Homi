@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, Redirect } from 'wouter';
 import { ArrowRight, MailCheck } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { captureJoinToken, errMsg, usePageMeta } from '@/lib/util';
+import { captureJoinToken, usePageMeta } from '@/lib/util';
+import { authErrorMessage, validAuthForm } from '@/lib/auth-form';
 import { Logo, ErrorPanel } from '@/components/homi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,20 +76,19 @@ function AuthForms({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
     try {
       const redirect = window.location.origin + import.meta.env.BASE_URL;
       if (mode === 'login') {
-        const { error } = await client.auth.signInWithPassword({ email, password });
+        const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       } else if (mode === 'register') {
-        const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: name.trim() }, emailRedirectTo: redirect } });
+        const { data, error } = await client.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() }, emailRedirectTo: redirect } });
         if (error) throw error;
         if (!data.session) setSent('verify');
       } else {
-        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirect });
+        const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirect });
         if (error) throw error;
         setSent('reset');
       }
     } catch (x) {
-      const m = errMsg(x);
-      setErr(/confirm/i.test(m) ? 'Your email is not verified yet. Check your inbox for the confirmation link.' : m);
+      setErr(authErrorMessage(x));
     } finally { setBusy(false); }
   };
 
@@ -102,7 +102,7 @@ function AuthForms({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
       </div>
     );
 
-  const valid = email.includes('@') && (mode === 'forgot' || password.length >= 8) && (mode !== 'register' || name.trim().length >= 1);
+  const valid = validAuthForm(mode, email, password, name);
   return (
     <div>
       {mode !== 'forgot' && (
@@ -145,9 +145,15 @@ function ResetForm() {
     e.preventDefault();
     if (!client) return;
     setBusy(true); setErr(null);
-    const { error } = await client.auth.updateUser({ password: pw });
-    setBusy(false);
-    if (error) setErr(error.message); else clearRecovery();
+    try {
+      const { error } = await client.auth.updateUser({ password: pw });
+      if (error) throw error;
+      clearRecovery();
+    } catch (error) {
+      setErr(authErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <form onSubmit={submit} className="space-y-4">
