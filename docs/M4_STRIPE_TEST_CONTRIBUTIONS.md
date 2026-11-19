@@ -15,8 +15,9 @@ continues to keep its existing simulated-purchase workflow.
 applied.** The attached Supabase export shows all 12 post-install assertions
 returned `true`. The export does not identify the project, so the project target
 is based on the user's report and the prior instruction to apply it in Homi
-Development. The app still needs Development-specific Supabase and Stripe
-configuration; no Checkout session or payment has been created.
+Development. Development configuration and a user-reported test Checkout have
+since been attempted (see the dated results below). End-to-end webhook processing
+has not yet passed; this task remains incomplete.
 
 ## Data and security design
 
@@ -184,6 +185,26 @@ flow.
   Do not repeat checkout until this context is confirmed.
 
 ## References
+
+### Credential audit — 2026-11-19
+
+- The authorized Stripe integration returned account display name `Homi Sandbox`
+  and an empty webhook-endpoint list. This does not establish that it is the
+  account used by the earlier Checkout.
+- The application's `HOMI_DEV_STRIPE_SECRET_KEY` currently has the format of a
+  webhook signing secret (`whsec_`), not a test API key (`sk_test_` or `rk_test_`).
+  Only format booleans were inspected; no credential values were displayed.
+- The application correctly rejected this configuration before making a Stripe
+  request. The current key therefore cannot identify the account used by the app
+  or create Checkout Sessions. Correcting this credential is required before
+  further end-to-end testing.
+- `HOMI_DEV_STRIPE_WEBHOOK_SECRET` has the expected signing-secret format, but its
+  pairing with the intended endpoint has not been verified.
+- Migration 008 exists in the repository. Its live installation and migration
+  history have not been verified in this audit. No schema changes, data writes,
+  Stripe configuration writes, or payment attempts were made.
+- Stopped at the credential blocker as requested. No tests are newly marked as
+  passed, and the integration is not complete.
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)
