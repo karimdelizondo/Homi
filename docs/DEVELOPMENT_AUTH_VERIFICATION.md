@@ -50,3 +50,27 @@ state, household data, permissions, auth provider, or Stripe code was changed.
   verification. No admin confirmation override was used. Recovery was not
   requested yet to avoid sending competing links before confirmation.
 - No existing accounts or household records were modified.
+
+## Verification resend
+
+- Added a login-screen resend action using `auth.resend` with `type: 'signup'`,
+  trimmed email, and an explicit redirect based on the app origin/base path.
+  Signup and recovery use the same redirect builder. No localhost URL is
+  hardcoded. Supabase must also allow the current development URL; its effective
+  allowlist and email templates were not independently inspected.
+- One live resend to the dedicated test address returned HTTP 429 with
+  `over_email_send_rate_limit`. No further resend requests were made.
+- Password login still returned HTTP 400 `email_not_confirmed`.
+- Seven auth helper tests and Homi TypeScript checks passed. The restarted
+  sign-in screen visibly contains the resend button without browser errors.
+  Email delivery, successful verification, final redirect, and verified login
+  are not yet passed.
+- Supabase's official SMTP documentation states the default provider only sends
+  to organization team addresses and currently limits sending to two messages
+  per hour. The observed rate limit does not establish this address's eligibility.
+  Organization membership, SMTP settings, and provider-side Auth logs require
+  dashboard/management access not available through the configured project keys.
+- The user reports correcting the Development Site URL. No account deletion,
+  confirmation bypass, production change, or paid service was used.
+
+Reference: https://supabase.com/docs/guides/auth/auth-smtp

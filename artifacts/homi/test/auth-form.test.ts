@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validAuthForm, authErrorMessage } from '../src/lib/auth-form';
+import { validAuthForm, authErrorMessage, verificationRequest, authRedirectUrl } from '../src/lib/auth-form';
+
+test('resend requests signup verification with the current Homi origin', () => {
+  assert.deepEqual(verificationRequest(' test@example.test ', 'https://homi-test.replit.dev', '/'), {
+    type: 'signup', email: 'test@example.test',
+    options: { emailRedirectTo: 'https://homi-test.replit.dev/' },
+  });
+  assert.equal(authRedirectUrl('https://homi-test.replit.dev', '/homi/'), 'https://homi-test.replit.dev/homi/');
+});
+test('delivery restrictions and rate limits show actionable errors', () => {
+  assert.match(authErrorMessage({ code: 'email_address_not_authorized' }), /cannot send/);
+  assert.match(authErrorMessage({ code: 'over_email_send_rate_limit' }), /wait/);
+});
 
 test('login leaves password validity to Supabase rather than signup rules', () => {
   assert.equal(validAuthForm('login', 'test@example.test', 'short', ''), true);

@@ -3,7 +3,7 @@ import { Link, Redirect } from 'wouter';
 import { ArrowRight, MailCheck } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { captureJoinToken, usePageMeta } from '@/lib/util';
-import { authErrorMessage, validAuthForm } from '@/lib/auth-form';
+import { authErrorMessage, validAuthForm, authRedirectUrl, verificationRequest } from '@/lib/auth-form';
 import { Logo, ErrorPanel } from '@/components/homi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,12 +69,29 @@ function AuthForms({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState<null | 'verify' | 'reset'>(null);
 
+  const resendVerification = async () => {
+    if (!client || busy || !validAuthForm('forgot', email, '', '')) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const { error } = await client.auth.resend(
+        verificationRequest(email, window.location.origin, import.meta.env.BASE_URL),
+      );
+      if (error) throw error;
+      setSent('verify');
+    } catch (error) {
+      setErr(authErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!client) return;
     setBusy(true); setErr(null);
     try {
-      const redirect = window.location.origin + import.meta.env.BASE_URL;
+      const redirect = authRedirectUrl(window.location.origin, import.meta.env.BASE_URL);
       if (mode === 'login') {
         const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
@@ -97,7 +114,7 @@ function AuthForms({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
       <div data-testid="panel-email-sent" className="rise rounded-2xl border border-border bg-card p-6">
         <MailCheck className="h-8 w-8 text-accent" />
         <h2 className="font-display mt-3 text-2xl font-semibold">Check {email}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{sent === 'verify' ? 'We sent a confirmation link. Open it on this device, then sign in.' : 'If that address has an account, a reset link is on its way.'}</p>
+        <p role="status" className="mt-2 text-sm text-muted-foreground">{sent === 'verify' ? 'If this address has an account awaiting verification, a confirmation email has been requested. Check your inbox and spam folder, and use the newest link.' : 'If that address has an account, a reset link is on its way.'}</p>
         <Button variant="outline" className="mt-5 w-full" onClick={() => { setSent(null); setMode('login'); }}>Back to sign in</Button>
       </div>
     );
@@ -130,6 +147,14 @@ function AuthForms({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
         <Button data-testid="button-auth-submit" type="submit" className="h-11 w-full rounded-full" disabled={!valid || busy}>
           {busy ? 'One moment...' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset link'}
         </Button>
+        {mode === 'login' && (
+          <Button type="button" variant="outline" className="w-full rounded-full"
+            data-testid="button-resend-verification"
+            disabled={busy || !validAuthForm('forgot', email, '', '')}
+            onClick={resendVerification}>
+            Resend verification email
+          </Button>
+        )}
         {mode === 'forgot' && <button type="button" className="w-full text-sm text-muted-foreground hover:text-foreground" onClick={() => setMode('login')}>Back to sign in</button>}
       </form>
     </div>
