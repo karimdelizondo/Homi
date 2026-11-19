@@ -7,6 +7,7 @@ import {
   processVerifiedStripeEvent,
   verifyStripeWebhook,
 } from "../src/lib/stripe-test";
+import { publicConfig } from "../src/lib/supabase";
 
 const oldStripeKey = process.env.HOMI_DEV_STRIPE_SECRET_KEY;
 const oldWebhookSecret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET;
@@ -126,11 +127,13 @@ test("Checkout readiness requires test credentials in a non-production developme
     domain: process.env.REPLIT_DEV_DOMAIN,
     env: process.env.NODE_ENV,
     featureFlag: process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED,
+    useDevelopmentBackend: process.env.HOMI_USE_DEVELOPMENT_BACKEND,
   };
   try {
     process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
     process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET = webhookSecret;
     process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = "true";
+    process.env.HOMI_USE_DEVELOPMENT_BACKEND = "true";
     process.env.HOMI_DEV_SUPABASE_URL = "https://homi-development.supabase.co";
     process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_homi_dev_unit_test";
     process.env.HOMI_DEV_SUPABASE_SECRET_KEY = "sb_secret_homi_dev_unit_test";
@@ -142,6 +145,12 @@ test("Checkout readiness requires test credentials in a non-production developme
     assert.equal(isTestCheckoutConfigured(), true);
     process.env.HOMI_DEV_SUPABASE_URL = "https://original-homi.supabase.co";
     assert.equal(isTestCheckoutConfigured(), false);
+    process.env.HOMI_DEV_SUPABASE_URL = "https://homi-development.supabase.co";
+    delete process.env.HOMI_USE_DEVELOPMENT_BACKEND;
+    assert.equal(publicConfig().supabaseUrl, "https://original-homi.supabase.co");
+    assert.equal(isTestCheckoutConfigured(), false);
+    process.env.HOMI_USE_DEVELOPMENT_BACKEND = "true";
+    assert.equal(publicConfig().supabaseUrl, "https://homi-development.supabase.co");
     delete process.env.HOMI_DEV_SUPABASE_URL;
     delete process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY;
     delete process.env.HOMI_DEV_SUPABASE_SECRET_KEY;
@@ -167,6 +176,8 @@ test("Checkout readiness requires test credentials in a non-production developme
     else process.env.NODE_ENV = old.env;
     if (old.featureFlag === undefined) delete process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED;
     else process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = old.featureFlag;
+    if (old.useDevelopmentBackend === undefined) delete process.env.HOMI_USE_DEVELOPMENT_BACKEND;
+    else process.env.HOMI_USE_DEVELOPMENT_BACKEND = old.useDevelopmentBackend;
   }
 });
 

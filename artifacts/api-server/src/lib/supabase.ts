@@ -10,7 +10,10 @@ export class HttpError extends Error {
 export function publicConfig() {
   const developmentUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
   const developmentKey = process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  // Original Homi remains the default even when Development secrets are present.
+  // Opt in to the isolated Development Supabase project explicitly.
   const hasDevelopmentConfig = process.env.NODE_ENV === "development"
+    && process.env.HOMI_USE_DEVELOPMENT_BACKEND === "true"
     && Boolean(developmentUrl || developmentKey);
   const sharedUrl = process.env.SUPABASE_URL?.trim() ?? "";
   const supabaseUrl = hasDevelopmentConfig
