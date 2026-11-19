@@ -37,3 +37,16 @@ state, household data, permissions, auth provider, or Stripe code was changed.
 - SMTP configuration, full redirect allowlist, and admin auth settings are not
   exposed by the public settings endpoint. No management API connection is
   available; no changes to those settings were attempted.
+
+## Live dedicated-account test
+
+- The user supplied dedicated test credentials through Replit Secrets.
+- The test address did not already exist in Development.
+- Registration through the public Supabase signup API succeeded, returned a user,
+  and returned no session, as expected with email confirmation enabled.
+- An immediate password login returned HTTP 400 with `email_not_confirmed`.
+  This is expected confirmation enforcement, not evidence of a wrong password.
+- Email delivery and the confirmation link still require the inbox owner's
+  verification. No admin confirmation override was used. Recovery was not
+  requested yet to avoid sending competing links before confirmation.
+- No existing accounts or household records were modified.
