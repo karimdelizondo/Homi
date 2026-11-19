@@ -186,25 +186,47 @@ flow.
 
 ## References
 
-### Credential audit — 2026-11-19
+### Development credential and endpoint audit — 2026-11-19
 
-- The authorized Stripe integration returned account display name `Homi Sandbox`
-  and an empty webhook-endpoint list. This does not establish that it is the
-  account used by the earlier Checkout.
-- The application's `HOMI_DEV_STRIPE_SECRET_KEY` currently has the format of a
-  webhook signing secret (`whsec_`), not a test API key (`sk_test_` or `rk_test_`).
-  Only format booleans were inspected; no credential values were displayed.
-- The application correctly rejected this configuration before making a Stripe
-  request. The current key therefore cannot identify the account used by the app
-  or create Checkout Sessions. Correcting this credential is required before
-  further end-to-end testing.
-- `HOMI_DEV_STRIPE_WEBHOOK_SECRET` has the expected signing-secret format, but its
-  pairing with the intended endpoint has not been verified.
-- Migration 008 exists in the repository. Its live installation and migration
-  history have not been verified in this audit. No schema changes, data writes,
-  Stripe configuration writes, or payment attempts were made.
-- Stopped at the credential blocker as requested. No tests are newly marked as
-  passed, and the integration is not complete.
+- The first read-only inspection found `HOMI_DEV_STRIPE_SECRET_KEY` had a
+  webhook-signing-secret format rather than an API-key format. Homi correctly
+  refused to make Stripe calls. The user replaced that Development secret
+  through Replit's secure Secrets flow; its value was never displayed.
+- The corrected test API key identifies Stripe account `acct_1UajKLFmkdHCmbdT`
+  (`Homi sandbox`) and can retrieve an existing completed `cs_test_` Checkout
+  Session with `payment_status=paid` and Homi contribution metadata.
+- The separately connected Stripe integration identifies account
+  `acct_1UcuKMIeelYcO5Na` (`Homi Sandbox`), with no webhook endpoints. It is a
+  different sandbox account from the one Homi's configured API key and prior
+  Checkout use. We did not change or configure that other account.
+- In the API-key account, we created enabled Test Mode endpoint
+  `we_1Udax0FmkdHCmbdTuVLV8Txr` for the current Replit Development origin at
+  `/api/stripe/webhook`, subscribed to completion, async success, async failure,
+  and expiry events. The signing secret was not printed. Live Mode settings
+  were not changed.
+- `HOMI_DEV_STRIPE_WEBHOOK_SECRET` has the expected `whsec_` shape, but it has
+  not been confirmed as the new endpoint's secret. A signed event has not yet
+  been delivered to the new endpoint.
+- The public HTTPS webhook route answered an unsigned POST with HTTP 400 and
+  `A signed Stripe event is required.`, confirming that the route is reachable
+  and rejects unsigned requests. `/api/healthz` returned HTTP 200.
+- All 10 Stripe-specific automated tests passed, covering Test Mode key
+  restrictions, raw-body signature verification, event routing, duplicates,
+  amount/user validation, and migration security assertions. These use local
+  mocks/signatures and do not prove live database writes or real Stripe delivery.
+- The app's Development Supabase URL is configured and distinct from the
+  original Homi URL. Migration 014 was previously reported applied with all 12
+  SQL assertions true. A direct table probe confirmed the private session table
+  exists but intentionally denied a guessed `id` column; direct reads of the
+  contribution table are blocked as designed. These probes do not replace a
+  fresh SQL verification or prove a signed event's database result.
+- Migration 008 is present in the repository, but its Development installation
+  history was not independently checked. It is unrelated to Stripe contribution
+  processing, so no migration or database changes were made.
+- **Still blocked:** store the newly created endpoint's signing secret in
+  `HOMI_DEV_STRIPE_WEBHOOK_SECRET`, then verify a Stripe delivery returns 200 and
+  updates the correct contribution. Do not mark this integration complete until
+  that end-to-end check passes.
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)
