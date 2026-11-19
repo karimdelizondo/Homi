@@ -184,7 +184,42 @@ flow.
   has not yet been shown to match the account used by Homi's Test Mode key.
   Do not repeat checkout until this context is confirmed.
 
-## References
+## Continued acceptance verification — 2026-11-19
+
+- User verified Stripe-originated delivery returned HTTP 200 with
+  `{"received":true,"duplicate":true}` after temporarily disabling Private Preview.
+  API logs also show a webhook POST returning HTTP 200 at 20:09:39 (UTC).
+  The earlier HTTP 307 failures were reported as ReplShield redirects.
+- Rechecked the genuine existing Test Mode event through the secured Development
+  RPC: it returned `duplicate: true, status: paid_test`. No new Checkout or
+  payment was created. This verifies persisted paid state and duplicate handling;
+  it is not an independent direct SQL row-count audit.
+- Notifications table exists: Development REST reports table permission denied,
+  not a missing relation. Authenticated notifications and purchases requests
+  in application logs return HTTP 200. Do not rerun migration 008 blindly:
+  it uses non-idempotent CREATE statements. Full trigger/policy installation
+  and migration history are still unverified.
+- The service role is intentionally denied direct reads of contribution/session/
+  event tables. No authorized Supabase management connection or Development SQL
+  connection is available. `docs/M4_DEVELOPMENT_READ_ONLY_AUDIT.sql` supplies a
+  read-only catalog and exact-row-count audit; no grants were relaxed.
+- Local verification: 10 Stripe tests, 32 API regression tests, and workspace
+  TypeScript checks passed. Live cancelled/failed payment scenarios and
+  authenticated rendered UI remain unverified. HTTP 200 purchase responses
+  alone do not establish what was displayed.
+- Code maps the stored paid state to the Test Mode contribution display. Test
+  contributions must not change real household balances or simulated purchase
+  expense allocations: they are explicitly non-settling demonstrations.
+- Private-preview access remains unresolved. Replit documents Development
+  external access tokens as the supported private-preview webhook mechanism.
+  Token creation requires user-controlled security settings; controls may
+  require an existing private publication. No publication, privacy changes,
+  new hosting, account changes, or paid service was enabled by this work.
+  Development URLs are temporary, so this is not a permanent hosting guarantee.
+- Task remains incomplete pending private-preview delivery, full database audit,
+  authenticated UI confirmation, and the outstanding live failure/cancel tests.
+
+## Verification history
 
 ### Development credential and endpoint audit — 2026-11-19
 
