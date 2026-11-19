@@ -210,6 +210,14 @@ flow.
 - The public HTTPS webhook route answered an unsigned POST with HTTP 400 and
   `A signed Stripe event is required.`, confirming that the route is reachable
   and rejects unsigned requests. `/api/healthz` returned HTTP 200.
+- Using the exact completed Test Mode event retrieved from Stripe
+  (`evt_1UdDdtFmkdHCmbdTTl8KKrBe`), a locally signed delivery to the running
+  webhook returned HTTP 200 with `duplicate: false`; the secured database
+  function returned `paid_test`. Repeating the same event returned HTTP 200
+  with `duplicate: true` and the stored `paid_test` status. This verifies the
+  signature handler, Development RPC write, and deduplication path using
+  genuine Stripe event data. The POSTs were sent locally by the test script, not
+  delivered by Stripe's webhook service.
 - All 10 Stripe-specific automated tests passed, covering Test Mode key
   restrictions, raw-body signature verification, event routing, duplicates,
   amount/user validation, and migration security assertions. These use local
@@ -223,10 +231,10 @@ flow.
 - Migration 008 is present in the repository, but its Development installation
   history was not independently checked. It is unrelated to Stripe contribution
   processing, so no migration or database changes were made.
-- **Still blocked:** store the newly created endpoint's signing secret in
-  `HOMI_DEV_STRIPE_WEBHOOK_SECRET`, then verify a Stripe delivery returns 200 and
-  updates the correct contribution. Do not mark this integration complete until
-  that end-to-end check passes.
+- **Still blocked:** ask Stripe to resend the completed event to the new
+  endpoint, then verify Stripe's own delivery record shows HTTP 200. The
+  contribution has already been updated and duplicate handling verified. Do not
+  mark the integration complete until Stripe-originated delivery is confirmed.
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)
