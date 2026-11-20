@@ -128,8 +128,10 @@ item-level branch stock.
   only to Nominatim and is not passed to SerpApi, because arbitrary postal
   locations returned HTTP 400 and do not provide postal-level stock. Known
   household staples get specific queries; toilet paper uses
-  `toilet tissue 12 pack 2 ply bathroom Canada`. One click makes at most one
-  provider request; there is no automatic retry.
+  `toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada`. Queries ask
+  for Calgary delivery, but only provider text naming Calgary or Alberta is
+  displayed as local delivery. One click makes at most one provider request;
+  there is no automatic retry.
 - Results must have a product title, retailer, provider-listed price, and HTTPS
   product link. The relevance filter rejects holders, dispensers, empty rolls,
   cardboard tubes, and craft materials (including the previously observed

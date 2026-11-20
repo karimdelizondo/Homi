@@ -67,15 +67,15 @@ function productCategory(itemName: string): ProductCategory {
 
 export function buildHouseholdProductQuery(itemName: string, unit: string): string {
   const category = productCategory(itemName);
-  if (category === "toilet_paper") return "toilet tissue 12 pack 2 ply bathroom Canada";
-  if (category === "paper_towels") return "paper towels multi roll pack Canada";
-  if (category === "dish_soap") return "dish soap liquid dishwashing detergent Canada";
-  if (category === "laundry_detergent") return "laundry detergent Canada";
-  if (category === "trash_bags") return "garbage bags household Canada";
+  if (category === "toilet_paper") return "toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada";
+  if (category === "paper_towels") return "paper towels multi roll pack Calgary delivery Canada";
+  if (category === "dish_soap") return "dish soap liquid dishwashing detergent Calgary delivery Canada";
+  if (category === "laundry_detergent") return "laundry detergent Calgary delivery Canada";
+  if (category === "trash_bags") return "garbage bags household Calgary delivery Canada";
 
-  const safeName = itemName.replace(/\s+/g, " ").trim().slice(0, 80);
-  const safeUnit = unit.replace(/\s+/g, " ").trim().slice(0, 30);
-  return `${safeName} ${safeUnit} Canada`.replace(/\s+/g, " ").trim().slice(0, 120);
+  const safeName = itemName.replace(/\s+/g, " ").trim().slice(0, 60);
+  const safeUnit = unit.replace(/\s+/g, " ").trim().slice(0, 20);
+  return `${safeName} ${safeUnit} Calgary delivery Canada`.replace(/\s+/g, " ").trim();
 }
 
 function isGoogleShoppingUrl(value: string): boolean {
@@ -170,8 +170,8 @@ function providerAvailabilitySignal(
   // Only provider text naming Calgary or Alberta confirms the requested
   // delivery region; postal-code or generic delivery text is not enough.
   const deliveryPatterns = [
-    /\b(?:delivery|shipping|ships?)\b.{0,45}\b(?:calgary|alberta)\b/i,
-    /\b(?:calgary|alberta)\b.{0,45}\b(?:delivery|shipping|ships?)\b/i,
+    /\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b.{0,45}\b(?:calgary|alberta)\b/i,
+    /\b(?:calgary|alberta)\b.{0,45}\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b/i,
   ];
   const deliveryEvidence = evidenceItems
     .find(value => deliveryPatterns.some(pattern => pattern.test(value)));
@@ -179,9 +179,8 @@ function providerAvailabilitySignal(
     return { status: "delivery_verified", evidence: deliveryEvidence };
   }
 
-  // A delivery/shipping statement without a named destination is useful to
-  // shoppers, but does not prove delivery to Calgary or a particular postal
-  // code. Keep it visible with an explicit unverified label.
+  // Track generic delivery text separately, but do not display it: it does not
+  // prove delivery to Calgary or a particular postal code.
   const onlineDeliveryEvidence = evidenceItems
     .find(value => /\b(?:delivery|shipping|ships?)\b/i.test(value));
   if (onlineDeliveryEvidence) {

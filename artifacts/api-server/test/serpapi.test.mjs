@@ -12,7 +12,42 @@ import {
 test("toilet-paper searches use a specific Canadian consumable query", () => {
   assert.equal(
     buildHouseholdProductQuery("Toilet paper", "rolls"),
-    "toilet tissue 12 pack 2 ply bathroom Canada",
+    "toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada",
+  );
+});
+
+test("delivery text must name Calgary or Alberta, including common destination phrases", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Retailer",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/delivers-calgary",
+        delivery: "Delivers to Calgary",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Retailer",
+        price: "CA$13.00",
+        product_link: "https://www.google.ca/shopping/product/delivery-alberta",
+        delivery: "Delivery available in Alberta",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Retailer",
+        price: "CA$14.00",
+        product_link: "https://www.google.ca/shopping/product/delivery-generic",
+        delivery: "Free delivery",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+  assert.deepEqual(
+    filterDisplayableOffers(offers).map(offer => offer.productUrl),
+    [
+      "https://www.google.ca/shopping/product/delivers-calgary",
+      "https://www.google.ca/shopping/product/delivery-alberta",
+    ],
   );
 });
 
