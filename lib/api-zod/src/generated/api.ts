@@ -321,7 +321,7 @@ export const searchProductOffersBodyPostalCodeRegExp = new RegExp('^[ABCEGHJ-NPR
 export const SearchProductOffersBody = zod.object({
   "city": zod.string().min(searchProductOffersBodyCityMin).max(searchProductOffersBodyCityMax),
   "province": zod.string().min(searchProductOffersBodyProvinceMin).max(searchProductOffersBodyProvinceMax),
-  "postalCode": zod.string().regex(searchProductOffersBodyPostalCodeRegExp)
+  "postalCode": zod.string().regex(searchProductOffersBodyPostalCodeRegExp).optional()
 })
 
 export const searchProductOffersResponseSearchesRemainingThisMonthMin = 0;

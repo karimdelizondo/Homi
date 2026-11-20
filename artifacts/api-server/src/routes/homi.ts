@@ -332,12 +332,12 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
       } catch (error) {
         throw new HttpError(
           400,
-          error instanceof Error ? error.message : "Enter a valid Calgary postal code.",
+          error instanceof Error ? error.message : "Provide a valid Calgary search area.",
           "INVALID_LOCAL_SEARCH_AREA",
         );
       }
     }
-    throw new HttpError(400, "Enter a valid Calgary postal code, such as T2X 1A1.", "INVALID_LOCAL_SEARCH_AREA");
+    throw new HttpError(400, "Provide a valid Calgary search area.", "INVALID_LOCAL_SEARCH_AREA");
   }
   const searchInput = parsedSearchInput.data;
   const auth = await authenticate(req);
@@ -351,7 +351,7 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   checkDb(itemError);
   if (!item) throw new HttpError(404, "Inventory item not found.");
 
-  let postalCode: string;
+  let postalCode: string | null;
   try {
     postalCode = normalizeCalgaryOfferSearchInput(
       searchInput.city,
@@ -361,26 +361,28 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   } catch (error) {
     throw new HttpError(
       400,
-      error instanceof Error ? error.message : "Enter a valid Calgary search area.",
+      error instanceof Error ? error.message : "Provide a valid Calgary search area.",
       "INVALID_LOCAL_SEARCH_AREA",
     );
   }
 
-  try {
-    await geocodeCalgaryPostalCode(postalCode);
-  } catch (error) {
-    if (error instanceof Error && error.message === "LOCAL_POSTAL_CODE_NOT_FOUND") {
+  if (postalCode) {
+    try {
+      await geocodeCalgaryPostalCode(postalCode);
+    } catch (error) {
+      if (error instanceof Error && error.message === "LOCAL_POSTAL_CODE_NOT_FOUND") {
+        throw new HttpError(
+          422,
+          "We couldn't verify that postal code in Calgary. Check the code and try again.",
+          "LOCAL_POSTAL_CODE_NOT_FOUND",
+        );
+      }
       throw new HttpError(
-        422,
-        "We couldn't verify that postal code in Calgary. Check the code and try again.",
-        "LOCAL_POSTAL_CODE_NOT_FOUND",
+        503,
+        "Calgary postal-code verification is temporarily unavailable. No product search was made.",
+        "LOCAL_GEOCODING_UNAVAILABLE",
       );
     }
-    throw new HttpError(
-      503,
-      "Calgary postal-code verification is temporarily unavailable. No product search was made.",
-      "LOCAL_GEOCODING_UNAVAILABLE",
-    );
   }
 
   const apiKey = process.env.SERPAPI_API_KEY?.trim();
@@ -388,10 +390,10 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
 
   const query = buildHouseholdProductQuery(item.name, item.unit);
   // SerpApi accepts supported geographic locations, not arbitrary postal
-  // addresses. Keep its request at Calgary; the postal code is only used for
-  // the prior geocoding validation and the app's cache key.
+  // addresses. Keep its request and cache at Calgary city level; an optional
+  // postal code is only used for the prior geocoding validation.
   const searchLocation = "Calgary, Alberta, Canada";
-  const cacheKey = `${postalCode.toUpperCase()}|${query.toLowerCase()}`;
+  const cacheKey = `${searchLocation.toLowerCase()}|${query.toLowerCase()}`;
   const cachedSearch = await getCachedProductOfferSearch(cacheKey, async () => {
     const { data: reserved, error: reserveError } = await auth.db.rpc(
       "homi_reserve_serpapi_search", { p_household_id: householdId },
@@ -417,13 +419,13 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
       req.log.info({
         rawResultCount: providerOffers.length,
         irrelevantResultsDropped: providerOffers.length - relevantOffers.length,
-        unverifiedAvailabilityDropped: relevantOffers.length - offers.length,
+        nonDeliveryOffersDropped: relevantOffers.length - offers.length,
       }, "Filtered product listings using provider availability evidence");
 
       return {
         query,
         location: "Calgary, Alberta, Canada",
-        postalCodeUsed: true,
+        postalCodeUsed: postalCode !== null,
         searchedAt: new Date().toISOString(),
         searchesRemainingThisMonth: Math.max(0, 100 - used),
         offers,
@@ -441,6 +443,7 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   res.json(SearchProductOffersResponse.parse({
     ...cachedSearch.value,
     cacheHit: cachedSearch.cacheHit,
+    postalCodeUsed: postalCode !== null,
     searchesRemainingThisMonth: cachedSearch.cacheHit
       ? null
       : cachedSearch.value.searchesRemainingThisMonth,

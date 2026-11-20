@@ -11,10 +11,10 @@ import {
   SearchProductOffersResponse,
 } from "../../../lib/api-zod/src/generated/api.ts";
 
-test("API contract requires a well-formed Canadian postal code", () => {
+test("API contract accepts an optional well-formed Canadian postal code", () => {
   assert.equal(
     SearchProductOffersBody.safeParse({ city: "Calgary", province: "Alberta" }).success,
-    false,
+    true,
   );
   assert.equal(
     SearchProductOffersBody.safeParse({
@@ -51,6 +51,8 @@ test("API contract requires a well-formed Canadian postal code", () => {
 });
 
 test("Calgary search input validates FSAs and normalizes the postal code", () => {
+  assert.equal(normalizeCalgaryOfferSearchInput("Calgary", "Alberta", ""), null);
+  assert.equal(normalizeCalgaryOfferSearchInput("Calgary", "Alberta", null), null);
   assert.equal(
     normalizeCalgaryOfferSearchInput(" Calgary ", "AB", "t2p 1j9"),
     "T2P 1J9",
@@ -94,10 +96,14 @@ test("the offer endpoint reserves the monthly cap before one SerpApi call", asyn
   assert.ok(reserveIndex >= 0);
   assert.ok(searchIndex > reserveIndex);
   assert.ok(offerRoute.indexOf("normalizeCalgaryOfferSearchInput") < reserveIndex);
+  assert.ok(offerRoute.indexOf("if (postalCode)") < offerRoute.indexOf("geocodeCalgaryPostalCode"));
   assert.ok(offerRoute.indexOf("geocodeCalgaryPostalCode") < reserveIndex);
   assert.match(offerRoute, /const searchLocation = "Calgary, Alberta, Canada"/);
   assert.doesNotMatch(offerRoute, /const searchLocation = `\$\{postalCode\}/);
-  assert.match(offerRoute, /unverifiedAvailabilityDropped/);
+  assert.match(offerRoute, /nonDeliveryOffersDropped/);
+  assert.match(offerRoute, /postalCodeUsed:\s*postalCode !== null/);
+  assert.match(offerRoute, /const cacheKey = `\$\{searchLocation\.toLowerCase\(\)\}/);
+  assert.match(offerRoute, /if \(postalCode\) \{\s*try \{\s*await geocodeCalgaryPostalCode/);
   assert.match(offerRoute, /searchesRemainingThisMonth:\s*Math\.max\(0,\s*100\s*-\s*used\)/);
   assert.match(offerRoute, /No automatic retry was made/);
   assert.doesNotMatch(offerRoute, /LOCAL_OFFER_SOURCE_UNAVAILABLE/);
@@ -181,15 +187,18 @@ test("identical product searches are coalesced and cached for the configured per
   assert.equal(calls, 2);
 });
 
-test("the dialog separates verified shipping from unverified online delivery offers", async () => {
+test("the dialog allows an optional postal code and shows delivery offers only", async () => {
   const dialogSource = await readFile(
     new URL("../../homi/src/components/product-offers-dialog.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(dialogSource, /No provider-confirmed local pickup or stock found for \{normalizedPostalCode\}/);
-  assert.match(dialogSource, /Provider says ships to Calgary \(not local stock\)/);
+  assert.match(dialogSource, /Calgary postal code \(optional\)/);
+  assert.match(dialogSource, /\.\.\.\(hasPostalCode \? \{ postalCode: normalizedPostalCode \} : \{\}\)/);
+  assert.match(dialogSource, /No provider-listed delivery offers were found for/);
+  assert.match(dialogSource, /Provider reports shipping to Calgary or Alberta/);
   assert.match(dialogSource, /Online offers · Calgary delivery unverified/);
-  assert.match(dialogSource, /does not confirm it reaches \{normalizedPostalCode\}/);
+  assert.match(dialogSource, /does not confirm it reaches \{normalizedPostalCode \|\| "Calgary"\}/);
+  assert.doesNotMatch(dialogSource, /Provider-reported local pickup or stock/);
 });
 
 test("cached search responses explicitly omit a stale monthly-quota count", () => {

@@ -21,7 +21,7 @@ export function normalizeCalgaryOfferSearchInput(
   city: string,
   province: string,
   postalCode: string | null | undefined,
-): string {
+): string | null {
   if (
     city.trim().toLowerCase() !== "calgary" ||
     !/^(?:ab|alberta)$/i.test(province.trim())
@@ -30,7 +30,8 @@ export function normalizeCalgaryOfferSearchInput(
   }
 
   const input = postalCode?.trim() ?? "";
-  if (!input || !CALGARY_POSTAL_CODE_PATTERN.test(input)) {
+  if (!input) return null;
+  if (!CALGARY_POSTAL_CODE_PATTERN.test(input)) {
     throw new Error("Enter a valid Calgary postal code, such as T2X 1A1.");
   }
 

@@ -532,7 +532,7 @@ components:
         eligibleForLocalPriceRanking: { type: boolean }
     ProductOfferSearchInput:
       type: object
-      required: [city, province, postalCode]
+      required: [city, province]
       properties:
         city: { type: string, minLength: 2, maxLength: 60 }
         province: { type: string, minLength: 2, maxLength: 40 }

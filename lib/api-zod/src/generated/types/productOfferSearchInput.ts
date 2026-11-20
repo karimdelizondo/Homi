@@ -18,5 +18,5 @@ export interface ProductOfferSearchInput {
      */
   province: string;
   /** @pattern ^[ABCEGHJ-NPRSTVXYabceghj-nprstvxy][0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz] ?[0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz][0-9]$ */
-  postalCode: string;
+  postalCode?: string;
 }

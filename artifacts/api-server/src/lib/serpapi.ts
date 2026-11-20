@@ -349,7 +349,6 @@ export function filterDisplayableOffers(
   offers: ProductOfferResult[],
 ): ProductOfferResult[] {
   return offers.filter(offer =>
-    offer.localAvailabilityStatus === "pickup_verified" ||
     offer.localAvailabilityStatus === "delivery_verified" ||
     offer.localAvailabilityStatus === "online_delivery_unverified");
 }

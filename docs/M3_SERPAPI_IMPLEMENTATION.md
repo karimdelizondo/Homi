@@ -1,18 +1,17 @@
 # M3 product discovery — SerpApi
 
-**Current behavior (2026-11-20):** Postal-code searches fail closed. Homi
-requires a valid Calgary-area T1/T2/T3 postal code, verifies it through
-OpenStreetMap Nominatim, and displays only provider-explicit local pickup/stock
-or separately identified Calgary/Alberta delivery evidence, plus online
-listings with provider-supplied shipping text in a clearly unverified section.
-Listings without shipping evidence are still dropped. SerpApi does not document
-postal-level inventory or a local-pickup filter, so empty local results are
-expected when its listing text lacks an explicit signal. No database migration
-was made.
+**Current behavior (2026-11-20):** The postal code is optional. When entered,
+Homi validates a Calgary-area T1/T2/T3 code through OpenStreetMap Nominatim.
+Searches show only delivery listings with provider-supplied shipping text:
+Calgary/Alberta-named delivery is separated from online shipping whose
+destination is unverified. Pickup-only offers and listings without delivery
+evidence are hidden. SerpApi does not document postal-level inventory, so a
+postal code cannot narrow the provider search to exact-address delivery. No
+database migration was made.
 
-## Strict postal search update — 2026-11-19
+## Calgary search localization and delivery filtering — 2026-11-20
 
-- The client and API require a Canadian postal code with a T1, T2, or T3 FSA;
+- The client and API accept an optional Canadian postal code with a T1, T2, or T3 FSA;
   both `T2X1A1` and `T2X 1A1` normalize to `T2X 1A1`. Invalid or out-of-area
   input is rejected before monthly quota reservation or any SerpApi request.
 - The API geocodes validated codes through Nominatim, requires a Canadian
@@ -29,17 +28,17 @@ was made.
   as unsupported SerpApi parameters. SerpApi searches at city level, so Homi
   does not claim that provider listings are specific to the submitted postal
   area.
-- A listing is classified as local only when its own provider fields explicitly
-  say pickup is available or local/nearby stock exists. Generic “in stock”,
-  “free delivery”, static retailer store lists, and product links do not qualify.
-  Shipping offers appear in a separate “Ships to Calgary (not local stock)”
-  section only when provider text explicitly names Calgary or Alberta. Provider
-  statements are shown verbatim and still need retailer confirmation. Provider
+- Only provider text indicating delivery or shipping is shown. Generic “in stock”,
+  static retailer store lists, and product links do not qualify. Shipping offers
+  appear in a “Provider says ships to Calgary” section only when provider text
+  names Calgary or Alberta. Provider statements are shown verbatim and still
+  need retailer confirmation. Provider
   shipping text without a named destination is now visible in an “Online offers ·
   Calgary delivery unverified” section; it is not presented as delivery to the
   user's postal code.
-- Search results are cached in process memory for six hours by normalized
-  postal code and product. Identical in-flight requests are coalesced; a cache
+- Search results are cached in process memory for six hours by Calgary region
+  and product query. Different postal codes share results because SerpApi searches
+  city-wide. Identical in-flight requests are coalesced; a cache
   hit makes no SerpApi request and does not reserve monthly quota. The quota
   remaining field is omitted for cached results rather than shown stale. Cache
   entries are not persistent and clear when the API process restarts.
@@ -91,10 +90,10 @@ Google-Shopping `location` expects a supported geographic location, not an
 arbitrary Canadian postal address. The request was not retried.
 
 Homi now uses the documented city-level location (`Calgary, Alberta, Canada`)
-for SerpApi and keeps the postal code only for Nominatim validation and the
-temporary in-memory cache key. This avoids repeating the rejected parameter
-and reduces postal-code sharing. It does not provide postal-level provider
-inventory.
+for SerpApi and uses a city-and-product cache key. An optional postal code is
+used only for Nominatim validation. This avoids repeating the rejected
+parameter and reduces postal-code sharing. It does not provide postal-level
+provider inventory.
 
 After separate approval, the corrected T2P 1J9 search returned HTTP 200 from
 Homi and 40 raw shopping results. The server dropped 3 irrelevant products and
@@ -105,6 +104,13 @@ of 100, reflecting the earlier rejected request and this corrected search.
 No inventory, household, payment, or purchase data was changed. The live query
 verifies the city-level request and strict filter, but it does not establish
 postal-specific stock or successful product retrieval for T2P.
+
+At the owner's request on 2026-11-20, postal-code entry is now optional and
+only delivery listings are returned. Provider-named Calgary/Alberta shipping
+is separated from general delivery text labeled unverified for the postal
+area. Pickup-only listings are excluded. The previous response was filtered
+under the older rule and its raw listings were not retained, so this update
+has not been live-verified; it applies to the next user-initiated search.
 
 Exact postal-area filtering can only be restored when Homi has a current,
 appropriately licensed postal-geography source and product data tied to

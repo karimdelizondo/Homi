@@ -140,9 +140,13 @@ test("only explicit pickup/nearby stock or named-area shipping signals qualify",
   assert.equal(offers[0].availability, "In-store pickup available today");
   assert.equal(offers[2].availability, "Ships to Alberta");
   const filtered = filterDisplayableOffers(filterRelevantOffers(offers, "Toilet paper"));
-  assert.equal(filtered.length, 4);
-  assert.equal(filtered[3].availability, "Free delivery");
-  assert.equal(filtered[3].localAvailabilityStatus, "online_delivery_unverified");
+  assert.equal(filtered.length, 2);
+  assert.deepEqual(filtered.map(offer => offer.localAvailabilityStatus), [
+    "delivery_verified",
+    "online_delivery_unverified",
+  ]);
+  assert.equal(filtered[1].availability, "Free delivery");
+  assert.equal(filtered[1].localAvailabilityStatus, "online_delivery_unverified");
 });
 
 test("the previously observed French cardboard-tube result is excluded", () => {
