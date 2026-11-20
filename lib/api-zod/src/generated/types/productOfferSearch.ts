@@ -12,10 +12,12 @@ export interface ProductOfferSearch {
   location: string;
   postalCodeUsed: boolean;
   searchedAt: Date;
+  cacheHit: boolean;
   /**
      * @minimum 0
      * @maximum 100
+     * @nullable
      */
-  searchesRemainingThisMonth: number;
+  searchesRemainingThisMonth: number | null;
   offers: ProductOffer[];
 }

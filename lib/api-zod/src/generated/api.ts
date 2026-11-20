@@ -315,13 +315,13 @@ export const searchProductOffersBodyCityMax = 60;
 export const searchProductOffersBodyProvinceMin = 2;
 export const searchProductOffersBodyProvinceMax = 40;
 
-export const searchProductOffersBodyPostalCodeRegExp = new RegExp('^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$');
+export const searchProductOffersBodyPostalCodeRegExp = new RegExp('^[ABCEGHJ-NPRSTVXYabceghj-nprstvxy][0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz] ?[0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz][0-9]$');
 
 
 export const SearchProductOffersBody = zod.object({
   "city": zod.string().min(searchProductOffersBodyCityMin).max(searchProductOffersBodyCityMax),
   "province": zod.string().min(searchProductOffersBodyProvinceMin).max(searchProductOffersBodyProvinceMax),
-  "postalCode": zod.string().regex(searchProductOffersBodyPostalCodeRegExp).nullish()
+  "postalCode": zod.string().regex(searchProductOffersBodyPostalCodeRegExp)
 })
 
 export const searchProductOffersResponseSearchesRemainingThisMonthMin = 0;
@@ -336,7 +336,8 @@ export const SearchProductOffersResponse = zod.object({
   "location": zod.string(),
   "postalCodeUsed": zod.boolean(),
   "searchedAt": zod.coerce.date(),
-  "searchesRemainingThisMonth": zod.number().int().min(searchProductOffersResponseSearchesRemainingThisMonthMin).max(searchProductOffersResponseSearchesRemainingThisMonthMax),
+  "cacheHit": zod.boolean(),
+  "searchesRemainingThisMonth": zod.number().int().min(searchProductOffersResponseSearchesRemainingThisMonthMin).max(searchProductOffersResponseSearchesRemainingThisMonthMax).nullable(),
   "offers": zod.array(zod.object({
   "id": zod.string(),
   "title": zod.string(),

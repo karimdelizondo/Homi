@@ -30,14 +30,19 @@ export type ProductSearchItem = {
   suggestedAdd?: number | null;
 };
 
-const POSTAL_CODE_PATTERN = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
+const POSTAL_CODE_PATTERN = /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTVWXYZ] ?\d[ABCEGHJ-NPRSTVWXYZ]\d$/i;
+
+function formatPostalCode(value: string): string {
+  const compact = value.replace(/\s/g, "").toUpperCase();
+  return compact.length === 6 ? `${compact.slice(0, 3)} ${compact.slice(3)}` : compact;
+}
 
 function availabilityLabel(offer: ProductOffer): string {
   switch (offer.localAvailabilityStatus) {
     case "pickup_verified":
-      return "Pickup verified by provider";
+      return "Provider reports local pickup or nearby stock";
     case "delivery_verified":
-      return "Delivery verified by provider";
+      return "Provider says it ships to Calgary or Alberta";
     case "local_store_availability_unverified":
       return "Retailer has a Calgary store; item and branch availability unverified";
     case "online_delivery_unverified":
@@ -121,7 +126,7 @@ function OfferCard({
       )}
       {offer.availability && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Provider says “{offer.availability}”; Homi has not verified it for this branch or postal area.
+          Provider evidence: “{offer.availability}”. Confirm current stock and pickup details with the retailer.
         </p>
       )}
       {offer.productUrl && (
@@ -168,19 +173,21 @@ export function ProductOffersDialog({
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [postalCode, setPostalCode] = useState("");
+  const [showShippingOffers, setShowShippingOffers] = useState(false);
   const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
   const [estimatedCad, setEstimatedCad] = useState("");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
   const result = search.data;
-  const normalizedPostalCode = postalCode.trim().toUpperCase();
-  const postalCodeValid = !normalizedPostalCode || POSTAL_CODE_PATTERN.test(normalizedPostalCode);
+  const normalizedPostalCode = formatPostalCode(postalCode.trim());
+  const postalCodeValid =
+    POSTAL_CODE_PATTERN.test(normalizedPostalCode) &&
+    /^T[123]/i.test(normalizedPostalCode);
   const searchesRemaining = result?.searchesRemainingThisMonth;
   const offers = result?.offers ?? [];
   const CalgaryStoreOffers = offers.filter((offer) =>
-    offer.localStorePresence === "confirmed" ||
-    offer.localAvailabilityStatus === "pickup_verified" ||
+    offer.localAvailabilityStatus === "pickup_verified");
+  const shippingOffers = offers.filter((offer) =>
     offer.localAvailabilityStatus === "delivery_verified");
-  const otherOffers = offers.filter((offer) => !CalgaryStoreOffers.includes(offer));
   const parsedEstimate = parseCadCents(estimatedCad);
   const listedCadCents =
     proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === "CAD"
@@ -263,7 +270,7 @@ export function ProductOffersDialog({
           </div>
           <p className="text-sm font-medium">Search area: Calgary, Alberta, Canada</p>
           <label className="block max-w-sm space-y-1 text-sm font-medium" htmlFor="input-product-search-postal">
-            <span>Postal code (optional search hint)</span>
+            <span>Calgary postal code (required)</span>
             <Input
               id="input-product-search-postal"
               data-testid="input-product-search-postal"
@@ -273,19 +280,25 @@ export function ProductOffersDialog({
                 setPostalCode(event.target.value.toUpperCase());
                 search.reset();
                 setProposalOffer(null);
+                setShowShippingOffers(false);
               }}
               maxLength={7}
-              aria-invalid={!postalCodeValid}
+              aria-invalid={postalCode.trim() !== "" && !postalCodeValid}
+              aria-required="true"
+              required
             />
           </label>
-          {!postalCodeValid && (
+          {postalCode.trim() !== "" && !postalCodeValid && (
             <p role="alert" className="text-xs text-destructive" data-testid="status-invalid-postal">
-              Enter a valid Canadian postal-code format, or leave it empty.
+              Enter a valid Calgary postal code beginning with T1, T2, or T3, such as T2X 1A1.
             </p>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The postal code is sent only as a Google search hint and is not saved. It does not prove that a retailer,
-            branch, price, pickup, or product stock matches your postal area.
+            Your postal code is sent to OpenStreetMap Nominatim for Calgary validation and to SerpApi as the search
+            location. Homi does not save it to your account or database; it is temporarily cached in memory.{" "}
+            <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+              © OpenStreetMap contributors
+            </a>
           </p>
           <Button
             type="button"
@@ -293,6 +306,7 @@ export function ProductOffersDialog({
             disabled={search.isPending || searchesRemaining === 0 || !postalCodeValid}
             onClick={() => {
               setProposalOffer(null);
+              setShowShippingOffers(false);
               search.reset();
               search.mutate({
                 householdId,
@@ -300,7 +314,7 @@ export function ProductOffersDialog({
                 data: {
                   city: "Calgary",
                   province: "Alberta",
-                  ...(normalizedPostalCode ? { postalCode: normalizedPostalCode } : {}),
+                  postalCode: normalizedPostalCode,
                 },
               });
             }}
@@ -321,58 +335,63 @@ export function ProductOffersDialog({
           <div className="space-y-4" aria-live="polite">
             <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
               <span>Query: {result.query}</span>
-              <span>Search location: Calgary, Alberta, Canada{result.postalCodeUsed ? " · postal hint supplied" : ""}</span>
-              <span>{result.searchesRemainingThisMonth} of 100 monthly searches remain</span>
+              <span>Search area: {normalizedPostalCode}, Calgary, Alberta</span>
+              {result.cacheHit
+                ? <span>Cached result · no new SerpApi search used</span>
+                : searchesRemaining !== null
+                  ? <span>{searchesRemaining} of 100 monthly searches remain</span>
+                  : null}
             </div>
 
-            {offers.length === 0 ? (
+            {CalgaryStoreOffers.length === 0 ? (
               <p
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
-                No relevant provider listings were returned. Homi does not invent products or prices.
+                No verified local offers found for {normalizedPostalCode}. Homi will not show generic listings as local.
               </p>
-            ) : (
-              <>
+            ) : null}
+
+            {CalgaryStoreOffers.length > 0 && (
                 <section aria-labelledby="calgary-store-listings">
                   <h3 id="calgary-store-listings" className="font-medium">
-                    Retailers with a Calgary store
+                    Provider-reported local pickup or stock
                   </h3>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    A Calgary store locator does not verify this branch, product stock, postal-area availability, or checkout price.
+                    These results include an explicit pickup or nearby-stock signal. Confirm it on the retailer page before proposing.
                   </p>
-                  {CalgaryStoreOffers.length ? (
-                    <ol className="grid gap-3 sm:grid-cols-2">
-                      {CalgaryStoreOffers.map((offer, index) => (
+                  <ol className="grid gap-3 sm:grid-cols-2">
+                    {CalgaryStoreOffers.map((offer, index) => (
+                      <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
+                    ))}
+                  </ol>
+                </section>
+            )}
+
+            {shippingOffers.length > 0 && (
+              <section aria-labelledby="shipping-provider-listings">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setShowShippingOffers(value => !value)}
+                  aria-expanded={showShippingOffers}
+                >
+                  {showShippingOffers ? "Hide" : "View"} ships-to-Calgary offers ({shippingOffers.length})
+                </Button>
+                {showShippingOffers && (
+                  <div className="mt-3">
+                    <h3 id="shipping-provider-listings" className="font-medium">
+                      Ships to Calgary (not local stock)
+                    </h3>
+                    <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {shippingOffers.map((offer, index) => (
                         <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
                       ))}
                     </ol>
-                  ) : (
-                    <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                      No retailer in these results has confirmed Calgary store presence.
-                    </p>
-                  )}
-                </section>
-                <section aria-labelledby="other-provider-listings">
-                  <h3 id="other-provider-listings" className="font-medium">
-                    Other provider listings
-                  </h3>
-                  <p className="mb-3 text-xs text-muted-foreground">
-                    Not confirmed to be offered by a Calgary physical branch.
-                  </p>
-                  {otherOffers.length ? (
-                    <ol className="grid gap-3 sm:grid-cols-2">
-                      {otherOffers.map((offer, index) => (
-                        <OfferCard key={offer.id} offer={offer} index={index + CalgaryStoreOffers.length} onPropose={startProposal} />
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                      No other listings were returned.
-                    </p>
-                  )}
-                </section>
-              </>
+                  </div>
+                )}
+              </section>
             )}
 
             <p
@@ -438,8 +457,8 @@ export function ProductOffersDialog({
         )}
 
         <p className="rounded-xl border border-border px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-          Offers are provider listings, not confirmed Calgary postal-area stock or checkout quotes. Open the retailer page to
-          verify price and availability. Homi does not place orders or collect payments.
+          Local signals come from provider listing text and may change; verify on the retailer page. Prices are not checkout quotes.
+          Homi does not place orders or collect payments.
         </p>
         <DialogFooter>
           <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>Close</Button>

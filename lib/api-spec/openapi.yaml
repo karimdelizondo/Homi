@@ -532,22 +532,23 @@ components:
         eligibleForLocalPriceRanking: { type: boolean }
     ProductOfferSearchInput:
       type: object
-      required: [city, province]
+      required: [city, province, postalCode]
       properties:
         city: { type: string, minLength: 2, maxLength: 60 }
         province: { type: string, minLength: 2, maxLength: 40 }
         postalCode:
-          type: ["string", "null"]
-          pattern: "^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$"
+          type: string
+          pattern: "^[ABCEGHJ-NPRSTVXYabceghj-nprstvxy][0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz] ?[0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz][0-9]$"
     ProductOfferSearch:
       type: object
-      required: [query, location, postalCodeUsed, searchedAt, searchesRemainingThisMonth, offers]
+      required: [query, location, postalCodeUsed, searchedAt, cacheHit, searchesRemainingThisMonth, offers]
       properties:
         query: { type: string }
         location: { type: string }
         postalCodeUsed: { type: boolean }
         searchedAt: { type: string, format: date-time }
-        searchesRemainingThisMonth: { type: integer, minimum: 0, maximum: 100 }
+        cacheHit: { type: boolean }
+        searchesRemainingThisMonth: { type: ["integer", "null"], minimum: 0, maximum: 100 }
         offers:
           type: array
           items: { $ref: "#/components/schemas/ProductOffer" }

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildHouseholdProductQuery,
   buildSerpApiSearchUrl,
+  filterVerifiedLocalAndDeliveryOffers,
   filterRelevantOffers,
   normalizeSerpApiOffers,
 } from "../src/lib/serpapi.ts";
@@ -35,6 +36,77 @@ test("a user-supplied postal code can refine the outbound search location", () =
   );
   assert.equal(url.searchParams.get("location"), "T3G5T4, Calgary, Alberta, Canada");
   assert.equal(url.searchParams.get("gl"), "ca");
+});
+
+test("generic listings are not treated as local stock or Calgary delivery", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Walmart.ca",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/generic",
+        availability: "In stock",
+        delivery: "Free delivery",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+  assert.equal(offers[0].localAvailabilityStatus, "coverage_unknown");
+  assert.deepEqual(filterVerifiedLocalAndDeliveryOffers(offers), []);
+});
+
+test("only explicit pickup/nearby stock or named-area shipping signals qualify", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Walmart.ca",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/pickup",
+        availability: "In-store pickup available today",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Safeway",
+        price: "CA$13.00",
+        product_link: "https://www.google.ca/shopping/product/nearby",
+        availability: "In stock nearby",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Online retailer",
+        price: "CA$11.00",
+        product_link: "https://www.google.ca/shopping/product/alberta",
+        delivery: "Ships to Alberta",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Online retailer",
+        price: "CA$10.00",
+        product_link: "https://www.google.ca/shopping/product/generic-delivery",
+        delivery: "Free delivery",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Local retailer",
+        price: "CA$9.00",
+        product_link: "https://www.google.ca/shopping/product/unavailable",
+        availability: "Pickup not available",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+
+  assert.deepEqual(offers.map(offer => offer.localAvailabilityStatus), [
+    "pickup_verified",
+    "pickup_verified",
+    "delivery_verified",
+    "coverage_unknown",
+    "not_available_locally",
+  ]);
+  assert.equal(offers[0].availability, "In-store pickup available today");
+  assert.equal(offers[2].availability, "Ships to Alberta");
+  const filtered = filterVerifiedLocalAndDeliveryOffers(filterRelevantOffers(offers, "Toilet paper"));
+  assert.equal(filtered.length, 3);
 });
 
 test("the previously observed French cardboard-tube result is excluded", () => {

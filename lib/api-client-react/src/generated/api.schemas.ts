@@ -319,11 +319,8 @@ export interface ProductOfferSearchInput {
      * @maxLength 40
      */
   province: string;
-  /**
-     * @nullable
-     * @pattern ^[A-Za-z][0-9][A-Za-z][ -]?[0-9][A-Za-z][0-9]$
-     */
-  postalCode?: string | null;
+  /** @pattern ^[ABCEGHJ-NPRSTVXYabceghj-nprstvxy][0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz] ?[0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz][0-9]$ */
+  postalCode: string;
 }
 
 export interface ProductOfferSearch {
@@ -331,11 +328,13 @@ export interface ProductOfferSearch {
   location: string;
   postalCodeUsed: boolean;
   searchedAt: string;
+  cacheHit: boolean;
   /**
      * @minimum 0
      * @maximum 100
+     * @nullable
      */
-  searchesRemainingThisMonth: number;
+  searchesRemainingThisMonth: number | null;
   offers: ProductOffer[];
 }
 

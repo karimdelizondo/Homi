@@ -1,10 +1,54 @@
 # M3 product discovery — SerpApi
 
-**Status:** SerpApi product listings are available again with Calgary search
-localization and explicit unverified labels. The optional postal code is only a
-search hint: Homi cannot confirm exact postal-area matches, branch stock,
-pickup/delivery eligibility, local checkout price, or currency from this
-provider.
+**Current behavior (2026-11-19):** Postal-code searches fail closed. Homi
+requires a valid Calgary-area T1/T2/T3 postal code, verifies it through
+OpenStreetMap Nominatim, and displays only provider-explicit local pickup/stock
+or separately identified Calgary/Alberta delivery evidence. Generic listings
+are dropped. SerpApi does not document postal-level inventory or a local-pickup
+filter, so empty local results are expected when its listing text lacks an
+explicit signal. No database migration or additional SerpApi request was made
+for this change.
+
+## Strict postal search update — 2026-11-19
+
+- The client and API require a Canadian postal code with a T1, T2, or T3 FSA;
+  both `T2X1A1` and `T2X 1A1` normalize to `T2X 1A1`. Invalid or out-of-area
+  input is rejected before monthly quota reservation or any SerpApi request.
+- The API geocodes validated codes through Nominatim, requires a Canadian
+  Calgary result, and fails closed if lookup fails. Successful geocodes are
+  held in bounded process memory for 24 hours. Nominatim requests are
+  rate-limited to at most one per second and use an identifying User-Agent.
+  Postal codes are not stored in Homi's database or written to application
+  logs. They are sent to Nominatim and SerpApi; this is not a promise that those
+  providers do not retain request data. The UI links to OpenStreetMap
+  attribution.
+- SerpApi receives the normalized code in its documented textual `location`
+  parameter, alongside `google_domain=google.ca`, `gl=ca`, and `hl=en`. Its
+  Google Shopping documentation describes a textual geographic location but
+  does not document coordinate/UULE or postal-specific stock parameters. The
+  geocoded coordinates are used to validate Calgary, not passed as unsupported
+  SerpApi parameters.
+- A listing is classified as local only when its own provider fields explicitly
+  say pickup is available or local/nearby stock exists. Generic “in stock”,
+  “free delivery”, static retailer store lists, and product links do not qualify.
+  Shipping offers appear in a separate “Ships to Calgary (not local stock)”
+  section only when provider text explicitly names Calgary or Alberta. Provider
+  statements are shown verbatim and still need retailer confirmation.
+- Search results are cached in process memory for six hours by normalized
+  postal code and product. Identical in-flight requests are coalesced; a cache
+  hit makes no SerpApi request and does not reserve monthly quota. The quota
+  remaining field is omitted for cached results rather than shown stale. Cache
+  entries are not persistent and clear when the API process restarts.
+- Server logs record only raw, irrelevant, and unverified-result counts; they
+  do not include the postal code. No automatic retry, paid fallback, or real
+  purchasing/payment was added.
+- Offline tests cover postal validation/normalization, Nominatim success/fail
+  and cache behavior, duplicate search coalescing, explicit local/delivery
+  signals, irrelevant products, and the postal-specific empty state. A live,
+  free Nominatim check verified the three sample codes T2P 1J9, T3H 0A1, and
+  T1Y 1A1 as Calgary; no SerpApi searches were made for these checks. Product
+  results for the three postal areas remain unverified until approved live
+  SerpApi searches are run.
 
 ## Current restored behavior — 2026-11-16
 

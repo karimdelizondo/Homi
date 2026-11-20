@@ -134,6 +134,52 @@ export function isSerpApiEmptyResult(payload: unknown): boolean {
   return explicitlyEmpty && explicitNoResults && (!status || status === "success");
 }
 
+function providerAvailabilitySignal(
+  availability: string | null,
+  providerDetails: string[],
+): {
+  status: ProductOfferResult["localAvailabilityStatus"];
+  evidence: string | null;
+} {
+  const evidence = [availability, ...providerDetails].filter(Boolean).join(" ");
+  const explicitUnavailable =
+    /\b(?:not|no|unavailable|out of)\b.{0,30}\b(?:pickup|delivery|in stock|stock)\b/i.test(evidence) ||
+    /\b(?:pickup|delivery|stock)\b.{0,30}\b(?:not available|unavailable|out of stock)\b/i.test(evidence);
+  if (explicitUnavailable) return { status: "not_available_locally", evidence: null };
+
+  // Generic "in stock" and "free delivery" text is not local evidence. Only
+  // provider wording that explicitly identifies pickup or nearby/store stock
+  // can qualify as a local offer.
+  const pickupPatterns = [
+    /\b(?:in[- ]store|curbside|store)\s+pick[- ]?up\b.{0,50}\b(?:available|today|nearby|at)\b/i,
+    /\b(?:in[- ]store|curbside)\s+pick[- ]?up\b/i,
+    /\bpick[- ]?up\b.{0,50}\b(?:nearby|at\s+(?:the\s+)?(?:store|location|branch))\b/i,
+    /\b(?:in stock|available)\b.{0,35}\b(?:nearby|in store|at (?:the )?(?:store|location|branch))\b/i,
+    /\b(?:nearby|local|in[- ]store)\b.{0,35}\b(?:in stock|inventory)\b/i,
+  ];
+  const pickupEvidence = [availability, ...providerDetails]
+    .filter((value): value is string => value !== null)
+    .find(value => pickupPatterns.some(pattern => pattern.test(value)));
+  if (pickupEvidence) {
+    return { status: "pickup_verified", evidence: pickupEvidence };
+  }
+
+  // The ship-to section is separate and requires the provider to name Calgary,
+  // Alberta, or the exact postal code; generic delivery snippets are excluded.
+  const deliveryPatterns = [
+    /\b(?:delivery|shipping|ships?)\b.{0,45}\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b/i,
+    /\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b.{0,45}\b(?:delivery|shipping|ships?)\b/i,
+  ];
+  const deliveryEvidence = [availability, ...providerDetails]
+    .filter((value): value is string => value !== null)
+    .find(value => deliveryPatterns.some(pattern => pattern.test(value)));
+  if (deliveryEvidence) {
+    return { status: "delivery_verified", evidence: deliveryEvidence };
+  }
+
+  return { status: "coverage_unknown", evidence: availability };
+}
+
 function packageQuantity(
   text: string,
   itemName: string,
@@ -253,6 +299,8 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       providerText(result.snippet),
       ...providerDetailStrings(result.extensions),
     ].filter((value): value is string => value !== null).slice(0, 6);
+    const rawAvailability = providerText(result.availability ?? result.stock_status, 160);
+    const availabilitySignal = providerAvailabilitySignal(rawAvailability, providerDetails);
 
     offers.push({
       id: productId ?? `result-${position ?? index + 1}`,
@@ -267,10 +315,10 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       currencyCode,
       currencyConfirmed: currencyCode !== null,
       providerDetails,
-      availability: providerText(result.availability ?? result.stock_status, 160),
+      availability: providerText(availabilitySignal.evidence, 160),
       productUrl: link.url,
       productUrlType: link.type,
-      localAvailabilityStatus: "coverage_unknown",
+      localAvailabilityStatus: availabilitySignal.status,
       localStorePresence: "unknown",
       localCoverageSource: null,
       localCoverageCheckedAt: null,
@@ -279,6 +327,14 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
     });
   }
   return offers;
+}
+
+export function filterVerifiedLocalAndDeliveryOffers(
+  offers: ProductOfferResult[],
+): ProductOfferResult[] {
+  return offers.filter(offer =>
+    offer.localAvailabilityStatus === "pickup_verified" ||
+    offer.localAvailabilityStatus === "delivery_verified");
 }
 
 const TOILET_PAPER_TITLE = /\b(?:toilet\s*(?:paper|tissue|rolls?)|bath(?:room)?\s*tissue|papier toilette|papier hygi[eé]nique|rouleaux?\s+de\s+papier\s+toilette)\b/i;
