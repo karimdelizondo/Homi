@@ -1,13 +1,12 @@
 # M3 product discovery — SerpApi
 
-**Current behavior (2026-11-19):** Postal-code searches fail closed. Homi
+**Current behavior (2026-11-20):** Postal-code searches fail closed. Homi
 requires a valid Calgary-area T1/T2/T3 postal code, verifies it through
 OpenStreetMap Nominatim, and displays only provider-explicit local pickup/stock
 or separately identified Calgary/Alberta delivery evidence. Generic listings
 are dropped. SerpApi does not document postal-level inventory or a local-pickup
 filter, so empty local results are expected when its listing text lacks an
-explicit signal. No database migration or additional SerpApi request was made
-for this change.
+explicit signal. No database migration was made.
 
 ## Strict postal search update — 2026-11-19
 
@@ -19,9 +18,8 @@ for this change.
   held in bounded process memory for 24 hours. Nominatim requests are
   rate-limited to at most one per second and use an identifying User-Agent.
   Postal codes are not stored in Homi's database or written to application
-  logs. They are sent to Nominatim and SerpApi; this is not a promise that those
-  providers do not retain request data. The UI links to OpenStreetMap
-  attribution.
+  logs. They are sent to Nominatim for validation; SerpApi receives only the
+  city-level Calgary location. The UI links to OpenStreetMap attribution.
 - SerpApi receives the supported `location=Calgary, Alberta, Canada` setting,
   alongside `google_domain=google.ca`, `gl=ca`, and `hl=en`. The Google
   Shopping docs do not document coordinate/UULE or postal-specific stock
@@ -47,9 +45,8 @@ for this change.
   and cache behavior, duplicate search coalescing, explicit local/delivery
   signals, irrelevant products, and the postal-specific empty state. A live,
   free Nominatim check verified the three sample codes T2P 1J9, T3H 0A1, and
-  T1Y 1A1 as Calgary; no SerpApi searches were made for these checks. Product
-  results for the three postal areas remain unverified until approved live
-  SerpApi searches are run.
+  T1Y 1A1 as Calgary. The approved T2P 1J9 live search is described below;
+  T3H 0A1 and T1Y 1A1 have not had live product searches.
 
 ## Current restored behavior — 2026-11-16
 
@@ -91,8 +88,17 @@ Homi now uses the documented city-level location (`Calgary, Alberta, Canada`)
 for SerpApi and keeps the postal code only for Nominatim validation and the
 temporary in-memory cache key. This avoids repeating the rejected parameter
 and reduces postal-code sharing. It does not provide postal-level provider
-inventory. A second live search is still required to verify that SerpApi
-accepts the corrected request; it has not been run without approval.
+inventory.
+
+After separate approval, the corrected T2P 1J9 search returned HTTP 200 from
+Homi and 40 raw shopping results. The server dropped 3 irrelevant products and
+37 listings without explicit local-stock/delivery evidence. **Zero offers**
+qualified, so the UI's postal-specific empty state is the correct result; Homi
+did not show generic listings as local. The remaining application quota was 79
+of 100, reflecting the earlier rejected request and this corrected search.
+No inventory, household, payment, or purchase data was changed. The live query
+verifies the city-level request and strict filter, but it does not establish
+postal-specific stock or successful product retrieval for T2P.
 
 Exact postal-area filtering can only be restored when Homi has a current,
 appropriately licensed postal-geography source and product data tied to
