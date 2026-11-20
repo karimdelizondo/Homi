@@ -7,6 +7,10 @@ import {
   normalizeCalgaryOfferSearchInput,
 } from "../src/lib/local-offer-search.ts";
 import {
+  classifyProductOfferSearch,
+  normalizeSerpApiOffers,
+} from "../src/lib/serpapi.ts";
+import {
   SearchProductOffersBody,
   SearchProductOffersResponse,
 } from "../../../lib/api-zod/src/generated/api.ts";
@@ -246,6 +250,40 @@ test("cached search responses explicitly omit a stale monthly-quota count", () =
         droppedCount: 0,
         droppedByReason: [],
       },
+    }).success,
+    true,
+  );
+});
+
+test("tiered offer search envelope validates with displayed and excluded listings", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Walmart",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/walmart",
+        delivery: "Free delivery",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Unknown retailer",
+        price: "CA$13.00",
+        product_link: "https://www.google.ca/shopping/product/unknown",
+        availability: "In-store pickup available today",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+  const classified = classifyProductOfferSearch(offers, 2);
+  assert.equal(
+    SearchProductOffersResponse.safeParse({
+      query: "Toilet paper",
+      location: "Calgary, Alberta, Canada",
+      postalCodeUsed: false,
+      searchedAt: "2026-11-20T12:00:00.000Z",
+      cacheHit: false,
+      searchesRemainingThisMonth: 99,
+      ...classified,
     }).success,
     true,
   );

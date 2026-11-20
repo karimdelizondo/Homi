@@ -394,7 +394,7 @@ export function ProductOffersDialog({
               >
                 {result.debug.rawResultCount === 0
                   ? "No delivery offers found. SerpApi returned no shopping results."
-                  : `No delivery offers passed the filters. ${result.debug.rawResultCount} raw results were returned; excluded listings and reasons are available below.`}
+                  : `No delivery offers passed the filters. ${result.debug.rawResultCount} raw results were returned; check diagnostics and the collapsed results for drop reasons.`}
               </p>
             ) : null}
 

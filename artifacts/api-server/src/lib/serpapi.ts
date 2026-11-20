@@ -155,7 +155,17 @@ function isCanadianRetailer(source: string | null, link: string | null): boolean
     return false;
   }
   const name = (source ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (CLEARLY_US_ONLY_HOSTS.some(domain => name.includes(domain))) return false;
   return CANADIAN_RETAILER_NAMES.some(known => name.includes(known));
+}
+
+function isClearlyNonCanadianRetailer(source: string | null, link: string | null): boolean {
+  const host = retailerHost(link);
+  const sourceName = (source ?? "").toLowerCase();
+  return CLEARLY_US_ONLY_HOSTS.some(domain =>
+    Boolean(host && (host === domain || host.endsWith(`.${domain}`))) ||
+    sourceName.includes(domain),
+  );
 }
 
 const DELIVERY_WORD = /\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b/i;
@@ -187,8 +197,7 @@ function deliveryTierFromEvidence(
   if (isCanadianRetailer(offer.retailer, retailerLink)) {
     return { offerTier: "canadian_delivery", exclusionReason: null };
   }
-  const host = retailerHost(retailerLink);
-  if (host && CLEARLY_US_ONLY_HOSTS.some(domain => host === domain || host.endsWith(`.${domain}`))) {
+  if (isClearlyNonCanadianRetailer(offer.retailer, retailerLink)) {
     return { offerTier: "excluded", exclusionReason: "non_canadian" };
   }
   return { offerTier: "excluded", exclusionReason: "retailer_not_confirmed_canadian" };

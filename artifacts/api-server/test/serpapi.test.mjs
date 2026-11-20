@@ -81,7 +81,7 @@ test("search classification orders two delivery tiers and counts every dropped r
         title: "Cashmere toilet tissue 12 rolls",
         source: "Amazon.com",
         price: "US$12.00",
-        link: "https://www.amazon.com/dp/example",
+        product_link: "https://www.google.ca/shopping/product/amazon-us",
         delivery: "Free delivery",
       },
       {
@@ -145,6 +145,31 @@ test("generic delivery from a Canadian retailer appears in tier two", () => {
   assert.equal(filterDisplayableOffers(offers).length, 1);
   assert.equal(filterDisplayableOffers(offers)[0].offerTier, "canadian_delivery");
   assert.notEqual(offers[0].localAvailabilityStatus, "delivery_verified");
+});
+
+test("shipping and tag fields can carry delivery evidence", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Laundry pods 32 count",
+        source: "Local online store",
+        price: "CA$19.00",
+        product_link: "https://www.google.ca/shopping/product/canada-shipping",
+        shipping: "Ships Canada-wide",
+      },
+      {
+        title: "Laundry pods 32 count",
+        source: "Well.ca",
+        price: "CA$20.00",
+        product_link: "https://www.google.ca/shopping/product/well-tag",
+        tag: "Free delivery",
+      },
+    ],
+  }, "Laundry detergent", "pods");
+  assert.deepEqual(
+    filterDisplayableOffers(offers).map(offer => offer.offerTier),
+    ["calgary_delivery", "canadian_delivery"],
+  );
 });
 
 test("delivery listings stay visible when pickup is unavailable, but not when delivery is unavailable", () => {
