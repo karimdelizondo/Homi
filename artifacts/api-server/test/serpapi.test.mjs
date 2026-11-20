@@ -6,6 +6,7 @@ import {
   filterVerifiedLocalAndDeliveryOffers,
   filterRelevantOffers,
   normalizeSerpApiOffers,
+  searchSerpApiShopping,
 } from "../src/lib/serpapi.ts";
 
 test("toilet-paper searches use a specific Canadian consumable query", () => {
@@ -27,17 +28,6 @@ test("both Google Shopping engines retain Canadian and Calgary localization", ()
   }
 });
 
-test("a user-supplied postal code can refine the outbound search location", () => {
-  const url = buildSerpApiSearchUrl(
-    "toilet tissue 12 pack 2 ply bathroom Canada",
-    "test-only-key",
-    "google_shopping",
-    "T3G5T4, Calgary, Alberta, Canada",
-  );
-  assert.equal(url.searchParams.get("location"), "T3G5T4, Calgary, Alberta, Canada");
-  assert.equal(url.searchParams.get("gl"), "ca");
-});
-
 test("generic listings are not treated as local stock or Calgary delivery", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
@@ -53,6 +43,22 @@ test("generic listings are not treated as local stock or Calgary delivery", () =
   }, "Toilet paper", "rolls");
   assert.equal(offers[0].localAvailabilityStatus, "coverage_unknown");
   assert.deepEqual(filterVerifiedLocalAndDeliveryOffers(offers), []);
+});
+
+test("SerpApi request errors are classified without exposing provider response data", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ error: "Location is not supported" }),
+    { status: 400, headers: { "content-type": "application/json" } },
+  );
+  try {
+    await assert.rejects(
+      searchSerpApiShopping("toilet tissue", "test-only-key", { location: "unsupported" }),
+      error => error instanceof Error && error.message === "SERPAPI_REQUEST_ERROR",
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("only explicit pickup/nearby stock or named-area shipping signals qualify", () => {

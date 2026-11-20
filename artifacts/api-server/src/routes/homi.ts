@@ -387,7 +387,10 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
   if (!apiKey) throw new HttpError(503, "Product search is not configured yet.", "SERPAPI_NOT_CONFIGURED");
 
   const query = buildHouseholdProductQuery(item.name, item.unit);
-  const searchLocation = `${postalCode}, Calgary, Alberta, Canada`;
+  // SerpApi accepts supported geographic locations, not arbitrary postal
+  // addresses. Keep its request at Calgary; the postal code is only used for
+  // the prior geocoding validation and the app's cache key.
+  const searchLocation = "Calgary, Alberta, Canada";
   const cacheKey = `${postalCode.toUpperCase()}|${query.toLowerCase()}`;
   const cachedSearch = await getCachedProductOfferSearch(cacheKey, async () => {
     const { data: reserved, error: reserveError } = await auth.db.rpc(

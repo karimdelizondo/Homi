@@ -250,7 +250,7 @@ export function ProductOffersDialog({
             Compare retailer listings
           </DialogTitle>
           <DialogDescription>
-            Calgary-localized provider listings for {item.name}. Prices and availability are not verified for your postal area.
+            Calgary-localized provider listings for {item.name}. SerpApi does not verify stock for an exact postal area.
           </DialogDescription>
         </DialogHeader>
 
@@ -294,8 +294,9 @@ export function ProductOffersDialog({
             </p>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Your postal code is sent to OpenStreetMap Nominatim for Calgary validation and to SerpApi as the search
-            location. Homi does not save it to your account or database; it is temporarily cached in memory.{" "}
+            Your postal code is sent to OpenStreetMap Nominatim for Calgary validation. SerpApi receives Calgary as the
+            search region, not your postal code. Homi does not save it to your account or database; it is temporarily
+            cached in memory.{" "}
             <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
               © OpenStreetMap contributors
             </a>
@@ -335,7 +336,7 @@ export function ProductOffersDialog({
           <div className="space-y-4" aria-live="polite">
             <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
               <span>Query: {result.query}</span>
-              <span>Search area: {normalizedPostalCode}, Calgary, Alberta</span>
+              <span>Validated postal area: {normalizedPostalCode} · SerpApi region: Calgary</span>
               {result.cacheHit
                 ? <span>Cached result · no new SerpApi search used</span>
                 : searchesRemaining !== null
@@ -348,7 +349,8 @@ export function ProductOffersDialog({
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
-                No verified local offers found for {normalizedPostalCode}. Homi will not show generic listings as local.
+                No provider-confirmed local pickup or stock found for {normalizedPostalCode}. SerpApi searches Calgary
+                at city level, so Homi will not present generic listings as postal-area availability.
               </p>
             ) : null}
 

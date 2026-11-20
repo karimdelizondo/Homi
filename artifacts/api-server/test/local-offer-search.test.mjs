@@ -95,6 +95,8 @@ test("the offer endpoint reserves the monthly cap before one SerpApi call", asyn
   assert.ok(searchIndex > reserveIndex);
   assert.ok(offerRoute.indexOf("normalizeCalgaryOfferSearchInput") < reserveIndex);
   assert.ok(offerRoute.indexOf("geocodeCalgaryPostalCode") < reserveIndex);
+  assert.match(offerRoute, /const searchLocation = "Calgary, Alberta, Canada"/);
+  assert.doesNotMatch(offerRoute, /const searchLocation = `\$\{postalCode\}/);
   assert.match(offerRoute, /unverifiedAvailabilityDropped/);
   assert.match(offerRoute, /searchesRemainingThisMonth:\s*Math\.max\(0,\s*100\s*-\s*used\)/);
   assert.match(offerRoute, /No automatic retry was made/);
@@ -184,7 +186,7 @@ test("the dialog has an explicit postal-specific empty state and separate delive
     new URL("../../homi/src/components/product-offers-dialog.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(dialogSource, /No verified local offers found for \{normalizedPostalCode\}/);
+  assert.match(dialogSource, /No provider-confirmed local pickup or stock found for \{normalizedPostalCode\}/);
   assert.match(dialogSource, /Ships to Calgary \(not local stock\)/);
   assert.match(dialogSource, /View.*ships-to-Calgary offers/);
 });

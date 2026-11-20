@@ -22,12 +22,13 @@ for this change.
   logs. They are sent to Nominatim and SerpApi; this is not a promise that those
   providers do not retain request data. The UI links to OpenStreetMap
   attribution.
-- SerpApi receives the normalized code in its documented textual `location`
-  parameter, alongside `google_domain=google.ca`, `gl=ca`, and `hl=en`. Its
-  Google Shopping documentation describes a textual geographic location but
-  does not document coordinate/UULE or postal-specific stock parameters. The
-  geocoded coordinates are used to validate Calgary, not passed as unsupported
-  SerpApi parameters.
+- SerpApi receives the supported `location=Calgary, Alberta, Canada` setting,
+  alongside `google_domain=google.ca`, `gl=ca`, and `hl=en`. The Google
+  Shopping docs do not document coordinate/UULE or postal-specific stock
+  parameters. The geocoded coordinates are used to validate Calgary, not passed
+  as unsupported SerpApi parameters. SerpApi searches at city level, so Homi
+  does not claim that provider listings are specific to the submitted postal
+  area.
 - A listing is classified as local only when its own provider fields explicitly
   say pickup is available or local/nearby stock exists. Generic “in stock”,
   “free delivery”, static retailer store lists, and product links do not qualify.
@@ -73,6 +74,26 @@ for this change.
 - The owner approved restoring broader SerpApi listings with unverified labels.
   No live SerpApi request was made for this restoration.
 
+## Postal location parameter correction — 2026-11-20
+
+The one approved product search for the test member's existing toilet-paper
+item and T2P 1J9 returned HTTP 503 from Homi, with the sanitized provider code
+`SERPAPI_HTTP_400`. The application log confirms that it reached the search
+route; the provider response body is intentionally not logged, so its exact
+error text was not captured. The request had supplied
+`T2P 1J9, Calgary, Alberta, Canada` as SerpApi's `location`. Earlier owner
+testing also reported that a postal-code search failed while a search without
+one returned products. The strongest supported cause is that SerpApi's
+Google-Shopping `location` expects a supported geographic location, not an
+arbitrary Canadian postal address. The request was not retried.
+
+Homi now uses the documented city-level location (`Calgary, Alberta, Canada`)
+for SerpApi and keeps the postal code only for Nominatim validation and the
+temporary in-memory cache key. This avoids repeating the rejected parameter
+and reduces postal-code sharing. It does not provide postal-level provider
+inventory. A second live search is still required to verify that SerpApi
+accepts the corrected request; it has not been run without approval.
+
 Exact postal-area filtering can only be restored when Homi has a current,
 appropriately licensed postal-geography source and product data tied to
 eligible physical branches.
@@ -91,8 +112,9 @@ item-level branch stock.
 - The authenticated API verifies household membership and reads only the
   selected inventory item's name and unit before making a search.
 - Searches use SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
-  Calgary/Alberta. An optional postal code is sent as a search
-  localization hint but does not check product availability or delivery. Known
+  the supported Calgary city-level location. A validated postal code is sent
+  only to Nominatim and is not passed to SerpApi, because arbitrary postal
+  locations returned HTTP 400 and do not provide postal-level stock. Known
   household staples get specific queries; toilet paper uses
   `toilet tissue 12 pack 2 ply bathroom Canada`. One click makes at most one
   provider request; there is no automatic retry.

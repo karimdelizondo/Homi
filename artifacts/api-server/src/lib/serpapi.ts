@@ -414,7 +414,13 @@ export async function searchSerpApiShopping(
   } catch {
     throw new Error("SERPAPI_NETWORK");
   }
-  if (!response.ok) throw new Error(`SERPAPI_HTTP_${response.status}`);
+  if (!response.ok) {
+    const errorPayload: unknown = await response.json().catch(() => null);
+    if (errorPayload && typeof errorPayload === "object" && "error" in errorPayload) {
+      throw new Error(classifyProviderError(errorPayload.error));
+    }
+    throw new Error(`SERPAPI_HTTP_${response.status}`);
+  }
 
   const payload: unknown = await response.json().catch(() => {
     throw new Error("SERPAPI_INVALID_RESPONSE");
