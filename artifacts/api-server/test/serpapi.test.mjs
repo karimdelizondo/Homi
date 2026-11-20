@@ -3,17 +3,19 @@ import test from "node:test";
 import {
   buildHouseholdProductQuery,
   buildSerpApiSearchUrl,
+  classifyProductOfferSearch,
   filterDisplayableOffers,
   filterRelevantOffers,
   normalizeSerpApiOffers,
   searchSerpApiShopping,
 } from "../src/lib/serpapi.ts";
 
-test("toilet-paper searches use a specific Canadian consumable query", () => {
+test("product search query contains only the inventory product name", () => {
   assert.equal(
-    buildHouseholdProductQuery("Toilet paper", "rolls"),
-    "toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada",
+    buildHouseholdProductQuery("  Tide   Pods  "),
+    "Tide Pods",
   );
+  assert.equal(buildHouseholdProductQuery("Toilet paper rolls"), "Toilet paper rolls");
 });
 
 test("delivery text must name Calgary or Alberta, including common destination phrases", () => {
@@ -51,6 +53,69 @@ test("delivery text must name Calgary or Alberta, including common destination p
   );
 });
 
+test("search classification orders two delivery tiers and counts every dropped reason", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Online retailer",
+        price: "CA$11.00",
+        link: "https://unknown-retailer.example/toilet-tissue",
+        delivery: "Ships across Canada",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Walmart",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/walmart",
+        delivery: "Free delivery",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Costco",
+        price: "CA$13.00",
+        product_link: "https://www.google.ca/shopping/product/pickup",
+        availability: "In-store pickup available today",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Amazon.com",
+        price: "US$12.00",
+        link: "https://www.amazon.com/dp/example",
+        delivery: "Free delivery",
+      },
+      {
+        title: "Cardboard toilet paper roll holder",
+        source: "Walmart.ca",
+        price: "CA$8.00",
+        product_link: "https://www.google.ca/shopping/product/holder",
+        delivery: "Ships to Calgary",
+      },
+      null,
+    ],
+  }, "Toilet paper", "rolls");
+
+  const classified = classifyProductOfferSearch(offers, 6);
+  assert.deepEqual(classified.offers.map(offer => offer.offerTier), [
+    "calgary_delivery",
+    "canadian_delivery",
+  ]);
+  assert.equal(classified.debug.rawResultCount, 6);
+  assert.equal(classified.debug.normalizedResultCount, 5);
+  assert.equal(classified.debug.tierOneCount, 1);
+  assert.equal(classified.debug.tierTwoCount, 1);
+  assert.equal(classified.debug.droppedCount, 4);
+  assert.deepEqual(
+    Object.fromEntries(classified.debug.droppedByReason.map(({ reason, count }) => [reason, count])),
+    {
+      pickup_only: 1,
+      non_canadian: 1,
+      irrelevant_product: 1,
+      unreadable_result: 1,
+    },
+  );
+});
+
 test("both Google Shopping engines retain Canadian and Calgary localization", () => {
   for (const engine of ["google_shopping", "google_shopping_light"]) {
     const url = buildSerpApiSearchUrl("toilet tissue 12 pack 2 ply bathroom Canada", "test-only-key", engine);
@@ -63,7 +128,7 @@ test("both Google Shopping engines retain Canadian and Calgary localization", ()
   }
 });
 
-test("generic delivery text is hidden unless the provider names the destination", () => {
+test("generic delivery from a Canadian retailer appears in tier two", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
       {
@@ -77,7 +142,8 @@ test("generic delivery text is hidden unless the provider names the destination"
     ],
   }, "Toilet paper", "rolls");
   assert.equal(offers[0].localAvailabilityStatus, "online_delivery_unverified");
-  assert.deepEqual(filterDisplayableOffers(offers), []);
+  assert.equal(filterDisplayableOffers(offers).length, 1);
+  assert.equal(filterDisplayableOffers(offers)[0].offerTier, "canadian_delivery");
   assert.notEqual(offers[0].localAvailabilityStatus, "delivery_verified");
 });
 
@@ -124,7 +190,7 @@ test("SerpApi request errors are classified without exposing provider response d
   }
 });
 
-test("only destination-named delivery is displayed; pickup and generic shipping are hidden", () => {
+test("only qualifying delivery appears; pickup-only and unknown retailers are excluded", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
       {
@@ -143,7 +209,7 @@ test("only destination-named delivery is displayed; pickup and generic shipping 
       },
       {
         title: "Cashmere toilet tissue 12 rolls",
-        source: "Online retailer",
+        source: "Unlisted retailer",
         price: "CA$11.00",
         product_link: "https://www.google.ca/shopping/product/alberta",
         delivery: "Ships to Alberta",
@@ -165,18 +231,18 @@ test("only destination-named delivery is displayed; pickup and generic shipping 
     ],
   }, "Toilet paper", "rolls");
 
-  assert.deepEqual(offers.map(offer => offer.localAvailabilityStatus), [
-    "pickup_verified",
-    "pickup_verified",
-    "delivery_verified",
-    "online_delivery_unverified",
-    "not_available_locally",
+  assert.deepEqual(offers.map(offer => offer.offerTier), [
+    "excluded",
+    "excluded",
+    "calgary_delivery",
+    "excluded",
+    "excluded",
   ]);
   assert.equal(offers[0].availability, "In-store pickup available today");
   assert.equal(offers[2].availability, "Ships to Alberta");
   const filtered = filterDisplayableOffers(filterRelevantOffers(offers, "Toilet paper"));
   assert.equal(filtered.length, 1);
-  assert.deepEqual(filtered.map(offer => offer.localAvailabilityStatus), ["delivery_verified"]);
+  assert.deepEqual(filtered.map(offer => offer.offerTier), ["calgary_delivery"]);
   assert.equal(filtered[0].availability, "Ships to Alberta");
 });
 

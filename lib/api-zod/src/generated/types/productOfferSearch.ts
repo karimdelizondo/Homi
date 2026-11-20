@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductOffer } from './productOffer';
+import type { ProductOfferSearchDebug } from './productOfferSearchDebug';
 
 export interface ProductOfferSearch {
   query: string;
@@ -20,4 +21,6 @@ export interface ProductOfferSearch {
      */
   searchesRemainingThisMonth: number | null;
   offers: ProductOffer[];
+  excludedOffers: ProductOffer[];
+  debug: ProductOfferSearchDebug;
 }

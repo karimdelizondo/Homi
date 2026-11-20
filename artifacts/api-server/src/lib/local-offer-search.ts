@@ -207,6 +207,7 @@ export function createProductOfferSearchCache({
   return async function getOrLoad<T>(
     key: string,
     load: () => Promise<T>,
+    shouldCache: (value: T) => boolean = () => true,
   ): Promise<ProductOfferSearchCacheValue<T>> {
     const cached = cacheGet<T>(cache as Map<string, CacheEntry<T>>, key, now());
     if (cached !== null) return { value: cached, cacheHit: true };
@@ -218,11 +219,13 @@ export function createProductOfferSearchCache({
     inFlight.set(key, request);
     try {
       const value = await request;
-      if (cache.size >= maxEntries) {
-        const oldestKey = cache.keys().next().value;
-        if (oldestKey !== undefined) cache.delete(oldestKey);
+      if (shouldCache(value)) {
+        if (cache.size >= maxEntries) {
+          const oldestKey = cache.keys().next().value;
+          if (oldestKey !== undefined) cache.delete(oldestKey);
+        }
+        cacheSet(cache, key, value, ttlMs, now());
       }
-      cacheSet(cache, key, value, ttlMs, now());
       return { value, cacheHit: false };
     } finally {
       inFlight.delete(key);

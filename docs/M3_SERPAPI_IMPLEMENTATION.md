@@ -1,14 +1,30 @@
 # M3 product discovery — SerpApi
 
-**Current behavior (2026-11-20):** The postal code is optional. When entered,
-Homi validates a Calgary-area T1/T2/T3 code through OpenStreetMap Nominatim.
-Searches show only listings whose provider-supplied delivery text names Calgary
-or Alberta. Pickup-only offers, generic shipping text without a named
-destination, and listings without delivery evidence are hidden. SerpApi does
-not document postal-level inventory, so a postal code cannot narrow the provider
-search to exact-address delivery. No database migration was made.
+**Current behavior (2026-11-20; supersedes earlier notes below):**
 
-## Calgary search localization and delivery filtering — 2026-11-20
+- The `q` parameter contains only the inventory product name. Calgary
+  localization comes from `location=Calgary, Alberta, Canada`,
+  `google_domain=google.ca`, `gl=ca`, and `hl=en`.
+- Postal code remains optional and is validated as Calgary T1/T2/T3 syntax, but
+  it does not change or filter the search. SerpApi previously rejected postal
+  codes as `location`; the app uses city-level Calgary results and asks users
+  to confirm exact delivery availability with the retailer.
+- Tier 1 offers have provider text explicitly naming Calgary, Alberta, or
+  Canada-wide delivery. Tier 2 offers have a provider delivery signal and an
+  allow-listed Canadian retailer or a non-Google `.ca` retailer link; exact
+  Calgary coverage must be confirmed at checkout. Pickup-only, non-Canadian,
+  unverified-retailer, and no-delivery-evidence results do not appear as offers.
+- Excluded parsed listings remain available in a collapsed, read-only
+  “Show all results anyway” section; they cannot be proposed for purchase.
+  A diagnostics toggle shows raw/normalized, tier, and dropped-reason counts.
+- Empty or filtered-to-zero responses are not cached. Only non-empty offer
+  results are cached in process memory; the updated versioned key and API
+  restart invalidate prior cached searches. The shared 100-search monthly
+  reservation and no-automatic-retry behavior remain in place.
+- No database changes, purchase actions, payment collection, paid services, or
+  live SerpApi calls were made for this update.
+
+## Earlier Calgary search localization and delivery filtering — 2026-11-20
 
 - The client and API accept an optional Canadian postal code with a T1, T2, or T3 FSA;
   both `T2X1A1` and `T2X 1A1` normalize to `T2X 1A1`. Invalid or out-of-area
@@ -47,7 +63,7 @@ search to exact-address delivery. No database migration was made.
   T1Y 1A1 as Calgary. The approved T2P 1J9 live search is described below;
   T3H 0A1 and T1Y 1A1 have not had live product searches.
 
-## Current restored behavior — 2026-11-16
+## Historical restored behavior — 2026-11-16
 
 - Shelf inventory and Gemini recommendation actions open the product-offer
   dialog. A roommate explicitly starts each search; Gemini does not trigger
@@ -122,16 +138,22 @@ item-level branch stock.
 
 - The Shelf inventory item menu has a manual **Compare retailer listings** action.
 - The authenticated API verifies household membership and reads only the
-  selected inventory item's name and unit before making a search.
+  selected inventory item's name before making a search. The `q` parameter
+  contains only that name; units, city, and delivery terms are not appended.
 - Searches use SerpApi Google Shopping with `google.ca`, `gl=ca`, `hl=en`, and
-  the supported Calgary city-level location. A validated postal code is sent
-  only to Nominatim and is not passed to SerpApi, because arbitrary postal
-  locations returned HTTP 400 and do not provide postal-level stock. Known
-  household staples get specific queries; toilet paper uses
-  `toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada`. Queries ask
-  for Calgary delivery, but only provider text naming Calgary or Alberta is
-  displayed as local delivery. One click makes at most one provider request;
-  there is no automatic retry.
+  the supported Calgary city-level location. Postal codes remain optional and
+  non-filtering; SerpApi receives city-level Calgary only. One click makes at
+  most one provider request; there is no automatic retry.
+- Tier 1 requires provider delivery text naming Calgary, Alberta, or Canada-wide
+  coverage. Tier 2 requires a provider delivery signal and a Canadian retailer
+  name from the allowlist or an external retailer link on a `.ca` domain.
+  Pickup-only offers and delivery from unconfirmed/non-Canadian retailers are
+  excluded. Tier 2 is not a claim of Calgary or postal-area availability.
+- Delivery signals are read from `delivery`, optional `shipping`,
+  `availability`/`stock_status`, `snippet`, `extensions`, and `tag`; retailer
+  identity uses `source`/`store`, and retailer domains use external `link` or
+  `product_link` hosts (excluding Google/SerpApi hosts). The `badge` field is
+  not treated as delivery evidence.
 - Results must have a product title, retailer, provider-listed price, and HTTPS
   product link. The relevance filter rejects holders, dispensers, empty rolls,
   cardboard tubes, and craft materials (including the previously observed
@@ -146,15 +168,16 @@ item-level branch stock.
 - Direct retailer links are used when supplied; otherwise the link is labeled
   as a Google Shopping product page. Provider-supplied name, retailer, price,
   quantity and links remain unverified for current stock and final checkout.
-- Official Calgary store locators are used only to confirm that a retailer has
-  a local store. Current stock, local price, pickup, and delivery remain
-  unverified without product-specific retailer evidence. Unknown cities are
-  never treated as local coverage.
+- Filtered listings remain visible in a collapsed, read-only section with their
+  exclusion reason. The diagnostics toggle shows raw and normalized result
+  counts, tier counts, and dropped counts by reason. Server logs contain only
+  counts/reasons and never log postal codes.
 - Gemini recommendation cards can open the offer dialog for the same inventory
   item and show the suggested restock amount. A roommate must click Search;
   displaying an AI recommendation does not make a SerpApi request.
 - Provider listing URLs are limited to HTTPS links and are never fetched by
-  Homi's server. The UI labels results as unverified and links open separately.
+  Homi's server. Users open retailer links separately to verify checkout price
+  and exact delivery availability.
 
 ## Free-tier protection
 

@@ -96,14 +96,18 @@ test("the offer endpoint reserves the monthly cap before one SerpApi call", asyn
   assert.ok(reserveIndex >= 0);
   assert.ok(searchIndex > reserveIndex);
   assert.ok(offerRoute.indexOf("normalizeCalgaryOfferSearchInput") < reserveIndex);
-  assert.ok(offerRoute.indexOf("if (postalCode)") < offerRoute.indexOf("geocodeCalgaryPostalCode"));
-  assert.ok(offerRoute.indexOf("geocodeCalgaryPostalCode") < reserveIndex);
+  assert.doesNotMatch(offerRoute, /geocodeCalgaryPostalCode/);
+  assert.match(offerRoute, /const query = buildHouseholdProductQuery\(item\.name\)/);
+  assert.match(offerRoute, /offers-v3\|/);
   assert.match(offerRoute, /const searchLocation = "Calgary, Alberta, Canada"/);
   assert.doesNotMatch(offerRoute, /const searchLocation = `\$\{postalCode\}/);
-  assert.match(offerRoute, /nonDeliveryOffersDropped/);
+  assert.match(offerRoute, /tierOneCount/);
+  assert.match(offerRoute, /tierTwoCount/);
+  assert.match(offerRoute, /droppedByReason/);
+  assert.match(offerRoute, /value\.offers\.length > 0/);
   assert.match(offerRoute, /postalCodeUsed:\s*postalCode !== null/);
-  assert.match(offerRoute, /const cacheKey = `\$\{searchLocation\.toLowerCase\(\)\}/);
-  assert.match(offerRoute, /if \(postalCode\) \{\s*try \{\s*await geocodeCalgaryPostalCode/);
+  assert.match(offerRoute, /const cacheKey = `offers-v3\|\$\{searchLocation\.toLowerCase\(\)\}/);
+  assert.doesNotMatch(offerRoute, /geocodeCalgaryPostalCode/);
   assert.match(offerRoute, /searchesRemainingThisMonth:\s*Math\.max\(0,\s*100\s*-\s*used\)/);
   assert.match(offerRoute, /No automatic retry was made/);
   assert.doesNotMatch(offerRoute, /LOCAL_OFFER_SOURCE_UNAVAILABLE/);
@@ -187,16 +191,39 @@ test("identical product searches are coalesced and cached for the configured per
   assert.equal(calls, 2);
 });
 
-test("the dialog allows an optional postal code and shows Calgary-confirmed delivery only", async () => {
+test("empty and filtered-to-zero search results are not cached", async () => {
+  let calls = 0;
+  const getOrLoad = createProductOfferSearchCache({ now: () => 100, ttlMs: 100 });
+  const emptyLoad = async () => {
+    calls += 1;
+    return { offers: [] };
+  };
+
+  await getOrLoad("empty", emptyLoad, value => value.offers.length > 0);
+  await getOrLoad("empty", emptyLoad, value => value.offers.length > 0);
+  assert.equal(calls, 2);
+
+  const nonEmptyLoad = async () => {
+    calls += 1;
+    return { offers: ["tier one"] };
+  };
+  await getOrLoad("non-empty", nonEmptyLoad, value => value.offers.length > 0);
+  await getOrLoad("non-empty", nonEmptyLoad, value => value.offers.length > 0);
+  assert.equal(calls, 3);
+});
+
+test("the dialog shows delivery tiers, diagnostics, excluded results, and optional postal guidance", async () => {
   const dialogSource = await readFile(
     new URL("../../homi/src/components/product-offers-dialog.tsx", import.meta.url),
     "utf8",
   );
   assert.match(dialogSource, /Calgary postal code \(optional\)/);
   assert.match(dialogSource, /\.\.\.\(hasPostalCode \? \{ postalCode: normalizedPostalCode \} : \{\}\)/);
-  assert.match(dialogSource, /No provider-confirmed delivery offers to Calgary or Alberta were found/);
-  assert.match(dialogSource, /Only listings whose provider text says they ship to Calgary or Alberta are shown/);
-  assert.doesNotMatch(dialogSource, /Online offers · Calgary delivery unverified/);
+  assert.match(dialogSource, /Tier 1 · Calgary, Alberta, or Canada-wide delivery/);
+  assert.match(dialogSource, /Tier 2 · Canadian retailer delivery/);
+  assert.match(dialogSource, /Show all results anyway/);
+  assert.match(dialogSource, /Show search diagnostics/);
+  assert.match(dialogSource, /Postal code is optional\. Results are for Calgary delivery; confirm exact availability with the retailer\./);
   assert.doesNotMatch(dialogSource, /Provider-reported local pickup or stock/);
 });
 
@@ -210,6 +237,15 @@ test("cached search responses explicitly omit a stale monthly-quota count", () =
       cacheHit: true,
       searchesRemainingThisMonth: null,
       offers: [],
+      excludedOffers: [],
+      debug: {
+        rawResultCount: 0,
+        normalizedResultCount: 0,
+        tierOneCount: 0,
+        tierTwoCount: 0,
+        droppedCount: 0,
+        droppedByReason: [],
+      },
     }).success,
     true,
   );

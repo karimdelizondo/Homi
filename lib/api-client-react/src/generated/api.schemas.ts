@@ -269,6 +269,31 @@ export const ProductOfferLocalPriceStatus = {
   local_price_verified: 'local_price_verified',
 } as const;
 
+export type ProductOfferOfferTier = typeof ProductOfferOfferTier[keyof typeof ProductOfferOfferTier];
+
+
+export const ProductOfferOfferTier = {
+  calgary_delivery: 'calgary_delivery',
+  canadian_delivery: 'canadian_delivery',
+  excluded: 'excluded',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ProductOfferExclusionReason = typeof ProductOfferExclusionReason[keyof typeof ProductOfferExclusionReason] | null;
+
+
+export const ProductOfferExclusionReason = {
+  pickup_only: 'pickup_only',
+  delivery_unavailable: 'delivery_unavailable',
+  non_canadian: 'non_canadian',
+  retailer_not_confirmed_canadian: 'retailer_not_confirmed_canadian',
+  no_delivery_evidence: 'no_delivery_evidence',
+  irrelevant_product: 'irrelevant_product',
+  incomplete_listing: 'incomplete_listing',
+} as const;
+
 export interface ProductOffer {
   id: string;
   title: string;
@@ -306,6 +331,44 @@ export interface ProductOffer {
   localCoverageCheckedAt: string | null;
   localPriceStatus: ProductOfferLocalPriceStatus;
   eligibleForLocalPriceRanking: boolean;
+  offerTier: ProductOfferOfferTier;
+  /** @nullable */
+  exclusionReason: ProductOfferExclusionReason;
+}
+
+export type ProductOfferDropCountReason = typeof ProductOfferDropCountReason[keyof typeof ProductOfferDropCountReason];
+
+
+export const ProductOfferDropCountReason = {
+  pickup_only: 'pickup_only',
+  delivery_unavailable: 'delivery_unavailable',
+  non_canadian: 'non_canadian',
+  retailer_not_confirmed_canadian: 'retailer_not_confirmed_canadian',
+  no_delivery_evidence: 'no_delivery_evidence',
+  irrelevant_product: 'irrelevant_product',
+  incomplete_listing: 'incomplete_listing',
+  unreadable_result: 'unreadable_result',
+  result_limit: 'result_limit',
+} as const;
+
+export interface ProductOfferDropCount {
+  reason: ProductOfferDropCountReason;
+  /** @minimum 0 */
+  count: number;
+}
+
+export interface ProductOfferSearchDebug {
+  /** @minimum 0 */
+  rawResultCount: number;
+  /** @minimum 0 */
+  normalizedResultCount: number;
+  /** @minimum 0 */
+  tierOneCount: number;
+  /** @minimum 0 */
+  tierTwoCount: number;
+  /** @minimum 0 */
+  droppedCount: number;
+  droppedByReason: ProductOfferDropCount[];
 }
 
 export interface ProductOfferSearchInput {
@@ -336,6 +399,8 @@ export interface ProductOfferSearch {
      */
   searchesRemainingThisMonth: number | null;
   offers: ProductOffer[];
+  excludedOffers: ProductOffer[];
+  debug: ProductOfferSearchDebug;
 }
 
 export interface ConsumptionInput {

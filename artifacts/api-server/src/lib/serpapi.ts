@@ -28,6 +28,36 @@ export type ProductOfferResult = {
   localCoverageCheckedAt: string | null;
   localPriceStatus: "provider_listing_only" | "local_price_verified";
   eligibleForLocalPriceRanking: boolean;
+  offerTier: "calgary_delivery" | "canadian_delivery" | "excluded";
+  exclusionReason:
+    | "pickup_only"
+    | "delivery_unavailable"
+    | "non_canadian"
+    | "retailer_not_confirmed_canadian"
+    | "no_delivery_evidence"
+    | "irrelevant_product"
+    | "incomplete_listing"
+    | null;
+};
+
+export type ProductOfferDropReason = NonNullable<ProductOfferResult["exclusionReason"]> | "unreadable_result" | "result_limit";
+
+export type ProductOfferSearchDetails = {
+  rawResultCount: number;
+  offers: ProductOfferResult[];
+};
+
+export type ProductOfferSearchClassification = {
+  offers: ProductOfferResult[];
+  excludedOffers: ProductOfferResult[];
+  debug: {
+    rawResultCount: number;
+    normalizedResultCount: number;
+    tierOneCount: number;
+    tierTwoCount: number;
+    droppedCount: number;
+    droppedByReason: { reason: ProductOfferDropReason; count: number }[];
+  };
 };
 
 export type SerpApiShoppingEngine = "google_shopping" | "google_shopping_light";
@@ -65,17 +95,8 @@ function productCategory(itemName: string): ProductCategory {
   return "generic";
 }
 
-export function buildHouseholdProductQuery(itemName: string, unit: string): string {
-  const category = productCategory(itemName);
-  if (category === "toilet_paper") return "toilet tissue 12 pack 2 ply bathroom Calgary delivery Canada";
-  if (category === "paper_towels") return "paper towels multi roll pack Calgary delivery Canada";
-  if (category === "dish_soap") return "dish soap liquid dishwashing detergent Calgary delivery Canada";
-  if (category === "laundry_detergent") return "laundry detergent Calgary delivery Canada";
-  if (category === "trash_bags") return "garbage bags household Calgary delivery Canada";
-
-  const safeName = itemName.replace(/\s+/g, " ").trim().slice(0, 60);
-  const safeUnit = unit.replace(/\s+/g, " ").trim().slice(0, 20);
-  return `${safeName} ${safeUnit} Calgary delivery Canada`.replace(/\s+/g, " ").trim();
+export function buildHouseholdProductQuery(itemName: string): string {
+  return itemName.replace(/\s+/g, " ").trim().slice(0, 120);
 }
 
 function isGoogleShoppingUrl(value: string): boolean {
@@ -102,6 +123,75 @@ function providerDetailStrings(value: unknown): string[] {
     .map(entry => typeof entry === "string" ? providerText(entry) : null)
     .filter((entry): entry is string => entry !== null)
     .slice(0, 5);
+}
+
+const CANADIAN_RETAILER_NAMES = [
+  "amazon.ca", "walmart", "costco", "well.ca", "canadian tire",
+  "shoppers drug mart", "london drugs", "real canadian superstore",
+  "pc express", "save-on-foods", "save on foods", "staples",
+  "best buy canada", "home depot canada",
+];
+const CLEARLY_US_ONLY_HOSTS = ["amazon.com", "walmart.com", "costco.com", "homedepot.com"];
+
+function isGoogleOrProxyHost(hostname: string): boolean {
+  return /(^|\.)google\.(?:com|ca)$/i.test(hostname) ||
+    /(^|\.)serpapi\.com$/i.test(hostname);
+}
+
+function retailerHost(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+    return isGoogleOrProxyHost(host) ? null : host;
+  } catch {
+    return null;
+  }
+}
+
+function isCanadianRetailer(source: string | null, link: string | null): boolean {
+  const host = retailerHost(link);
+  if (host?.endsWith(".ca")) return true;
+  if (host && CLEARLY_US_ONLY_HOSTS.some(domain => host === domain || host.endsWith(`.${domain}`))) {
+    return false;
+  }
+  const name = (source ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return CANADIAN_RETAILER_NAMES.some(known => name.includes(known));
+}
+
+const DELIVERY_WORD = /\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b/i;
+const DELIVERY_UNAVAILABLE = /\b(?:no|not|unavailable|out of(?: stock)?)\b.{0,35}\b(?:delivery|shipping)\b|\b(?:delivery|shipping)\b.{0,35}\b(?:not available|unavailable|not offered|out of stock)\b/i;
+const PICKUP_WORD = /\b(?:pickup|pick[- ]?up|curbside|in[- ]store)\b/i;
+const CALGARY_OR_WIDE_CANADA_DELIVERY =
+  /\b(?:calgary|alberta|canada[\s-]?wide|across canada|throughout canada|nationwide|to canada|in canada|within canada)\b/i;
+
+function deliveryTierFromEvidence(
+  offer: ProductOfferResult,
+  retailerLink: string | null,
+): { offerTier: ProductOfferResult["offerTier"]; exclusionReason: ProductOfferResult["exclusionReason"] } {
+  const evidence = [offer.availability, ...offer.providerDetails].filter(
+    (value): value is string => value !== null,
+  );
+  if (evidence.some(value => DELIVERY_UNAVAILABLE.test(value))) {
+    return { offerTier: "excluded", exclusionReason: "delivery_unavailable" };
+  }
+  const deliveryEvidence = evidence.filter(value => DELIVERY_WORD.test(value));
+  if (!deliveryEvidence.length) {
+    return {
+      offerTier: "excluded",
+      exclusionReason: evidence.some(value => PICKUP_WORD.test(value)) ? "pickup_only" : "no_delivery_evidence",
+    };
+  }
+  if (deliveryEvidence.some(value => CALGARY_OR_WIDE_CANADA_DELIVERY.test(value))) {
+    return { offerTier: "calgary_delivery", exclusionReason: null };
+  }
+  if (isCanadianRetailer(offer.retailer, retailerLink)) {
+    return { offerTier: "canadian_delivery", exclusionReason: null };
+  }
+  const host = retailerHost(retailerLink);
+  if (host && CLEARLY_US_ONLY_HOSTS.some(domain => host === domain || host.endsWith(`.${domain}`))) {
+    return { offerTier: "excluded", exclusionReason: "non_canadian" };
+  }
+  return { offerTier: "excluded", exclusionReason: "retailer_not_confirmed_canadian" };
 }
 
 function classifyProviderError(value: unknown): string {
@@ -169,12 +259,11 @@ function providerAvailabilitySignal(
 
   // Only provider text naming Calgary or Alberta confirms the requested
   // delivery region; postal-code or generic delivery text is not enough.
-  const deliveryPatterns = [
-    /\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b.{0,45}\b(?:calgary|alberta)\b/i,
-    /\b(?:calgary|alberta)\b.{0,45}\b(?:delivery|deliver(?:s|ed|ing)?|shipping|ship(?:s|ped|ping)?)\b/i,
-  ];
   const deliveryEvidence = evidenceItems
-    .find(value => deliveryPatterns.some(pattern => pattern.test(value)));
+    .find(value =>
+      DELIVERY_WORD.test(value) &&
+      CALGARY_OR_WIDE_CANADA_DELIVERY.test(value),
+    );
   if (deliveryEvidence) {
     return { status: "delivery_verified", evidence: deliveryEvidence };
   }
@@ -293,7 +382,6 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
     if (!raw || typeof raw !== "object") continue;
     const result = raw as SerpResult;
     const title = providerText(result.title, 500);
-    if (!title) continue;
 
     const productId = providerText(result.product_id, 100);
     const position = providerText(result.position, 20);
@@ -309,17 +397,22 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       (typeof result.extracted_price === "number" && Number.isFinite(result.extracted_price)
         ? String(result.extracted_price) : null);
     const currencyCode = explicitCurrency(listedPrice);
+    const shippingDetails = Array.isArray(result.shipping)
+      ? providerDetailStrings(result.shipping)
+      : [providerText(result.shipping)].filter((value): value is string => value !== null);
     const providerDetails = [
       providerText(result.delivery),
+      ...shippingDetails,
       providerText(result.snippet),
       ...providerDetailStrings(result.extensions),
-    ].filter((value): value is string => value !== null).slice(0, 6);
+      providerText(result.tag),
+    ].filter((value): value is string => value !== null).slice(0, 8);
     const rawAvailability = providerText(result.availability ?? result.stock_status, 160);
     const availabilitySignal = providerAvailabilitySignal(rawAvailability, providerDetails);
 
-    offers.push({
+    const offer: ProductOfferResult = {
       id: productId ?? `result-${position ?? index + 1}`,
-      title,
+      title: title ?? "Product title not supplied",
       retailer: providerText(result.source ?? result.store, 120),
       listedPrice,
       packDetails: sizeDetails ?? (quantityInfo ? `${quantityInfo.quantity} ${quantityInfo.unit}` : null),
@@ -339,7 +432,10 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
       localCoverageCheckedAt: null,
       localPriceStatus: "provider_listing_only",
       eligibleForLocalPriceRanking: false,
-    });
+      offerTier: "excluded",
+      exclusionReason: null,
+    };
+    offers.push(classifyProductOffer(offer, itemName, link.url));
   }
   return offers;
 }
@@ -347,7 +443,12 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
 export function filterDisplayableOffers(
   offers: ProductOfferResult[],
 ): ProductOfferResult[] {
-  return offers.filter(offer => offer.localAvailabilityStatus === "delivery_verified");
+  return offers
+    .filter(offer => offer.offerTier !== "excluded")
+    .sort((left, right) => {
+      const rank = { calgary_delivery: 0, canadian_delivery: 1, excluded: 2 };
+      return rank[left.offerTier] - rank[right.offerTier];
+    });
 }
 
 const TOILET_PAPER_TITLE = /\b(?:toilet\s*(?:paper|tissue|rolls?)|bath(?:room)?\s*tissue|papier toilette|papier hygi[eé]nique|rouleaux?\s+de\s+papier\s+toilette)\b/i;
@@ -391,6 +492,78 @@ export function filterRelevantOffers(
   });
 }
 
+function classifyProductOffer(
+  offer: ProductOfferResult,
+  itemName: string,
+  retailerLink: string | null,
+): ProductOfferResult {
+  let result: ReturnType<typeof deliveryTierFromEvidence>;
+  if (
+    offer.title === "Product title not supplied" ||
+    !offer.retailer ||
+    !offer.listedPrice ||
+    !offer.productUrl
+  ) {
+    result = { offerTier: "excluded", exclusionReason: "incomplete_listing" };
+  } else if (!filterRelevantOffers([offer], itemName).length) {
+    result = { offerTier: "excluded", exclusionReason: "irrelevant_product" };
+  } else {
+    result = deliveryTierFromEvidence(offer, retailerLink);
+  }
+
+  const localAvailabilityStatus = result.offerTier === "calgary_delivery"
+    ? "delivery_verified"
+    : result.offerTier === "canadian_delivery"
+      ? "online_delivery_unverified"
+      : result.exclusionReason === "pickup_only"
+        ? "pickup_verified"
+        : result.exclusionReason === "delivery_unavailable"
+          ? "not_available_locally"
+          : offer.localAvailabilityStatus;
+
+  return {
+    ...offer,
+    localAvailabilityStatus,
+    offerTier: result.offerTier,
+    exclusionReason: result.exclusionReason,
+  };
+}
+
+export function classifyProductOfferSearch(
+  offers: ProductOfferResult[],
+  rawResultCount: number,
+): ProductOfferSearchClassification {
+  const displayable = filterDisplayableOffers(offers);
+  const excludedOffers = offers.filter(offer => offer.offerTier === "excluded");
+  const droppedByReason = new Map<ProductOfferDropReason, number>();
+  for (const offer of excludedOffers) {
+    if (offer.exclusionReason) {
+      droppedByReason.set(offer.exclusionReason, (droppedByReason.get(offer.exclusionReason) ?? 0) + 1);
+    }
+  }
+
+  const resultLimitCount = Math.max(0, rawResultCount - Math.min(rawResultCount, 50));
+  const unreadableCount = Math.max(0, Math.min(rawResultCount, 50) - offers.length);
+  if (unreadableCount > 0) droppedByReason.set("unreadable_result", unreadableCount);
+  if (resultLimitCount > 0) droppedByReason.set("result_limit", resultLimitCount);
+
+  const droppedByReasonList = [...droppedByReason.entries()]
+    .map(([reason, count]) => ({ reason, count }));
+
+  return {
+    offers: displayable,
+    excludedOffers,
+    debug: {
+      rawResultCount,
+      normalizedResultCount: offers.length,
+      tierOneCount: displayable.filter(offer => offer.offerTier === "calgary_delivery").length,
+      tierTwoCount: displayable.filter(offer => offer.offerTier === "canadian_delivery").length,
+      droppedCount: excludedOffers.length + unreadableCount + resultLimitCount,
+      droppedByReason: droppedByReasonList,
+    },
+  };
+}
+
 export function buildSerpApiSearchUrl(
   query: string,
   apiKey: string,
@@ -418,7 +591,7 @@ export async function searchSerpApiShopping(
     itemUnit?: string;
     location?: string;
   } = {},
-): Promise<ProductOfferResult[]> {
+): Promise<ProductOfferSearchDetails> {
   const url = buildSerpApiSearchUrl(query, apiKey, options.engine, options.location);
 
   let response: Response;
@@ -439,9 +612,16 @@ export async function searchSerpApiShopping(
     throw new Error("SERPAPI_INVALID_RESPONSE");
   });
   if (!payload || typeof payload !== "object") throw new Error("SERPAPI_INVALID_RESPONSE");
-  if ("error" in payload && isSerpApiEmptyResult(payload)) return [];
+  if ("error" in payload && isSerpApiEmptyResult(payload)) {
+    return { rawResultCount: 0, offers: [] };
+  }
   if ("error" in payload) {
     throw new Error(classifyProviderError(payload.error));
   }
-  return normalizeSerpApiOffers(payload, options.itemName ?? query, options.itemUnit ?? "");
+  const rawResults = (payload as { shopping_results?: unknown }).shopping_results;
+  const rawResultCount = Array.isArray(rawResults) ? rawResults.length : 0;
+  return {
+    rawResultCount,
+    offers: normalizeSerpApiOffers(payload, options.itemName ?? query, options.itemUnit ?? ""),
+  };
 }

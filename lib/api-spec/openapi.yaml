@@ -501,7 +501,7 @@ components:
           items: { $ref: "#/components/schemas/InventoryRecommendation" }
     ProductOffer:
       type: object
-      required: [id, title, retailer, listedPrice, packDetails, packageQuantity, packageUnit, packageType, calculatedUnitPrice, currencyCode, currencyConfirmed, providerDetails, availability, productUrl, productUrlType, localAvailabilityStatus, localStorePresence, localCoverageSource, localCoverageCheckedAt, localPriceStatus, eligibleForLocalPriceRanking]
+      required: [id, title, retailer, listedPrice, packDetails, packageQuantity, packageUnit, packageType, calculatedUnitPrice, currencyCode, currencyConfirmed, providerDetails, availability, productUrl, productUrlType, localAvailabilityStatus, localStorePresence, localCoverageSource, localCoverageCheckedAt, localPriceStatus, eligibleForLocalPriceRanking, offerTier, exclusionReason]
       properties:
         id: { type: string }
         title: { type: string }
@@ -530,6 +530,30 @@ components:
         localCoverageCheckedAt: { type: ["string", "null"], format: date-time }
         localPriceStatus: { type: string, enum: [provider_listing_only, local_price_verified] }
         eligibleForLocalPriceRanking: { type: boolean }
+        offerTier: { type: string, enum: [calgary_delivery, canadian_delivery, excluded] }
+        exclusionReason:
+          type: ["string", "null"]
+          enum: [pickup_only, delivery_unavailable, non_canadian, retailer_not_confirmed_canadian, no_delivery_evidence, irrelevant_product, incomplete_listing, null]
+    ProductOfferDropCount:
+      type: object
+      required: [reason, count]
+      properties:
+        reason:
+          type: string
+          enum: [pickup_only, delivery_unavailable, non_canadian, retailer_not_confirmed_canadian, no_delivery_evidence, irrelevant_product, incomplete_listing, unreadable_result, result_limit]
+        count: { type: integer, minimum: 0 }
+    ProductOfferSearchDebug:
+      type: object
+      required: [rawResultCount, normalizedResultCount, tierOneCount, tierTwoCount, droppedCount, droppedByReason]
+      properties:
+        rawResultCount: { type: integer, minimum: 0 }
+        normalizedResultCount: { type: integer, minimum: 0 }
+        tierOneCount: { type: integer, minimum: 0 }
+        tierTwoCount: { type: integer, minimum: 0 }
+        droppedCount: { type: integer, minimum: 0 }
+        droppedByReason:
+          type: array
+          items: { $ref: "#/components/schemas/ProductOfferDropCount" }
     ProductOfferSearchInput:
       type: object
       required: [city, province]
@@ -541,7 +565,7 @@ components:
           pattern: "^[ABCEGHJ-NPRSTVXYabceghj-nprstvxy][0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz] ?[0-9][ABCEGHJ-NPRSTVWXYZabceghj-nprstvwxyz][0-9]$"
     ProductOfferSearch:
       type: object
-      required: [query, location, postalCodeUsed, searchedAt, cacheHit, searchesRemainingThisMonth, offers]
+      required: [query, location, postalCodeUsed, searchedAt, cacheHit, searchesRemainingThisMonth, offers, excludedOffers, debug]
       properties:
         query: { type: string }
         location: { type: string }
@@ -552,6 +576,10 @@ components:
         offers:
           type: array
           items: { $ref: "#/components/schemas/ProductOffer" }
+        excludedOffers:
+          type: array
+          items: { $ref: "#/components/schemas/ProductOffer" }
+        debug: { $ref: "#/components/schemas/ProductOfferSearchDebug" }
     ConsumptionInput:
       type: object
       required: [amount, idempotencyKey]

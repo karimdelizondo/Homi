@@ -16,12 +16,10 @@ import { drainPhotoCleanup } from "../lib/photo-cleanup";
 import { demoHome } from "../lib/demo";
 import {
   buildHouseholdProductQuery,
-  filterRelevantOffers,
-  filterDisplayableOffers,
+  classifyProductOfferSearch,
   searchSerpApiShopping,
 } from "../lib/serpapi";
 import {
-  geocodeCalgaryPostalCode,
   getCachedProductOfferSearch,
   normalizeCalgaryOfferSearchInput,
 } from "../lib/local-offer-search";
@@ -366,34 +364,12 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
     );
   }
 
-  if (postalCode) {
-    try {
-      await geocodeCalgaryPostalCode(postalCode);
-    } catch (error) {
-      if (error instanceof Error && error.message === "LOCAL_POSTAL_CODE_NOT_FOUND") {
-        throw new HttpError(
-          422,
-          "We couldn't verify that postal code in Calgary. Check the code and try again.",
-          "LOCAL_POSTAL_CODE_NOT_FOUND",
-        );
-      }
-      throw new HttpError(
-        503,
-        "Calgary postal-code verification is temporarily unavailable. No product search was made.",
-        "LOCAL_GEOCODING_UNAVAILABLE",
-      );
-    }
-  }
-
   const apiKey = process.env.SERPAPI_API_KEY?.trim();
   if (!apiKey) throw new HttpError(503, "Product search is not configured yet.", "SERPAPI_NOT_CONFIGURED");
 
-  const query = buildHouseholdProductQuery(item.name, item.unit);
-  // SerpApi accepts supported geographic locations, not arbitrary postal
-  // addresses. Keep its request and cache at Calgary city level; an optional
-  // postal code is only used for the prior geocoding validation.
+  const query = buildHouseholdProductQuery(item.name);
   const searchLocation = "Calgary, Alberta, Canada";
-  const cacheKey = `${searchLocation.toLowerCase()}|${query.toLowerCase()}`;
+  const cacheKey = `offers-v3|${searchLocation.toLowerCase()}|${query.toLowerCase()}`;
   const cachedSearch = await getCachedProductOfferSearch(cacheKey, async () => {
     const { data: reserved, error: reserveError } = await auth.db.rpc(
       "homi_reserve_serpapi_search", { p_household_id: householdId },
@@ -409,18 +385,23 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
     }
 
     try {
-      const providerOffers = await searchSerpApiShopping(query, apiKey, {
+      const providerResult = await searchSerpApiShopping(query, apiKey, {
         itemName: item.name,
         itemUnit: item.unit,
         location: searchLocation,
       });
-      const relevantOffers = filterRelevantOffers(providerOffers, item.name);
-      const offers = filterDisplayableOffers(relevantOffers);
+      const classification = classifyProductOfferSearch(
+        providerResult.offers,
+        providerResult.rawResultCount,
+      );
       req.log.info({
-        rawResultCount: providerOffers.length,
-        irrelevantResultsDropped: providerOffers.length - relevantOffers.length,
-        nonDeliveryOffersDropped: relevantOffers.length - offers.length,
-      }, "Filtered product listings using provider availability evidence");
+        rawResultCount: classification.debug.rawResultCount,
+        normalizedResultCount: classification.debug.normalizedResultCount,
+        tierOneCount: classification.debug.tierOneCount,
+        tierTwoCount: classification.debug.tierTwoCount,
+        droppedCount: classification.debug.droppedCount,
+        droppedByReason: classification.debug.droppedByReason,
+      }, "Classified Calgary product delivery offers");
 
       return {
         query,
@@ -428,7 +409,7 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
         postalCodeUsed: postalCode !== null,
         searchedAt: new Date().toISOString(),
         searchesRemainingThisMonth: Math.max(0, 100 - used),
-        offers,
+        ...classification,
       };
     } catch (error) {
       // Failed provider attempts count toward the project cap. Never expose the
@@ -438,7 +419,7 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
         ? error.message : "SERPAPI_UNAVAILABLE";
       throw new HttpError(503, "SerpApi could not return offers. No automatic retry was made.", code);
     }
-  });
+  }, value => value.offers.length > 0);
 
   res.json(SearchProductOffersResponse.parse({
     ...cachedSearch.value,

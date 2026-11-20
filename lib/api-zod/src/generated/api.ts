@@ -329,6 +329,20 @@ export const searchProductOffersResponseSearchesRemainingThisMonthMax = 100;
 
 export const searchProductOffersResponseOffersItemPackageQuantityExclusiveMin = 0;
 
+export const searchProductOffersResponseExcludedOffersItemPackageQuantityExclusiveMin = 0;
+
+export const searchProductOffersResponseDebugRawResultCountMin = 0;
+
+export const searchProductOffersResponseDebugNormalizedResultCountMin = 0;
+
+export const searchProductOffersResponseDebugTierOneCountMin = 0;
+
+export const searchProductOffersResponseDebugTierTwoCountMin = 0;
+
+export const searchProductOffersResponseDebugDroppedCountMin = 0;
+
+export const searchProductOffersResponseDebugDroppedByReasonItemCountMin = 0;
+
 
 
 export const SearchProductOffersResponse = zod.object({
@@ -359,8 +373,46 @@ export const SearchProductOffersResponse = zod.object({
   "localCoverageSource": zod.string().url().nullable(),
   "localCoverageCheckedAt": zod.coerce.date().nullable(),
   "localPriceStatus": zod.enum(['provider_listing_only', 'local_price_verified']),
-  "eligibleForLocalPriceRanking": zod.boolean()
+  "eligibleForLocalPriceRanking": zod.boolean(),
+  "offerTier": zod.enum(['calgary_delivery', 'canadian_delivery', 'excluded']),
+  "exclusionReason": zod.union([zod.literal('pickup_only'),zod.literal('delivery_unavailable'),zod.literal('non_canadian'),zod.literal('retailer_not_confirmed_canadian'),zod.literal('no_delivery_evidence'),zod.literal('irrelevant_product'),zod.literal('incomplete_listing'),zod.literal(null)]).nullable()
+})),
+  "excludedOffers": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "retailer": zod.string().nullable(),
+  "listedPrice": zod.string().nullable(),
+  "packDetails": zod.string().nullable(),
+  "packageQuantity": zod.number().gt(searchProductOffersResponseExcludedOffersItemPackageQuantityExclusiveMin).nullable(),
+  "packageUnit": zod.string().nullable(),
+  "packageType": zod.enum(['pack', 'case', 'unknown']),
+  "calculatedUnitPrice": zod.string().nullable(),
+  "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
+  "currencyConfirmed": zod.boolean(),
+  "providerDetails": zod.array(zod.string()),
+  "availability": zod.string().nullable(),
+  "productUrl": zod.string().url().nullable(),
+  "productUrlType": zod.union([zod.literal('google_shopping'),zod.literal('retailer'),zod.literal(null)]).nullable(),
+  "localAvailabilityStatus": zod.enum(['pickup_verified', 'delivery_verified', 'local_store_availability_unverified', 'online_delivery_unverified', 'not_available_locally', 'coverage_unknown']),
+  "localStorePresence": zod.enum(['confirmed', 'not_listed', 'unknown']),
+  "localCoverageSource": zod.string().url().nullable(),
+  "localCoverageCheckedAt": zod.coerce.date().nullable(),
+  "localPriceStatus": zod.enum(['provider_listing_only', 'local_price_verified']),
+  "eligibleForLocalPriceRanking": zod.boolean(),
+  "offerTier": zod.enum(['calgary_delivery', 'canadian_delivery', 'excluded']),
+  "exclusionReason": zod.union([zod.literal('pickup_only'),zod.literal('delivery_unavailable'),zod.literal('non_canadian'),zod.literal('retailer_not_confirmed_canadian'),zod.literal('no_delivery_evidence'),zod.literal('irrelevant_product'),zod.literal('incomplete_listing'),zod.literal(null)]).nullable()
+})),
+  "debug": zod.object({
+  "rawResultCount": zod.number().int().min(searchProductOffersResponseDebugRawResultCountMin),
+  "normalizedResultCount": zod.number().int().min(searchProductOffersResponseDebugNormalizedResultCountMin),
+  "tierOneCount": zod.number().int().min(searchProductOffersResponseDebugTierOneCountMin),
+  "tierTwoCount": zod.number().int().min(searchProductOffersResponseDebugTierTwoCountMin),
+  "droppedCount": zod.number().int().min(searchProductOffersResponseDebugDroppedCountMin),
+  "droppedByReason": zod.array(zod.object({
+  "reason": zod.enum(['pickup_only', 'delivery_unavailable', 'non_canadian', 'retailer_not_confirmed_canadian', 'no_delivery_evidence', 'irrelevant_product', 'incomplete_listing', 'unreadable_result', 'result_limit']),
+  "count": zod.number().int().min(searchProductOffersResponseDebugDroppedByReasonItemCountMin)
 }))
+})
 })
 
 

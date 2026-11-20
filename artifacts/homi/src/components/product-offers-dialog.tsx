@@ -37,20 +37,26 @@ function formatPostalCode(value: string): string {
   return compact.length === 6 ? `${compact.slice(0, 3)} ${compact.slice(3)}` : compact;
 }
 
-function availabilityLabel(offer: ProductOffer): string {
-  switch (offer.localAvailabilityStatus) {
-    case "pickup_verified":
-      return "Provider reports local pickup or nearby stock";
-    case "delivery_verified":
-      return "Provider says it ships to Calgary or Alberta";
-    case "local_store_availability_unverified":
-      return "Retailer has a Calgary store; item and branch availability unverified";
-    case "online_delivery_unverified":
-      return "Online listing; Calgary delivery unverified";
-    case "not_available_locally":
-      return "Not available locally";
-    case "coverage_unknown":
-      return "Calgary store presence and availability unverified";
+function offerTierLabel(offer: ProductOffer): string {
+  return offer.offerTier === "calgary_delivery"
+    ? "Tier 1 · Calgary, Alberta, or Canada-wide delivery in provider text"
+    : "Tier 2 · Canadian retailer offers delivery; confirm at checkout";
+}
+
+function exclusionReasonLabel(
+  reason: ProductOffer["exclusionReason"] | "unreadable_result" | "result_limit",
+): string {
+  switch (reason) {
+    case "pickup_only": return "Pickup only; no delivery shown";
+    case "delivery_unavailable": return "Provider says delivery is unavailable";
+    case "non_canadian": return "Non-Canadian retailer";
+    case "retailer_not_confirmed_canadian": return "Retailer is not confirmed as Canadian";
+    case "no_delivery_evidence": return "Provider did not show delivery";
+    case "irrelevant_product": return "Listing does not match this inventory item";
+    case "incomplete_listing": return "Listing is missing product, retailer, price, or link details";
+    case "unreadable_result": return "Provider result could not be read";
+    case "result_limit": return "Result exceeded Homi’s processing limit";
+    default: return "Listing did not pass the delivery checks";
   }
 }
 
@@ -66,10 +72,12 @@ function OfferCard({
   offer,
   index,
   onPropose,
+  excluded = false,
 }: {
   offer: ProductOffer;
   index: number;
-  onPropose: (offer: ProductOffer) => void;
+  onPropose?: (offer: ProductOffer) => void;
+  excluded?: boolean;
 }) {
   return (
     <li
@@ -111,7 +119,7 @@ function OfferCard({
         className="mt-3 rounded-lg bg-secondary/60 px-2.5 py-2 text-xs font-medium"
         data-testid={`status-local-offer-${offer.id}`}
       >
-        {availabilityLabel(offer)}
+        {excluded ? exclusionReasonLabel(offer.exclusionReason) : offerTierLabel(offer)}
       </p>
       {offer.localCoverageSource && (
         <a
@@ -126,7 +134,7 @@ function OfferCard({
       )}
       {offer.availability && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Provider evidence: “{offer.availability}”. Confirm current stock and pickup details with the retailer.
+          Provider evidence: “{offer.availability}”. Confirm current delivery availability and price with the retailer.
         </p>
       )}
       {offer.productUrl && (
@@ -143,15 +151,17 @@ function OfferCard({
               : "Open retailer product page"}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="rounded-full"
-            onClick={() => onPropose(offer)}
-          >
-            Propose purchase
-          </Button>
+          {onPropose && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => onPropose(offer)}
+            >
+              Propose purchase
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -176,6 +186,7 @@ export function ProductOffersDialog({
   const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
   const [estimatedCad, setEstimatedCad] = useState("");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
+  const [debugOpen, setDebugOpen] = useState(false);
   const result = search.data;
   const normalizedPostalCode = formatPostalCode(postalCode.trim());
   const hasPostalCode = postalCode.trim().length > 0;
@@ -185,8 +196,9 @@ export function ProductOffersDialog({
   );
   const searchesRemaining = result?.searchesRemainingThisMonth;
   const offers = result?.offers ?? [];
-  const shippingOffers = offers.filter((offer) =>
-    offer.localAvailabilityStatus === "delivery_verified");
+  const tierOneOffers = offers.filter((offer) => offer.offerTier === "calgary_delivery");
+  const tierTwoOffers = offers.filter((offer) => offer.offerTier === "canadian_delivery");
+  const excludedOffers = result?.excludedOffers ?? [];
   const parsedEstimate = parseCadCents(estimatedCad);
   const listedCadCents =
     proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === "CAD"
@@ -249,7 +261,7 @@ export function ProductOffersDialog({
             Compare retailer listings
           </DialogTitle>
           <DialogDescription>
-            Only listings whose provider text says they ship to Calgary or Alberta are shown. Confirm delivery to your address with the retailer.
+            Calgary/Alberta or Canada-wide delivery appears first. Canadian retailer delivery appears second; confirm exact availability and price with the retailer.
           </DialogDescription>
         </DialogHeader>
 
@@ -291,17 +303,7 @@ export function ProductOffersDialog({
             </p>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {hasPostalCode
-              ? "Your postal code is checked with OpenStreetMap Nominatim to confirm it is in Calgary. SerpApi still searches Calgary city-wide; it cannot narrow delivery availability to an exact postal code. Homi does not save your code in its database."
-              : "A postal code is optional. SerpApi searches Calgary city-wide; exact delivery availability must be confirmed with the retailer."}
-            {hasPostalCode ? (
-              <>
-                {" "}
-                <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-                  © OpenStreetMap contributors
-                </a>
-              </>
-            ) : null}
+            Postal code is optional. Results are for Calgary delivery; confirm exact availability with the retailer.
           </p>
           <Button
             type="button"
@@ -339,7 +341,7 @@ export function ProductOffersDialog({
               <span>Query: {result.query}</span>
               <span>
                 {result.postalCodeUsed
-                  ? `Postal area checked: ${normalizedPostalCode} · SerpApi region: Calgary`
+                  ? `Postal code supplied · SerpApi region: Calgary`
                   : "SerpApi region: Calgary"}
               </span>
               {result.cacheHit
@@ -349,31 +351,99 @@ export function ProductOffersDialog({
                   : null}
             </div>
 
-            {shippingOffers.length === 0 ? (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-expanded={debugOpen}
+                aria-controls="product-search-debug"
+                onClick={() => setDebugOpen((open) => !open)}
+                data-testid="button-toggle-search-debug"
+              >
+                {debugOpen ? "Hide search diagnostics" : "Show search diagnostics"}
+              </Button>
+            </div>
+
+            {debugOpen && (
+              <section
+                id="product-search-debug"
+                className="rounded-xl border border-border bg-secondary/40 p-3 text-xs"
+                aria-label="Product search diagnostics"
+                data-testid="panel-search-debug"
+              >
+                <p>
+                  Raw results: {result.debug.rawResultCount} · Readable: {result.debug.normalizedResultCount} ·
+                  Tier 1: {result.debug.tierOneCount} · Tier 2: {result.debug.tierTwoCount} ·
+                  Dropped: {result.debug.droppedCount}
+                </p>
+                {result.debug.droppedByReason.length > 0 ? (
+                  <ul className="mt-2 list-inside list-disc">
+                    {result.debug.droppedByReason.map(({ reason, count }) => (
+                      <li key={reason}>{exclusionReasonLabel(reason)}: {count}</li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-1">No results were filtered out.</p>}
+              </section>
+            )}
+
+            {offers.length === 0 ? (
               <p
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
-                No provider-confirmed delivery offers to Calgary or Alberta were found
-                {normalizedPostalCode ? ` for ${normalizedPostalCode}` : ""}. Homi hides pickup-only offers and generic
-                delivery listings that do not name the destination.
+                {result.debug.rawResultCount === 0
+                  ? "No delivery offers found. SerpApi returned no shopping results."
+                  : `No delivery offers passed the filters. ${result.debug.rawResultCount} raw results were returned; excluded listings and reasons are available below.`}
               </p>
             ) : null}
 
-            {shippingOffers.length > 0 && (
-              <section aria-labelledby="shipping-provider-listings">
-                <h3 id="shipping-provider-listings" className="font-medium">
-                  Provider reports shipping to Calgary or Alberta
+            {tierOneOffers.length > 0 && (
+              <section aria-labelledby="tier-one-listings">
+                <h3 id="tier-one-listings" className="font-medium">
+                  Tier 1 · Calgary, Alberta, or Canada-wide delivery
                 </h3>
                 <p className="mb-3 text-xs text-muted-foreground">
-                  Confirm current delivery coverage and price on the retailer page.
+                  The provider’s delivery text names Calgary, Alberta, or Canada-wide service.
                 </p>
                 <ol className="grid gap-3 sm:grid-cols-2">
-                  {shippingOffers.map((offer, index) => (
+                  {tierOneOffers.map((offer, index) => (
                     <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
                   ))}
                 </ol>
               </section>
+            )}
+
+            {tierTwoOffers.length > 0 && (
+              <section aria-labelledby="tier-two-listings">
+                <h3 id="tier-two-listings" className="font-medium">
+                  Tier 2 · Canadian retailer delivery
+                </h3>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Delivery is listed, but Calgary coverage is not stated. Confirm at checkout.
+                </p>
+                <ol className="grid gap-3 sm:grid-cols-2">
+                  {tierTwoOffers.map((offer, index) => (
+                    <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {excludedOffers.length > 0 && (
+              <details className="rounded-xl border border-border p-3" data-testid="details-excluded-offers">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Show all results anyway ({excludedOffers.length})
+                </summary>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  These provider listings did not meet Homi’s delivery or product checks. They cannot be proposed for purchase here.
+                </p>
+                <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {excludedOffers.map((offer, index) => (
+                    <OfferCard key={offer.id} offer={offer} index={index} excluded />
+                  ))}
+                </ol>
+              </details>
             )}
 
             <p

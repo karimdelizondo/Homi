@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProductOfferCurrencyCode } from './productOfferCurrencyCode';
+import type { ProductOfferExclusionReason } from './productOfferExclusionReason';
 import type { ProductOfferLocalAvailabilityStatus } from './productOfferLocalAvailabilityStatus';
 import type { ProductOfferLocalPriceStatus } from './productOfferLocalPriceStatus';
 import type { ProductOfferLocalStorePresence } from './productOfferLocalStorePresence';
+import type { ProductOfferOfferTier } from './productOfferOfferTier';
 import type { ProductOfferPackageType } from './productOfferPackageType';
 import type { ProductOfferProductUrlType } from './productOfferProductUrlType';
 
@@ -49,4 +51,7 @@ export interface ProductOffer {
   localCoverageCheckedAt: Date | null;
   localPriceStatus: ProductOfferLocalPriceStatus;
   eligibleForLocalPriceRanking: boolean;
+  offerTier: ProductOfferOfferTier;
+  /** @nullable */
+  exclusionReason: ProductOfferExclusionReason;
 }
