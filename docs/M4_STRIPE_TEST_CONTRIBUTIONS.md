@@ -54,12 +54,16 @@ Keep the current Homi database unchanged. Apply this only to the separate
    all 12 database/RLS/grant assertions passed. It does not include the Supabase
    project name, so confirm Homi Development was selected if uncertain.
 2. Keep the existing Shared `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`
-   unchanged. They point to original Homi. Add these two values from the
+   unchanged. They point to original Homi. Add these values from the
    **Homi Development** Supabase project as Development-only secrets:
-   `HOMI_DEV_SUPABASE_URL` and `HOMI_DEV_SUPABASE_PUBLISHABLE_KEY`. When both
-   are present, the development app uses them; Shared values remain unchanged.
-   Add `HOMI_DEV_SUPABASE_SECRET_KEY` only in Development; it is highly
-   privileged and never belongs in browser code or Shared/Production Secrets.
+   `HOMI_DEV_SUPABASE_URL`, `HOMI_DEV_SUPABASE_PUBLISHABLE_KEY`, and
+   `HOMI_DEV_SUPABASE_SECRET_KEY`. The secret key is highly privileged and
+   never belongs in browser code or Shared/Production Secrets. Set the
+   Development-only, non-secret environment variable
+   `HOMI_USE_DEVELOPMENT_BACKEND=true` to explicitly opt the Development app
+   into that isolated project. Without this flag, the app intentionally keeps
+   using original Homi and Test Checkout stays disabled. Shared values remain
+   unchanged.
    Test Checkout remains disabled until the development URL, server key, and
    other Test Mode settings are all valid.
 3. Add these Development-only values after the app is pointed at Homi
@@ -85,6 +89,21 @@ Keep the current Homi database unchanged. Apply this only to the separate
 Do not publish until there is separate approval and a production-specific
 security review. Production keys are rejected by the application code, and the
 Checkout creation path is restricted to the Replit development origin.
+
+## Development checkout readiness correction — 2026-11-20
+
+- The top-of-page warning appeared because `HOMI_USE_DEVELOPMENT_BACKEND` was
+  absent. The Development-only `HOMI_DEV_TEST_CHECKOUT_ENABLED=true` flag and
+  the required Development secrets were already present, but the API correctly
+  refused checkout while the app still selected the shared/original Homi
+  Supabase project.
+- Set `HOMI_USE_DEVELOPMENT_BACKEND=true` in the Development environment only
+  and restarted the API. `/api/config` now reports Supabase configured, and
+  `/api/healthz` returns HTTP 200. No database, Stripe setting, payment, or
+  production value was changed.
+- Still to confirm in the signed-in UI: the Purchases page now reports
+  `testCheckoutReady=true` and no longer shows the warning. After the backend
+  switch, sign in with an account that exists in Homi Development.
 
 ## Automated verification run
 
