@@ -28,11 +28,61 @@ const isLegacyServiceRoleKey = (key: string): boolean => {
   }
 };
 
+export type StripeDatabaseTarget = "homi_development" | "original_homi";
+
+const isTestCheckoutRuntimeEnabled = () =>
+  process.env.NODE_ENV === "development"
+  && process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED === "true";
+
+const isValidServiceKey = (key: string) =>
+  key.startsWith("sb_secret_") || isLegacyServiceRoleKey(key);
+
+function databaseCredentialsFor(target: StripeDatabaseTarget) {
+  const supabaseUrl = target === "homi_development"
+    ? process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? ""
+    : process.env.SUPABASE_URL?.trim() ?? "";
+  const serviceKey = target === "homi_development"
+    ? process.env.HOMI_DEV_SUPABASE_SECRET_KEY?.trim() ?? ""
+    : process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY?.trim() ?? "";
+
+  if (
+    !isTestCheckoutRuntimeEnabled()
+    || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl)
+    || !isValidServiceKey(serviceKey)
+  ) return null;
+  return { supabaseUrl, serviceKey };
+}
+
+export function getActiveStripeDatabaseTarget(): StripeDatabaseTarget {
+  if (!isTestCheckoutRuntimeEnabled()) throw new StripeConfigurationError();
+  const config = publicConfig();
+  const developmentTarget = process.env.HOMI_USE_DEVELOPMENT_BACKEND === "true";
+  const target: StripeDatabaseTarget = developmentTarget ? "homi_development" : "original_homi";
+  const expectedUrl = target === "homi_development"
+    ? process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? ""
+    : process.env.SUPABASE_URL?.trim() ?? "";
+  if (!config.configured || !expectedUrl || config.supabaseUrl !== expectedUrl) {
+    throw new StripeConfigurationError();
+  }
+  return target;
+}
+
+export function resolveStripeDatabaseTarget(metadataTarget?: string | null): StripeDatabaseTarget {
+  if (metadataTarget == null || metadataTarget === "") {
+    // All Checkout Sessions created before database-target metadata were
+    // restricted to Homi Development.
+    return "homi_development";
+  }
+  if (metadataTarget === "homi_development" || metadataTarget === "original_homi") {
+    return metadataTarget;
+  }
+  throw new HttpError(400, "The Stripe event has an invalid Homi database target.");
+}
+
 export function getStripeTestClient(): Stripe {
   const key = process.env.HOMI_DEV_STRIPE_SECRET_KEY?.trim() ?? "";
   if (
-    process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
-    || process.env.NODE_ENV !== "development"
+    !isTestCheckoutRuntimeEnabled()
     || (!key.startsWith("sk_test_") && !key.startsWith("rk_test_"))
   ) {
     throw new StripeConfigurationError();
@@ -43,8 +93,7 @@ export function getStripeTestClient(): Stripe {
 export function getStripeWebhookSecret(): string {
   const secret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET?.trim() ?? "";
   if (
-    process.env.NODE_ENV !== "development"
-    || process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
+    !isTestCheckoutRuntimeEnabled()
     || !secret.startsWith("whsec_")
   ) throw new StripeConfigurationError();
   return secret;
@@ -53,16 +102,17 @@ export function getStripeWebhookSecret(): string {
 export function isTestCheckoutConfigured(): boolean {
   const stripeKey = process.env.HOMI_DEV_STRIPE_SECRET_KEY?.trim() ?? "";
   const webhookSecret = process.env.HOMI_DEV_STRIPE_WEBHOOK_SECRET?.trim() ?? "";
-  const supabaseUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
-  const supabaseSecret = process.env.HOMI_DEV_SUPABASE_SECRET_KEY?.trim() ?? "";
-  return process.env.NODE_ENV === "development"
-    && process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED === "true"
-    && (stripeKey.startsWith("sk_test_") || stripeKey.startsWith("rk_test_"))
-    && webhookSecret.startsWith("whsec_")
-    && Boolean(process.env.REPLIT_DEV_DOMAIN?.trim())
-    && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl)
-    && publicConfig().supabaseUrl === supabaseUrl
-    && (supabaseSecret.startsWith("sb_secret_") || isLegacyServiceRoleKey(supabaseSecret));
+  if (
+    !isTestCheckoutRuntimeEnabled()
+    || (!stripeKey.startsWith("sk_test_") && !stripeKey.startsWith("rk_test_"))
+    || !webhookSecret.startsWith("whsec_")
+    || !process.env.REPLIT_DEV_DOMAIN?.trim()
+  ) return false;
+  try {
+    return databaseCredentialsFor(getActiveStripeDatabaseTarget()) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function getDevelopmentAppOrigin(req: Request): string {
@@ -84,25 +134,22 @@ export function getDevelopmentAppOrigin(req: Request): string {
   return origin.origin;
 }
 
-export function createServiceSupabaseClient() {
-  const supabaseUrl = process.env.HOMI_DEV_SUPABASE_URL?.trim() ?? "";
-  const secretKey = process.env.HOMI_DEV_SUPABASE_SECRET_KEY?.trim() ?? "";
-  const validUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(supabaseUrl);
-  const validSecret = secretKey.startsWith("sb_secret_") || isLegacyServiceRoleKey(secretKey);
-  if (
-    process.env.NODE_ENV !== "development"
-    || process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED !== "true"
-    || publicConfig().supabaseUrl !== supabaseUrl
-    || !validUrl
-    || !validSecret
-  ) throw new StripeConfigurationError();
+export function createServiceSupabaseClient(
+  target: StripeDatabaseTarget = getActiveStripeDatabaseTarget(),
+) {
+  const credentials = databaseCredentialsFor(target);
+  if (!credentials) throw new StripeConfigurationError();
 
-  return createClient(supabaseUrl, secretKey, {
+  return createClient(credentials.supabaseUrl, credentials.serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
 
-export const createWebhookSupabaseClient = createServiceSupabaseClient;
+export function createWebhookSupabaseClient(
+  target: StripeDatabaseTarget = getActiveStripeDatabaseTarget(),
+) {
+  return createServiceSupabaseClient(target);
+}
 
 export function verifyStripeWebhook(rawBody: Buffer, signature: string): Stripe.Event {
   if (!Buffer.isBuffer(rawBody)) throw new StripeWebhookSignatureError();
@@ -126,14 +173,16 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 export async function processVerifiedStripeEvent(
   event: Stripe.Event,
   serviceDb?: ReturnType<typeof createWebhookSupabaseClient>,
+  webhookClientFactory: (target: StripeDatabaseTarget) => ReturnType<typeof createWebhookSupabaseClient> =
+    createWebhookSupabaseClient,
 ): Promise<{ duplicate: boolean; status?: string }> {
   if (event.livemode !== false) {
     throw new HttpError(400, "Live-mode Stripe events are not accepted.");
   }
   if (!HANDLED_EVENTS.has(event.type)) return { duplicate: false };
-  const db = serviceDb ?? createWebhookSupabaseClient();
 
   const session = event.data.object as Stripe.Checkout.Session;
+  const databaseTarget = resolveStripeDatabaseTarget(session.metadata?.homi_database_target);
   const contributionId = session.metadata?.homi_contribution_id ?? "";
   const proposalId = session.metadata?.homi_proposal_id ?? "";
   const householdId = session.metadata?.homi_household_id ?? "";
@@ -153,6 +202,7 @@ export async function processVerifiedStripeEvent(
     throw new HttpError(400, "The Stripe test event does not match a saved contribution.");
   }
 
+  const db = serviceDb ?? webhookClientFactory(databaseTarget);
   const { data, error } = await db.rpc("homi_process_stripe_contribution_event", {
     p_event_id: event.id,
     p_event_type: event.type,

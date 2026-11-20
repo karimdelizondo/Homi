@@ -47,48 +47,56 @@ has not yet passed; this task remains incomplete.
 
 ## Safe manual activation
 
-Keep the current Homi database unchanged. Apply this only to the separate
-**Homi Development** Supabase project.
+Test Checkout is restricted to the Replit **Development** runtime, even when
+the selected Supabase target is original Homi. Production deployments and Live
+Mode remain blocked.
 
-1. The user reports that migration 014 was run. The attached export confirms
-   all 12 database/RLS/grant assertions passed. It does not include the Supabase
-   project name, so confirm Homi Development was selected if uncertain.
-2. Keep the existing Shared `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`
-   unchanged. They point to original Homi. Add these values from the
-   **Homi Development** Supabase project as Development-only secrets:
-   `HOMI_DEV_SUPABASE_URL`, `HOMI_DEV_SUPABASE_PUBLISHABLE_KEY`, and
-   `HOMI_DEV_SUPABASE_SECRET_KEY`. The secret key is highly privileged and
-   never belongs in browser code or Shared/Production Secrets. Set the
-   Development-only, non-secret environment variable
-   `HOMI_USE_DEVELOPMENT_BACKEND=true` to explicitly opt the Development app
-   into that isolated project. Without this flag, the app intentionally keeps
-   using original Homi and Test Checkout stays disabled. Shared values remain
-   unchanged.
-   Test Checkout remains disabled until the development URL, server key, and
-   other Test Mode settings are all valid.
-3. Add these Development-only values after the app is pointed at Homi
-   Development:
-   - `HOMI_DEV_TEST_CHECKOUT_ENABLED`: the literal value `true`.
-   - `HOMI_DEV_STRIPE_SECRET_KEY`: a Stripe **test** API key (`sk_test_...`);
-     never use an `sk_live_...` key.
-   - `HOMI_DEV_STRIPE_WEBHOOK_SECRET`: the `whsec_...` signing secret from the
-     development Test Mode webhook endpoint.
-4. In Stripe's **Test Mode**, create a webhook endpoint pointing at the current
-   Replit development host plus `/api/stripe/webhook`. Subscribe to the snapshot
-   events `checkout.session.completed`,
+1. The user reports that migration 014 was run in Homi Development; the attached
+   export confirms 12 security/schema assertions passed. The original Homi
+   project's migration state is unknown. Run
+   `docs/M4_ORIGINAL_HOMI_PREFLIGHT.sql` in its Supabase SQL Editor first. If
+   all contribution objects already exist, do not rerun migration 014. If none
+   exist and the base-schema checks pass, migration 014 may be applied there.
+   Stop for review if the result shows a partial installation.
+2. The shared `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` continue to select
+   original Homi by default. `HOMI_USE_DEVELOPMENT_BACKEND=true` selects Homi
+   Development instead. Both use the same development-only Stripe Test Mode
+   API key and webhook endpoint; signed session metadata directs each webhook
+   to the database where that Checkout was created.
+3. Homi Development's existing service key remains in
+   `HOMI_DEV_SUPABASE_SECRET_KEY`. Original Homi needs a separate
+   `HOMI_ORIGINAL_SUPABASE_SECRET_KEY` in the Development-only Secrets
+   environment. It is privileged; never place it in browser code, Shared
+   Secrets, or Production Secrets. No original-Homi checkout is ready until
+   this secret and migration 014 are confirmed.
+4. The current `HOMI_DEV_TEST_CHECKOUT_ENABLED=true`,
+   `HOMI_DEV_STRIPE_SECRET_KEY` (`sk_test_...` or restricted `rk_test_...`),
+   and `HOMI_DEV_STRIPE_WEBHOOK_SECRET` are Development-only. Never use an
+   `sk_live_...` key. The endpoint must subscribe to
+   `checkout.session.completed`,
    `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, and
-   `checkout.session.expired`. Store the endpoint's signing secret as
-   `HOMI_DEV_STRIPE_WEBHOOK_SECRET` in Development.
-5. Use a disposable Homi Development household and an approved proposal whose
-   member allocation is at least CAD $0.50. Test with a Stripe test card only.
-   Confirm the saved share and Test Mode status in Homi, resend the same webhook
-   event to check duplicate handling, and verify the data in the development
-   database. Do not use a real card or production household.
+   `checkout.session.expired`.
+5. Test with an approved proposal and CAD $0.50-or-higher share, using a Stripe
+   test card only. Verify one stored event and one paid row in the selected
+   database. Test Mode contributions never fund purchases or update inventory.
 
 Do not publish until there is separate approval and a production-specific
 security review. Production keys are rejected by the application code, and the
 Checkout creation path is restricted to the Replit development origin.
+
+## Both Supabase targets — 2026-11-20
+
+- Checkout configuration now follows the selected Supabase target: original
+  Homi by default, or Homi Development when
+  `HOMI_USE_DEVELOPMENT_BACKEND=true`. Webhook events use a signed server-set
+  metadata field to route to the same target used when the Checkout was created.
+- Older sessions without that field continue to route to Homi Development,
+  the only target supported when those sessions were created.
+- The code and tests are prepared, but original Homi is not ready yet: the
+  original service-role secret is absent and its migration 014 installation
+  must be checked. No production app was published and no database was
+  modified.
 
 ## Development checkout readiness correction — 2026-11-20
 

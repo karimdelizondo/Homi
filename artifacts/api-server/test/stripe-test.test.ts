@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Stripe from "stripe";
 import {
+  getActiveStripeDatabaseTarget,
   getStripeTestClient,
   processVerifiedStripeEvent,
+  resolveStripeDatabaseTarget,
   verifyStripeWebhook,
 } from "../src/lib/stripe-test";
 import { publicConfig } from "../src/lib/supabase";
@@ -39,7 +41,14 @@ after(() => {
 
 function makeEvent(
   type = "checkout.session.completed",
-  options: { livemode?: boolean; amount?: number; paymentStatus?: string; sessionStatus?: string; metadataUser?: string } = {},
+  options: {
+    livemode?: boolean;
+    amount?: number;
+    paymentStatus?: string;
+    sessionStatus?: string;
+    metadataUser?: string;
+    databaseTarget?: string;
+  } = {},
 ) {
   return {
     id: "evt_homi_unit_test_1",
@@ -65,6 +74,7 @@ function makeEvent(
           homi_proposal_id: proposalId,
           homi_household_id: householdId,
           homi_user_id: options.metadataUser ?? userId,
+          homi_database_target: options.databaseTarget ?? "homi_development",
         },
       },
     },
@@ -128,6 +138,8 @@ test("Checkout readiness requires test credentials in a non-production developme
     env: process.env.NODE_ENV,
     featureFlag: process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED,
     useDevelopmentBackend: process.env.HOMI_USE_DEVELOPMENT_BACKEND,
+    originalServiceKey: process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY,
+    originalPublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
   };
   try {
     process.env.HOMI_DEV_STRIPE_SECRET_KEY = "sk_test_homi_unit_test";
@@ -137,23 +149,30 @@ test("Checkout readiness requires test credentials in a non-production developme
     process.env.HOMI_DEV_SUPABASE_URL = "https://homi-development.supabase.co";
     process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_homi_dev_unit_test";
     process.env.HOMI_DEV_SUPABASE_SECRET_KEY = "sb_secret_homi_dev_unit_test";
+    process.env.SUPABASE_URL = "https://original-homi.supabase.co";
+    process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_homi_original_unit_test";
+    process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY = "sb_secret_homi_original_unit_test";
     process.env.REPLIT_DEV_DOMAIN = "homi-test.replit.dev";
     process.env.NODE_ENV = "development";
     const { isTestCheckoutConfigured } = await import("../src/lib/stripe-test");
     assert.equal(isTestCheckoutConfigured(), true);
-    process.env.SUPABASE_URL = "https://original-homi.supabase.co";
     assert.equal(isTestCheckoutConfigured(), true);
     process.env.HOMI_DEV_SUPABASE_URL = "https://original-homi.supabase.co";
     assert.equal(isTestCheckoutConfigured(), false);
     process.env.HOMI_DEV_SUPABASE_URL = "https://homi-development.supabase.co";
     delete process.env.HOMI_USE_DEVELOPMENT_BACKEND;
     assert.equal(publicConfig().supabaseUrl, "https://original-homi.supabase.co");
-    assert.equal(isTestCheckoutConfigured(), false);
+    assert.equal(getActiveStripeDatabaseTarget(), "original_homi");
+    assert.equal(isTestCheckoutConfigured(), true);
     process.env.HOMI_USE_DEVELOPMENT_BACKEND = "true";
     assert.equal(publicConfig().supabaseUrl, "https://homi-development.supabase.co");
+    assert.equal(getActiveStripeDatabaseTarget(), "homi_development");
     delete process.env.HOMI_DEV_SUPABASE_URL;
     delete process.env.HOMI_DEV_SUPABASE_PUBLISHABLE_KEY;
     delete process.env.HOMI_DEV_SUPABASE_SECRET_KEY;
+    assert.equal(isTestCheckoutConfigured(), false);
+    delete process.env.HOMI_USE_DEVELOPMENT_BACKEND;
+    process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY = "";
     assert.equal(isTestCheckoutConfigured(), false);
     process.env.NODE_ENV = "production";
     assert.equal(isTestCheckoutConfigured(), false);
@@ -178,6 +197,10 @@ test("Checkout readiness requires test credentials in a non-production developme
     else process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED = old.featureFlag;
     if (old.useDevelopmentBackend === undefined) delete process.env.HOMI_USE_DEVELOPMENT_BACKEND;
     else process.env.HOMI_USE_DEVELOPMENT_BACKEND = old.useDevelopmentBackend;
+    if (old.originalServiceKey === undefined) delete process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY;
+    else process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY = old.originalServiceKey;
+    if (old.originalPublishableKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = old.originalPublishableKey;
   }
 });
 
@@ -202,6 +225,23 @@ test("verified success events forward the signed metadata and saved CAD amount f
   assert.equal(calls[0]?.args.p_mode, "payment");
   assert.equal(calls[0]?.args.p_contribution_id, contributionId);
   assert.equal(calls[0]?.args.p_user_id, userId);
+});
+
+test("webhook metadata routes to the selected database and older events default to Development", async () => {
+  const event = makeEvent("checkout.session.completed", { databaseTarget: "original_homi" });
+  const { db, calls } = mockServiceDb({ duplicate: false, status: "paid_test" });
+  let target: string | null = null;
+  await processVerifiedStripeEvent(event, undefined, (selected) => {
+    target = selected;
+    return db;
+  });
+  assert.equal(target, "original_homi");
+  assert.equal(calls.length, 1);
+  assert.equal(resolveStripeDatabaseTarget(undefined), "homi_development");
+  assert.throws(
+    () => resolveStripeDatabaseTarget("unexpected"),
+    /invalid Homi database target/i,
+  );
 });
 
 test("Stripe failure, expiry, and successful asynchronous events are routed for distinct outcomes", async () => {
@@ -282,6 +322,7 @@ test("migration isolates private session data and only permits secured test cont
   assert.match(purchases, /select\(\s*"id,proposal_id,user_id,amount_cents,currency_code,status,created_at,updated_at"/);
   assert.match(purchases, /latestContributionKeys/);
   assert.match(apiSpec, /testCheckoutReady:\s*\n\s*type: boolean/);
+  assert.match(contributionRoute, /homi_database_target:\s*getActiveStripeDatabaseTarget\(\)/);
   assert.match(migration, /grant execute on function public\.homi_process_stripe_contribution_event[\s\S]*?to service_role/i);
   assert.match(migration, /grant execute on function public\.homi_attach_purchase_contribution_checkout[\s\S]*?to service_role/i);
   assert.match(migration, /not has_function_privilege\([\s\S]*?homi_attach_purchase_contribution_checkout[\s\S]*?authenticated[\s\S]*?EXECUTE/i);

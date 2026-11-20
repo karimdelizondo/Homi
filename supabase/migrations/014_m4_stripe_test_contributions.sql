@@ -1,5 +1,6 @@
 -- Homi M4: Stripe test-mode contributions only.
--- Apply manually to Homi Development after reviewing the complete file.
+-- May be installed in Homi Development and/or original Homi after a read-only
+-- preflight confirms the target schema. Never run twice in the same project.
 -- Creates no products, live charges, transfers, retailer orders, or inventory updates.
 begin;
 set local lock_timeout = '5s';

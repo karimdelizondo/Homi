@@ -19,6 +19,7 @@ import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase
 import { assertExactEqualSplit } from "../lib/expense-splits";
 import {
   createServiceSupabaseClient,
+  getActiveStripeDatabaseTarget,
   getDevelopmentAppOrigin,
   getStripeTestClient,
   isTestCheckoutConfigured,
@@ -338,6 +339,7 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/contributio
         homi_proposal_id: params.proposalId,
         homi_household_id: params.householdId,
         homi_user_id: auth.userId,
+        homi_database_target: getActiveStripeDatabaseTarget(),
       },
     }, { idempotencyKey: `homi-contribution-${attempt.id}` });
   } catch (stripeError) {
