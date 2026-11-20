@@ -3,10 +3,12 @@
 **Current behavior (2026-11-20):** Postal-code searches fail closed. Homi
 requires a valid Calgary-area T1/T2/T3 postal code, verifies it through
 OpenStreetMap Nominatim, and displays only provider-explicit local pickup/stock
-or separately identified Calgary/Alberta delivery evidence. Generic listings
-are dropped. SerpApi does not document postal-level inventory or a local-pickup
-filter, so empty local results are expected when its listing text lacks an
-explicit signal. No database migration was made.
+or separately identified Calgary/Alberta delivery evidence, plus online
+listings with provider-supplied shipping text in a clearly unverified section.
+Listings without shipping evidence are still dropped. SerpApi does not document
+postal-level inventory or a local-pickup filter, so empty local results are
+expected when its listing text lacks an explicit signal. No database migration
+was made.
 
 ## Strict postal search update — 2026-11-19
 
@@ -32,7 +34,10 @@ explicit signal. No database migration was made.
   “free delivery”, static retailer store lists, and product links do not qualify.
   Shipping offers appear in a separate “Ships to Calgary (not local stock)”
   section only when provider text explicitly names Calgary or Alberta. Provider
-  statements are shown verbatim and still need retailer confirmation.
+  statements are shown verbatim and still need retailer confirmation. Provider
+  shipping text without a named destination is now visible in an “Online offers ·
+  Calgary delivery unverified” section; it is not presented as delivery to the
+  user's postal code.
 - Search results are cached in process memory for six hours by normalized
   postal code and product. Identical in-flight requests are coalesced; a cache
   hit makes no SerpApi request and does not reserve monthly quota. The quota
@@ -43,7 +48,8 @@ explicit signal. No database migration was made.
   purchasing/payment was added.
 - Offline tests cover postal validation/normalization, Nominatim success/fail
   and cache behavior, duplicate search coalescing, explicit local/delivery
-  signals, irrelevant products, and the postal-specific empty state. A live,
+  signals, irrelevant products, the postal-specific empty state, and unverified
+  online delivery. A live,
   free Nominatim check verified the three sample codes T2P 1J9, T3H 0A1, and
   T1Y 1A1 as Calgary. The approved T2P 1J9 live search is described below;
   T3H 0A1 and T1Y 1A1 have not had live product searches.

@@ -173,7 +173,6 @@ export function ProductOffersDialog({
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [postalCode, setPostalCode] = useState("");
-  const [showShippingOffers, setShowShippingOffers] = useState(false);
   const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
   const [estimatedCad, setEstimatedCad] = useState("");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
@@ -188,6 +187,8 @@ export function ProductOffersDialog({
     offer.localAvailabilityStatus === "pickup_verified");
   const shippingOffers = offers.filter((offer) =>
     offer.localAvailabilityStatus === "delivery_verified");
+  const onlineDeliveryOffers = offers.filter((offer) =>
+    offer.localAvailabilityStatus === "online_delivery_unverified");
   const parsedEstimate = parseCadCents(estimatedCad);
   const listedCadCents =
     proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === "CAD"
@@ -250,7 +251,7 @@ export function ProductOffersDialog({
             Compare retailer listings
           </DialogTitle>
           <DialogDescription>
-            Calgary-localized provider listings for {item.name}. SerpApi does not verify stock for an exact postal area.
+            Calgary-region listings for {item.name}. Online offers with shipping information are shown, with destination uncertainty labeled.
           </DialogDescription>
         </DialogHeader>
 
@@ -280,7 +281,6 @@ export function ProductOffersDialog({
                 setPostalCode(event.target.value.toUpperCase());
                 search.reset();
                 setProposalOffer(null);
-                setShowShippingOffers(false);
               }}
               maxLength={7}
               aria-invalid={postalCode.trim() !== "" && !postalCodeValid}
@@ -307,7 +307,6 @@ export function ProductOffersDialog({
             disabled={search.isPending || searchesRemaining === 0 || !postalCodeValid}
             onClick={() => {
               setProposalOffer(null);
-              setShowShippingOffers(false);
               search.reset();
               search.mutate({
                 householdId,
@@ -349,8 +348,8 @@ export function ProductOffersDialog({
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
-                No provider-confirmed local pickup or stock found for {normalizedPostalCode}. SerpApi searches Calgary
-                at city level, so Homi will not present generic listings as postal-area availability.
+                No provider-confirmed local pickup or stock found for {normalizedPostalCode}. Online listings with
+                provider-supplied shipping text appear below, but delivery to your postal area is not assumed.
               </p>
             ) : null}
 
@@ -372,27 +371,34 @@ export function ProductOffersDialog({
 
             {shippingOffers.length > 0 && (
               <section aria-labelledby="shipping-provider-listings">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-full"
-                  onClick={() => setShowShippingOffers(value => !value)}
-                  aria-expanded={showShippingOffers}
-                >
-                  {showShippingOffers ? "Hide" : "View"} ships-to-Calgary offers ({shippingOffers.length})
-                </Button>
-                {showShippingOffers && (
-                  <div className="mt-3">
-                    <h3 id="shipping-provider-listings" className="font-medium">
-                      Ships to Calgary (not local stock)
-                    </h3>
-                    <ol className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {shippingOffers.map((offer, index) => (
-                        <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
-                      ))}
-                    </ol>
-                  </div>
-                )}
+                <h3 id="shipping-provider-listings" className="font-medium">
+                  Provider says ships to Calgary (not local stock)
+                </h3>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Confirm current delivery coverage and price on the retailer page.
+                </p>
+                <ol className="grid gap-3 sm:grid-cols-2">
+                  {shippingOffers.map((offer, index) => (
+                    <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {onlineDeliveryOffers.length > 0 && (
+              <section aria-labelledby="online-delivery-listings">
+                <h3 id="online-delivery-listings" className="font-medium">
+                  Online offers · Calgary delivery unverified
+                </h3>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  The provider lists delivery or shipping, but does not confirm it reaches {normalizedPostalCode}.
+                  Check the retailer’s official product page.
+                </p>
+                <ol className="grid gap-3 sm:grid-cols-2">
+                  {onlineDeliveryOffers.map((offer, index) => (
+                    <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
+                  ))}
+                </ol>
               </section>
             )}
 

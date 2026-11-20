@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   buildHouseholdProductQuery,
   buildSerpApiSearchUrl,
-  filterVerifiedLocalAndDeliveryOffers,
+  filterDisplayableOffers,
   filterRelevantOffers,
   normalizeSerpApiOffers,
   searchSerpApiShopping,
@@ -28,7 +28,7 @@ test("both Google Shopping engines retain Canadian and Calgary localization", ()
   }
 });
 
-test("generic listings are not treated as local stock or Calgary delivery", () => {
+test("generic delivery text is visible only as unverified online delivery", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
       {
@@ -41,8 +41,36 @@ test("generic listings are not treated as local stock or Calgary delivery", () =
       },
     ],
   }, "Toilet paper", "rolls");
-  assert.equal(offers[0].localAvailabilityStatus, "coverage_unknown");
-  assert.deepEqual(filterVerifiedLocalAndDeliveryOffers(offers), []);
+  assert.equal(offers[0].localAvailabilityStatus, "online_delivery_unverified");
+  assert.deepEqual(filterDisplayableOffers(offers), offers);
+  assert.notEqual(offers[0].localAvailabilityStatus, "delivery_verified");
+});
+
+test("delivery listings stay visible when pickup is unavailable, but not when delivery is unavailable", () => {
+  const offers = normalizeSerpApiOffers({
+    shopping_results: [
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Online retailer",
+        price: "CA$12.00",
+        product_link: "https://www.google.ca/shopping/product/delivery-only",
+        availability: "Pickup not available",
+        delivery: "Free delivery",
+      },
+      {
+        title: "Cashmere toilet tissue 12 rolls",
+        source: "Online retailer",
+        price: "CA$13.00",
+        product_link: "https://www.google.ca/shopping/product/no-delivery",
+        delivery: "Delivery not available",
+      },
+    ],
+  }, "Toilet paper", "rolls");
+  assert.deepEqual(offers.map(offer => offer.localAvailabilityStatus), [
+    "online_delivery_unverified",
+    "not_available_locally",
+  ]);
+  assert.equal(filterDisplayableOffers(offers).length, 1);
 });
 
 test("SerpApi request errors are classified without exposing provider response data", async () => {
@@ -106,13 +134,15 @@ test("only explicit pickup/nearby stock or named-area shipping signals qualify",
     "pickup_verified",
     "pickup_verified",
     "delivery_verified",
-    "coverage_unknown",
+    "online_delivery_unverified",
     "not_available_locally",
   ]);
   assert.equal(offers[0].availability, "In-store pickup available today");
   assert.equal(offers[2].availability, "Ships to Alberta");
-  const filtered = filterVerifiedLocalAndDeliveryOffers(filterRelevantOffers(offers, "Toilet paper"));
-  assert.equal(filtered.length, 3);
+  const filtered = filterDisplayableOffers(filterRelevantOffers(offers, "Toilet paper"));
+  assert.equal(filtered.length, 4);
+  assert.equal(filtered[3].availability, "Free delivery");
+  assert.equal(filtered[3].localAvailabilityStatus, "online_delivery_unverified");
 });
 
 test("the previously observed French cardboard-tube result is excluded", () => {

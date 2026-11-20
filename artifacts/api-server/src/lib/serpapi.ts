@@ -141,11 +141,9 @@ function providerAvailabilitySignal(
   status: ProductOfferResult["localAvailabilityStatus"];
   evidence: string | null;
 } {
-  const evidence = [availability, ...providerDetails].filter(Boolean).join(" ");
-  const explicitUnavailable =
-    /\b(?:not|no|unavailable|out of)\b.{0,30}\b(?:pickup|delivery|in stock|stock)\b/i.test(evidence) ||
-    /\b(?:pickup|delivery|stock)\b.{0,30}\b(?:not available|unavailable|out of stock)\b/i.test(evidence);
-  if (explicitUnavailable) return { status: "not_available_locally", evidence: null };
+  const evidenceItems = [availability, ...providerDetails]
+    .filter((value): value is string => value !== null);
+  const evidence = evidenceItems.join(" ");
 
   // Generic "in stock" and "free delivery" text is not local evidence. Only
   // provider wording that explicitly identifies pickup or nearby/store stock
@@ -164,18 +162,36 @@ function providerAvailabilitySignal(
     return { status: "pickup_verified", evidence: pickupEvidence };
   }
 
-  // The ship-to section is separate and requires the provider to name Calgary,
-  // Alberta, or the exact postal code; generic delivery snippets are excluded.
+  const deliveryUnavailable = evidenceItems.some(value =>
+    /\b(?:no|not|unavailable|out of)\b.{0,30}\b(?:delivery|shipping)\b/i.test(value) ||
+    /\b(?:delivery|shipping)\b.{0,30}\b(?:not available|unavailable|not offered|out of stock)\b/i.test(value));
+  if (deliveryUnavailable) return { status: "not_available_locally", evidence: null };
+
+  // Provider text naming Calgary/Alberta is stronger evidence and can be
+  // separated from general online-delivery offers.
   const deliveryPatterns = [
     /\b(?:delivery|shipping|ships?)\b.{0,45}\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b/i,
     /\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b.{0,45}\b(?:delivery|shipping|ships?)\b/i,
   ];
-  const deliveryEvidence = [availability, ...providerDetails]
-    .filter((value): value is string => value !== null)
+  const deliveryEvidence = evidenceItems
     .find(value => deliveryPatterns.some(pattern => pattern.test(value)));
   if (deliveryEvidence) {
     return { status: "delivery_verified", evidence: deliveryEvidence };
   }
+
+  // A delivery/shipping statement without a named destination is useful to
+  // shoppers, but does not prove delivery to Calgary or a particular postal
+  // code. Keep it visible with an explicit unverified label.
+  const onlineDeliveryEvidence = evidenceItems
+    .find(value => /\b(?:delivery|shipping|ships?)\b/i.test(value));
+  if (onlineDeliveryEvidence) {
+    return { status: "online_delivery_unverified", evidence: onlineDeliveryEvidence };
+  }
+
+  const explicitUnavailable =
+    /\b(?:not|no|unavailable|out of)\b.{0,30}\b(?:pickup|in stock|stock)\b/i.test(evidence) ||
+    /\b(?:pickup|stock)\b.{0,30}\b(?:not available|unavailable|out of stock)\b/i.test(evidence);
+  if (explicitUnavailable) return { status: "not_available_locally", evidence: null };
 
   return { status: "coverage_unknown", evidence: availability };
 }
@@ -329,12 +345,13 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
   return offers;
 }
 
-export function filterVerifiedLocalAndDeliveryOffers(
+export function filterDisplayableOffers(
   offers: ProductOfferResult[],
 ): ProductOfferResult[] {
   return offers.filter(offer =>
     offer.localAvailabilityStatus === "pickup_verified" ||
-    offer.localAvailabilityStatus === "delivery_verified");
+    offer.localAvailabilityStatus === "delivery_verified" ||
+    offer.localAvailabilityStatus === "online_delivery_unverified");
 }
 
 const TOILET_PAPER_TITLE = /\b(?:toilet\s*(?:paper|tissue|rolls?)|bath(?:room)?\s*tissue|papier toilette|papier hygi[eé]nique|rouleaux?\s+de\s+papier\s+toilette)\b/i;

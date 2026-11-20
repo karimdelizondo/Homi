@@ -17,7 +17,7 @@ import { demoHome } from "../lib/demo";
 import {
   buildHouseholdProductQuery,
   filterRelevantOffers,
-  filterVerifiedLocalAndDeliveryOffers,
+  filterDisplayableOffers,
   searchSerpApiShopping,
 } from "../lib/serpapi";
 import {
@@ -413,7 +413,7 @@ router.post("/households/:householdId/inventory/:itemId/offers/search", async (r
         location: searchLocation,
       });
       const relevantOffers = filterRelevantOffers(providerOffers, item.name);
-      const offers = filterVerifiedLocalAndDeliveryOffers(relevantOffers);
+      const offers = filterDisplayableOffers(relevantOffers);
       req.log.info({
         rawResultCount: providerOffers.length,
         irrelevantResultsDropped: providerOffers.length - relevantOffers.length,

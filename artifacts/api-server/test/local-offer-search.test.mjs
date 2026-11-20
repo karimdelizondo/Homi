@@ -181,14 +181,15 @@ test("identical product searches are coalesced and cached for the configured per
   assert.equal(calls, 2);
 });
 
-test("the dialog has an explicit postal-specific empty state and separate delivery section", async () => {
+test("the dialog separates verified shipping from unverified online delivery offers", async () => {
   const dialogSource = await readFile(
     new URL("../../homi/src/components/product-offers-dialog.tsx", import.meta.url),
     "utf8",
   );
   assert.match(dialogSource, /No provider-confirmed local pickup or stock found for \{normalizedPostalCode\}/);
-  assert.match(dialogSource, /Ships to Calgary \(not local stock\)/);
-  assert.match(dialogSource, /View.*ships-to-Calgary offers/);
+  assert.match(dialogSource, /Provider says ships to Calgary \(not local stock\)/);
+  assert.match(dialogSource, /Online offers · Calgary delivery unverified/);
+  assert.match(dialogSource, /does not confirm it reaches \{normalizedPostalCode\}/);
 });
 
 test("cached search responses explicitly omit a stale monthly-quota count", () => {
