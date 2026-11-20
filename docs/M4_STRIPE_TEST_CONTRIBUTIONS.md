@@ -97,13 +97,16 @@ Checkout creation path is restricted to the Replit development origin.
   the required Development secrets were already present, but the API correctly
   refused checkout while the app still selected the shared/original Homi
   Supabase project.
-- Set `HOMI_USE_DEVELOPMENT_BACKEND=true` in the Development environment only
-  and restarted the API. `/api/config` now reports Supabase configured, and
-  `/api/healthz` returns HTTP 200. No database, Stripe setting, payment, or
-  production value was changed.
-- Still to confirm in the signed-in UI: the Purchases page now reports
-  `testCheckoutReady=true` and no longer shows the warning. After the backend
-  switch, sign in with an account that exists in Homi Development.
+- The flag was briefly set in Development only, then removed at the user's
+  request to return the app to original Homi. The API was restarted; `/api/config`
+  reports Supabase configured and `/api/healthz` returns HTTP 200. No database,
+  Stripe setting, payment, or Production value was changed.
+- The Development preview now defaults to original Homi again. Stripe Test Mode
+  checkout remains disabled unless the user opts back into Homi Development.
+- The user saw `Paid · Test Mode`. Recent API logs showed only purchase reads,
+  with no Checkout Session creation or webhook after the backend switch. This
+  label corresponds to the earlier recorded Test Mode contribution; no new
+  payment occurred.
 
 ## Automated verification run
 
