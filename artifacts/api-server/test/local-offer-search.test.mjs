@@ -187,17 +187,16 @@ test("identical product searches are coalesced and cached for the configured per
   assert.equal(calls, 2);
 });
 
-test("the dialog allows an optional postal code and shows delivery offers only", async () => {
+test("the dialog allows an optional postal code and shows Calgary-confirmed delivery only", async () => {
   const dialogSource = await readFile(
     new URL("../../homi/src/components/product-offers-dialog.tsx", import.meta.url),
     "utf8",
   );
   assert.match(dialogSource, /Calgary postal code \(optional\)/);
   assert.match(dialogSource, /\.\.\.\(hasPostalCode \? \{ postalCode: normalizedPostalCode \} : \{\}\)/);
-  assert.match(dialogSource, /No provider-listed delivery offers were found for/);
-  assert.match(dialogSource, /Provider reports shipping to Calgary or Alberta/);
-  assert.match(dialogSource, /Online offers · Calgary delivery unverified/);
-  assert.match(dialogSource, /does not confirm it reaches \{normalizedPostalCode \|\| "Calgary"\}/);
+  assert.match(dialogSource, /No provider-confirmed delivery offers to Calgary or Alberta were found/);
+  assert.match(dialogSource, /Only listings whose provider text says they ship to Calgary or Alberta are shown/);
+  assert.doesNotMatch(dialogSource, /Online offers · Calgary delivery unverified/);
   assert.doesNotMatch(dialogSource, /Provider-reported local pickup or stock/);
 });
 

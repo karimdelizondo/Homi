@@ -28,7 +28,7 @@ test("both Google Shopping engines retain Canadian and Calgary localization", ()
   }
 });
 
-test("generic delivery text is visible only as unverified online delivery", () => {
+test("generic delivery text is hidden unless the provider names the destination", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
       {
@@ -42,7 +42,7 @@ test("generic delivery text is visible only as unverified online delivery", () =
     ],
   }, "Toilet paper", "rolls");
   assert.equal(offers[0].localAvailabilityStatus, "online_delivery_unverified");
-  assert.deepEqual(filterDisplayableOffers(offers), offers);
+  assert.deepEqual(filterDisplayableOffers(offers), []);
   assert.notEqual(offers[0].localAvailabilityStatus, "delivery_verified");
 });
 
@@ -55,7 +55,7 @@ test("delivery listings stay visible when pickup is unavailable, but not when de
         price: "CA$12.00",
         product_link: "https://www.google.ca/shopping/product/delivery-only",
         availability: "Pickup not available",
-        delivery: "Free delivery",
+        delivery: "Ships to Alberta",
       },
       {
         title: "Cashmere toilet tissue 12 rolls",
@@ -67,7 +67,7 @@ test("delivery listings stay visible when pickup is unavailable, but not when de
     ],
   }, "Toilet paper", "rolls");
   assert.deepEqual(offers.map(offer => offer.localAvailabilityStatus), [
-    "online_delivery_unverified",
+    "delivery_verified",
     "not_available_locally",
   ]);
   assert.equal(filterDisplayableOffers(offers).length, 1);
@@ -89,7 +89,7 @@ test("SerpApi request errors are classified without exposing provider response d
   }
 });
 
-test("only explicit pickup/nearby stock or named-area shipping signals qualify", () => {
+test("only destination-named delivery is displayed; pickup and generic shipping are hidden", () => {
   const offers = normalizeSerpApiOffers({
     shopping_results: [
       {
@@ -140,13 +140,9 @@ test("only explicit pickup/nearby stock or named-area shipping signals qualify",
   assert.equal(offers[0].availability, "In-store pickup available today");
   assert.equal(offers[2].availability, "Ships to Alberta");
   const filtered = filterDisplayableOffers(filterRelevantOffers(offers, "Toilet paper"));
-  assert.equal(filtered.length, 2);
-  assert.deepEqual(filtered.map(offer => offer.localAvailabilityStatus), [
-    "delivery_verified",
-    "online_delivery_unverified",
-  ]);
-  assert.equal(filtered[1].availability, "Free delivery");
-  assert.equal(filtered[1].localAvailabilityStatus, "online_delivery_unverified");
+  assert.equal(filtered.length, 1);
+  assert.deepEqual(filtered.map(offer => offer.localAvailabilityStatus), ["delivery_verified"]);
+  assert.equal(filtered[0].availability, "Ships to Alberta");
 });
 
 test("the previously observed French cardboard-tube result is excluded", () => {

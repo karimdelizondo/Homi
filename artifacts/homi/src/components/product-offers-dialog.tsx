@@ -187,8 +187,6 @@ export function ProductOffersDialog({
   const offers = result?.offers ?? [];
   const shippingOffers = offers.filter((offer) =>
     offer.localAvailabilityStatus === "delivery_verified");
-  const onlineDeliveryOffers = offers.filter((offer) =>
-    offer.localAvailabilityStatus === "online_delivery_unverified");
   const parsedEstimate = parseCadCents(estimatedCad);
   const listedCadCents =
     proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === "CAD"
@@ -251,7 +249,7 @@ export function ProductOffersDialog({
             Compare retailer listings
           </DialogTitle>
           <DialogDescription>
-            Calgary-region listings for {item.name}. Online offers with shipping information are shown, with destination uncertainty labeled.
+            Only listings whose provider text says they ship to Calgary or Alberta are shown. Confirm delivery to your address with the retailer.
           </DialogDescription>
         </DialogHeader>
 
@@ -351,13 +349,14 @@ export function ProductOffersDialog({
                   : null}
             </div>
 
-            {shippingOffers.length + onlineDeliveryOffers.length === 0 ? (
+            {shippingOffers.length === 0 ? (
               <p
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
-                No provider-listed delivery offers were found for {normalizedPostalCode || "Calgary"}. Homi hides
-                pickup-only results and listings without provider-supplied shipping information.
+                No provider-confirmed delivery offers to Calgary or Alberta were found
+                {normalizedPostalCode ? ` for ${normalizedPostalCode}` : ""}. Homi hides pickup-only offers and generic
+                delivery listings that do not name the destination.
               </p>
             ) : null}
 
@@ -371,23 +370,6 @@ export function ProductOffersDialog({
                 </p>
                 <ol className="grid gap-3 sm:grid-cols-2">
                   {shippingOffers.map((offer, index) => (
-                    <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
-                  ))}
-                </ol>
-              </section>
-            )}
-
-            {onlineDeliveryOffers.length > 0 && (
-              <section aria-labelledby="online-delivery-listings">
-                <h3 id="online-delivery-listings" className="font-medium">
-                  Online offers · Calgary delivery unverified
-                </h3>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  The provider lists delivery or shipping, but does not confirm it reaches {normalizedPostalCode || "Calgary"}.
-                  Check the retailer’s official product page.
-                </p>
-                <ol className="grid gap-3 sm:grid-cols-2">
-                  {onlineDeliveryOffers.map((offer, index) => (
                     <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
                   ))}
                 </ol>

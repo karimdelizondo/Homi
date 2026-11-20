@@ -167,11 +167,11 @@ function providerAvailabilitySignal(
     /\b(?:delivery|shipping)\b.{0,30}\b(?:not available|unavailable|not offered|out of stock)\b/i.test(value));
   if (deliveryUnavailable) return { status: "not_available_locally", evidence: null };
 
-  // Provider text naming Calgary/Alberta is stronger evidence and can be
-  // separated from general online-delivery offers.
+  // Only provider text naming Calgary or Alberta confirms the requested
+  // delivery region; postal-code or generic delivery text is not enough.
   const deliveryPatterns = [
-    /\b(?:delivery|shipping|ships?)\b.{0,45}\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b/i,
-    /\b(?:calgary|alberta|T[123][A-Z0-9 ]{4,6})\b.{0,45}\b(?:delivery|shipping|ships?)\b/i,
+    /\b(?:delivery|shipping|ships?)\b.{0,45}\b(?:calgary|alberta)\b/i,
+    /\b(?:calgary|alberta)\b.{0,45}\b(?:delivery|shipping|ships?)\b/i,
   ];
   const deliveryEvidence = evidenceItems
     .find(value => deliveryPatterns.some(pattern => pattern.test(value)));
@@ -348,9 +348,7 @@ export function normalizeSerpApiOffers(payload: unknown, itemName = "", itemUnit
 export function filterDisplayableOffers(
   offers: ProductOfferResult[],
 ): ProductOfferResult[] {
-  return offers.filter(offer =>
-    offer.localAvailabilityStatus === "delivery_verified" ||
-    offer.localAvailabilityStatus === "online_delivery_unverified");
+  return offers.filter(offer => offer.localAvailabilityStatus === "delivery_verified");
 }
 
 const TOILET_PAPER_TITLE = /\b(?:toilet\s*(?:paper|tissue|rolls?)|bath(?:room)?\s*tissue|papier toilette|papier hygi[eé]nique|rouleaux?\s+de\s+papier\s+toilette)\b/i;

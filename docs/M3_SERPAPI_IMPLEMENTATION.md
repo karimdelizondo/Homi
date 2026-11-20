@@ -2,12 +2,11 @@
 
 **Current behavior (2026-11-20):** The postal code is optional. When entered,
 Homi validates a Calgary-area T1/T2/T3 code through OpenStreetMap Nominatim.
-Searches show only delivery listings with provider-supplied shipping text:
-Calgary/Alberta-named delivery is separated from online shipping whose
-destination is unverified. Pickup-only offers and listings without delivery
-evidence are hidden. SerpApi does not document postal-level inventory, so a
-postal code cannot narrow the provider search to exact-address delivery. No
-database migration was made.
+Searches show only listings whose provider-supplied delivery text names Calgary
+or Alberta. Pickup-only offers, generic shipping text without a named
+destination, and listings without delivery evidence are hidden. SerpApi does
+not document postal-level inventory, so a postal code cannot narrow the provider
+search to exact-address delivery. No database migration was made.
 
 ## Calgary search localization and delivery filtering — 2026-11-20
 
@@ -28,14 +27,10 @@ database migration was made.
   as unsupported SerpApi parameters. SerpApi searches at city level, so Homi
   does not claim that provider listings are specific to the submitted postal
   area.
-- Only provider text indicating delivery or shipping is shown. Generic “in stock”,
-  static retailer store lists, and product links do not qualify. Shipping offers
-  appear in a “Provider says ships to Calgary” section only when provider text
-  names Calgary or Alberta. Provider statements are shown verbatim and still
-  need retailer confirmation. Provider
-  shipping text without a named destination is now visible in an “Online offers ·
-  Calgary delivery unverified” section; it is not presented as delivery to the
-  user's postal code.
+- Only provider text naming Calgary or Alberta as a delivery destination is
+  shown. Pickup-only, generic delivery text, generic “in stock”, static retailer
+  store lists, and product links do not qualify. The interface labels delivery
+  as provider-reported and asks users to confirm it with the retailer.
 - Search results are cached in process memory for six hours by Calgary region
   and product query. Different postal codes share results because SerpApi searches
   city-wide. Identical in-flight requests are coalesced; a cache
@@ -45,10 +40,9 @@ database migration was made.
 - Server logs record only raw, irrelevant, and unverified-result counts; they
   do not include the postal code. No automatic retry, paid fallback, or real
   purchasing/payment was added.
-- Offline tests cover postal validation/normalization, Nominatim success/fail
-  and cache behavior, duplicate search coalescing, explicit local/delivery
-  signals, irrelevant products, the postal-specific empty state, and unverified
-  online delivery. A live,
+- Offline tests cover optional postal validation/normalization, Nominatim
+  success/fail and cache behavior, duplicate search coalescing, delivery
+  destination filtering, irrelevant products, and empty states. A live,
   free Nominatim check verified the three sample codes T2P 1J9, T3H 0A1, and
   T1Y 1A1 as Calgary. The approved T2P 1J9 live search is described below;
   T3H 0A1 and T1Y 1A1 have not had live product searches.
@@ -105,12 +99,12 @@ No inventory, household, payment, or purchase data was changed. The live query
 verifies the city-level request and strict filter, but it does not establish
 postal-specific stock or successful product retrieval for T2P.
 
-At the owner's request on 2026-11-20, postal-code entry is now optional and
-only delivery listings are returned. Provider-named Calgary/Alberta shipping
-is separated from general delivery text labeled unverified for the postal
-area. Pickup-only listings are excluded. The previous response was filtered
-under the older rule and its raw listings were not retained, so this update
-has not been live-verified; it applies to the next user-initiated search.
+At the owner's request on 2026-11-20, postal-code entry is optional and only
+provider text naming Calgary or Alberta as a delivery destination is returned.
+Pickup-only and generic delivery listings are excluded. The previous response
+was filtered under the older rule and its raw listings were not retained, so
+this update has not been live-verified; it applies to the next user-initiated
+search.
 
 Exact postal-area filtering can only be restored when Homi has a current,
 appropriately licensed postal-geography source and product data tied to
