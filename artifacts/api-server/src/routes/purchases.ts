@@ -3,11 +3,16 @@ import {
   CreatePurchaseProposalBody,
   CreatePurchaseProposalParams,
   CreatePurchaseProposalResponse,
+  ConfirmPurchaseContributionBody,
+  ConfirmPurchaseContributionParams,
+  ConfirmPurchaseContributionResponse,
   DecidePurchaseProposalBody,
   DecidePurchaseProposalParams,
   DecidePurchaseProposalResponse,
   ListPurchasesParams,
   ListPurchasesResponse,
+  ReconcilePendingPurchaseContributionsParams,
+  ReconcilePendingPurchaseContributionsResponse,
   RecordSimulatedPurchaseBody,
   RecordSimulatedPurchaseParams,
   RecordSimulatedPurchaseResponse,
@@ -19,10 +24,14 @@ import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase
 import { assertExactEqualSplit } from "../lib/expense-splits";
 import {
   createServiceSupabaseClient,
+  checkoutSessionMatchesSavedContribution,
+  findLatestCheckoutEventsForSessions,
   getActiveStripeDatabaseTarget,
   getDevelopmentAppOrigin,
   getStripeTestClient,
   isTestCheckoutConfigured,
+  processVerifiedStripeEvent,
+  type SavedTestCheckoutSession,
 } from "../lib/stripe-test";
 
 const router: IRouter = Router();
@@ -312,6 +321,9 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/contributio
   const successUrl = new URL("/purchases", origin);
   successUrl.searchParams.set("contribution", "success");
   successUrl.searchParams.set("proposal_id", params.proposalId);
+  // Stripe replaces this exact placeholder after Checkout succeeds. Keep the
+  // braces literal rather than URL-encoding them through URLSearchParams.
+  const successUrlWithSession = `${successUrl.toString()}&session_id={CHECKOUT_SESSION_ID}`;
   const cancelUrl = new URL("/purchases", origin);
   cancelUrl.searchParams.set("contribution", "cancel");
   cancelUrl.searchParams.set("proposal_id", params.proposalId);
@@ -331,7 +343,7 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/contributio
           },
         },
       }],
-      success_url: successUrl.toString(),
+      success_url: successUrlWithSession,
       cancel_url: cancelUrl.toString(),
       client_reference_id: attempt.id,
       metadata: {
@@ -374,5 +386,220 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/contributio
   checkDb(attachError);
   res.json(responseFor(attached, (attached as any)?.checkout_url ?? session.url));
 });
+
+const confirmationMigrationError = () => new HttpError(
+  503,
+  "Automatic Test Mode confirmation needs the reviewed Homi database update.",
+  "CHECKOUT_CONFIRMATION_SETUP_REQUIRED",
+);
+
+async function loadSavedCheckoutSessions(
+  serviceDb: ReturnType<typeof createServiceSupabaseClient>,
+  householdId: string,
+  userId: string,
+  sessionId: string | null,
+  limit = 20,
+): Promise<SavedTestCheckoutSession[]> {
+  const { data, error } = await serviceDb.rpc("homi_list_user_test_checkout_sessions", {
+    p_household_id: householdId,
+    p_user_id: userId,
+    p_session_id: sessionId,
+    p_limit: limit,
+  });
+  if (error && ["PGRST202", "42883"].includes(error.code ?? "")) {
+    throw confirmationMigrationError();
+  }
+  checkDb(error);
+  return Array.isArray(data) ? data as SavedTestCheckoutSession[] : [];
+}
+
+function eventSessionId(event: { data: { object: unknown } }): string | null {
+  const value = event.data.object as { id?: unknown } | null;
+  return value && typeof value.id === "string" ? value.id : null;
+}
+
+function shouldReconcileSession(
+  session: { payment_status: string | null; status: string | null },
+): boolean {
+  return session.payment_status === "paid"
+    || session.status === "complete"
+    || session.status === "expired";
+}
+
+router.post(
+  "/households/:householdId/purchase-proposals/:proposalId/contribution-checkout/confirm",
+  async (req, res): Promise<void> => {
+    const params = parse(ConfirmPurchaseContributionParams, req.params);
+    const body = parse(ConfirmPurchaseContributionBody, req.body);
+    const auth = await authenticate(req);
+    await requireMember(auth, params.householdId);
+    if (!isTestCheckoutConfigured()) {
+      throw new HttpError(503, "Test Mode confirmation is not configured in this Development preview.", "TEST_CHECKOUT_SETUP_REQUIRED");
+    }
+
+    const target = getActiveStripeDatabaseTarget();
+    const serviceDb = createServiceSupabaseClient(target);
+    const [saved] = await loadSavedCheckoutSessions(
+      serviceDb,
+      params.householdId,
+      auth.userId,
+      body.sessionId,
+      1,
+    );
+    if (!saved || saved.proposal_id !== params.proposalId) {
+      throw new HttpError(404, "This Checkout Session is not saved for your household account.");
+    }
+
+    if (saved.contribution_status !== "pending_test") {
+      res.json(ConfirmPurchaseContributionResponse.parse({
+        contributionId: saved.contribution_id,
+        status: saved.contribution_status,
+        paymentConfirmed: saved.contribution_status === "paid_test",
+        duplicate: true,
+      }));
+      return;
+    }
+
+    const stripe = getStripeTestClient();
+    let session;
+    try {
+      session = await stripe.checkout.sessions.retrieve(body.sessionId);
+    } catch (error) {
+      req.log.warn(
+        { errorType: error instanceof Error ? error.name : "Error" },
+        "A returned Test Mode Checkout Session could not be retrieved.",
+      );
+      throw new HttpError(503, "Stripe could not verify this test checkout. Refresh Purchases to retry.");
+    }
+    if (!checkoutSessionMatchesSavedContribution(session, saved, target)) {
+      throw new HttpError(400, "Stripe returned a session that does not match your saved CAD contribution.");
+    }
+    if (!shouldReconcileSession(session)) {
+      res.json(ConfirmPurchaseContributionResponse.parse({
+        contributionId: saved.contribution_id,
+        status: saved.contribution_status,
+        paymentConfirmed: false,
+        duplicate: false,
+      }));
+      return;
+    }
+
+    let events: Awaited<ReturnType<typeof findLatestCheckoutEventsForSessions>>;
+    try {
+      events = await findLatestCheckoutEventsForSessions(stripe, [session.id], session.created);
+    } catch (error) {
+      req.log.warn(
+        { errorType: error instanceof Error ? error.name : "Error" },
+        "The Stripe completion event could not be retrieved for a returned Checkout Session.",
+      );
+      throw new HttpError(503, "Stripe could not confirm the saved test checkout yet. Refresh Purchases to retry.");
+    }
+    const event = events.get(session.id);
+    if (!event || eventSessionId(event) !== session.id) {
+      res.json(ConfirmPurchaseContributionResponse.parse({
+        contributionId: saved.contribution_id,
+        status: saved.contribution_status,
+        paymentConfirmed: false,
+        duplicate: false,
+      }));
+      return;
+    }
+    const result = await processVerifiedStripeEvent(event, serviceDb);
+    const status = result.status ?? saved.contribution_status;
+    res.json(ConfirmPurchaseContributionResponse.parse({
+      contributionId: saved.contribution_id,
+      status,
+      paymentConfirmed: status === "paid_test",
+      duplicate: result.duplicate,
+    }));
+  },
+);
+
+router.post(
+  "/households/:householdId/purchase-contributions/reconcile",
+  async (req, res): Promise<void> => {
+    const { householdId } = parse(ReconcilePendingPurchaseContributionsParams, req.params);
+    const auth = await authenticate(req);
+    await requireMember(auth, householdId);
+    if (!isTestCheckoutConfigured()) {
+      throw new HttpError(503, "Test Mode confirmation is not configured in this Development preview.", "TEST_CHECKOUT_SETUP_REQUIRED");
+    }
+
+    const target = getActiveStripeDatabaseTarget();
+    const serviceDb = createServiceSupabaseClient(target);
+    const savedSessions = await loadSavedCheckoutSessions(
+      serviceDb,
+      householdId,
+      auth.userId,
+      null,
+      20,
+    );
+    if (savedSessions.length === 0) {
+      res.json(ReconcilePendingPurchaseContributionsResponse.parse({ checkedCount: 0, updatedCount: 0 }));
+      return;
+    }
+
+    const stripe = getStripeTestClient();
+    const retrieved = await Promise.all(savedSessions.map(async (saved) => {
+      try {
+        const session = await stripe.checkout.sessions.retrieve(saved.stripe_checkout_session_id);
+        if (!checkoutSessionMatchesSavedContribution(session, saved, target)) {
+          req.log.warn(
+            { householdId },
+            "A pending Test Mode session did not match its saved contribution.",
+          );
+          return { saved, session: null, ready: false, unavailable: true };
+        }
+        return { saved, session, ready: shouldReconcileSession(session), unavailable: false };
+      } catch (error) {
+        req.log.warn(
+          { householdId, errorType: error instanceof Error ? error.name : "Error" },
+          "A pending Test Mode session could not be retrieved.",
+        );
+        return { saved, session: null, ready: false, unavailable: true };
+      }
+    }));
+    const candidates = retrieved.filter(
+      (entry): entry is { saved: SavedTestCheckoutSession; session: NonNullable<typeof entry.session>; ready: true; unavailable: false } =>
+        entry.session !== null && entry.ready,
+    );
+    const unavailableCount = retrieved.filter((entry) => entry.unavailable).length;
+    if (candidates.length === 0) {
+      res.json(ReconcilePendingPurchaseContributionsResponse.parse({
+        checkedCount: savedSessions.length,
+        updatedCount: 0,
+        unavailableCount,
+      }));
+      return;
+    }
+
+    let events: Awaited<ReturnType<typeof findLatestCheckoutEventsForSessions>>;
+    try {
+      events = await findLatestCheckoutEventsForSessions(
+        stripe,
+        candidates.map(({ session }) => session.id),
+        Math.min(...candidates.map(({ session }) => session.created)),
+      );
+    } catch (error) {
+      req.log.warn(
+        { householdId, errorType: error instanceof Error ? error.name : "Error" },
+        "Pending Stripe Checkout events could not be retrieved.",
+      );
+      throw new HttpError(503, "Stripe could not check pending test payments. Reopen Purchases to retry.");
+    }
+    let updatedCount = 0;
+    for (const { saved, session } of candidates) {
+      const event = events.get(session.id);
+      if (!event || eventSessionId(event) !== session.id) continue;
+      const result = await processVerifiedStripeEvent(event, serviceDb);
+      if (result.status && result.status !== saved.contribution_status) updatedCount += 1;
+    }
+    res.json(ReconcilePendingPurchaseContributionsResponse.parse({
+      checkedCount: savedSessions.length,
+      updatedCount,
+      unavailableCount,
+    }));
+  },
+);
 
 export default router;

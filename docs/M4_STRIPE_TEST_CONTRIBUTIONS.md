@@ -4,8 +4,10 @@
 
 This feature lets an authenticated roommate open Stripe-hosted Checkout for
 their already-saved CAD share of an approved Homi proposal. Only Stripe
-**Test Mode** keys are accepted. A signed Stripe webhook updates the test status;
-the browser's success/cancel return URL never marks a contribution paid.
+**Test Mode** keys are accepted. A signed Stripe webhook can update the test
+status. The authenticated success-return and Purchases-reopen flows also retrieve
+the Checkout Session and its genuine Stripe event server-side; the browser
+redirect alone never marks a contribution paid.
 
 This does not pool or transfer funds, place a retailer order, change inventory,
 or enable live Stripe, Crossmint, or any other real payment flow. The application
@@ -35,8 +37,9 @@ has not yet passed; this task remains incomplete.
   signature, rejects live-mode events, and asks a restricted database function
   to re-check the saved proposal, allocation, user, session, amount, currency,
   and payment mode. Stripe event IDs are deduplicated in PostgreSQL.
-- Direct client writes to contribution records are revoked. Only the server's
-  signed-webhook RPC can record a test outcome.
+- Direct client writes to contribution records are revoked. Only the server can
+  pass a genuine Stripe event through the existing validation and deduplication
+  RPC, after either signature verification or authenticated Stripe API retrieval.
 - A proposal-delete trigger removes only its associated test contribution
   records. The migration does not delete or rewrite existing household,
   profile, inventory, proposal, allocation, or simulated-purchase rows.
@@ -327,6 +330,39 @@ flow.
   reported 307 ReplShield redirect therefore remains unresolved, and a
   signed-in visual refresh of the Purchases page is still needed to confirm the
   rendered status. No real charge, retailer order, or transfer occurred.
+
+## Automatic Test Mode confirmation — code prepared 2026-11-21
+
+- Checkout creation now includes Stripe's literal `{CHECKOUT_SESSION_ID}` token
+  in the success URL.
+- When the signed-in buyer returns to Purchases, the API retrieves the session
+  using Homi's existing Test Mode key. It compares the saved owner, household,
+  proposal, contribution, session ID, amount, CAD currency, and database target
+  before accepting the result. It then retrieves the matching genuine Stripe
+  event and sends it through the existing idempotent completion RPC. The browser
+  never sends an amount or payment status.
+- Reopening Purchases also checks up to 20 of that buyer's pending saved
+  sessions. This is a one-time check per page mount, not a repeated request on
+  the existing 20-second purchase-list refresh. A refresh or webhook/return race
+  reuses the same event-deduplication logic.
+- `supabase/migrations/015_m4_checkout_confirmation.sql` adds a read-only,
+  membership-checked lookup RPC for private session IDs. It grants execution
+  only to `service_role`; ordinary authenticated and anonymous roles are
+  explicitly denied. It does not update or delete existing data. It has **not**
+  been applied to Original Homi.
+- Local verification passed: 13 Stripe tests, 46 existing API tests,
+  API-server and Homi typechecks, and generated API-schema typechecks. Both
+  workflows restarted successfully; `/api/healthz` returned `{"status":"ok"}`.
+  A sanitized runtime check confirmed the preview still targets Original Homi
+  (`xutfsypqpznqqclccnot`). The public sign-in page loaded.
+- **Not yet verified end-to-end:** migration 015 must be applied manually in
+  Original Homi before testing. Then a signed-in user must complete one new
+  sandbox checkout and confirm that Purchases displays “Paid · Test Mode” after
+  return and remains unchanged after refresh/reopen. The browser preview is not
+  signed in for this verification. No new Checkout Session/payment was created
+  during implementation.
+- The app remains unpublished and Private Preview remains enabled. No Live Mode
+  setting, production deployment, payment record, or household data was changed.
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)

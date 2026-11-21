@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Stripe from "stripe";
 import {
+  checkoutSessionMatchesSavedContribution,
+  findLatestCheckoutEventsForSessions,
   getActiveStripeDatabaseTarget,
   getStripeTestClient,
   processVerifiedStripeEvent,
@@ -69,6 +71,7 @@ function makeEvent(
         mode: "payment",
         payment_status: options.paymentStatus ?? "paid",
         status: options.sessionStatus ?? "complete",
+        livemode: options.livemode ?? false,
         metadata: {
           homi_contribution_id: contributionId,
           homi_proposal_id: proposalId,
@@ -269,6 +272,68 @@ test("duplicate events return the stored state without creating a second update"
   assert.equal(calls.length, 1);
 });
 
+test("retrieved Checkout Sessions must match the buyer's saved contribution exactly", () => {
+  const session = makeEvent("checkout.session.completed", {
+    databaseTarget: "original_homi",
+  }).data.object as Stripe.Checkout.Session;
+  const saved = {
+    contribution_id: contributionId,
+    proposal_id: proposalId,
+    household_id: householdId,
+    user_id: userId,
+    amount_cents: 600,
+    currency_code: "CAD",
+    contribution_status: "pending_test" as const,
+    stripe_checkout_session_id: session.id,
+  };
+  assert.equal(checkoutSessionMatchesSavedContribution(session, saved, "original_homi"), true);
+  assert.equal(
+    checkoutSessionMatchesSavedContribution({ ...session, amount_total: 601 }, saved, "original_homi"),
+    false,
+  );
+  assert.equal(
+    checkoutSessionMatchesSavedContribution({ ...session, currency: "usd" }, saved, "original_homi"),
+    false,
+  );
+  assert.equal(
+    checkoutSessionMatchesSavedContribution({ ...session, livemode: true }, saved, "original_homi"),
+    false,
+  );
+  assert.equal(checkoutSessionMatchesSavedContribution(session, saved, "homi_development"), false);
+  assert.equal(
+    checkoutSessionMatchesSavedContribution({
+      ...session,
+      metadata: { ...session.metadata, homi_user_id: "00000000-0000-4000-8000-000000000099" },
+    }, saved, "original_homi"),
+    false,
+  );
+});
+
+test("Checkout event lookup paginates only until it finds the matching session", async () => {
+  const matchingEvent = makeEvent();
+  const unrelatedEvent = {
+    ...makeEvent(),
+    id: "evt_homi_unit_test_2",
+    data: { object: { ...(makeEvent().data.object as object), id: "cs_test_other123" } },
+  } as Stripe.Event;
+  const pages = [
+    { data: [unrelatedEvent], has_more: true },
+    { data: [matchingEvent], has_more: true },
+  ];
+  let calls = 0;
+  const stripe = {
+    events: {
+      list: async () => {
+        calls += 1;
+        return pages.shift() ?? { data: [], has_more: false };
+      },
+    },
+  } as unknown as Stripe;
+  const result = await findLatestCheckoutEventsForSessions(stripe, ["cs_test_homiunit123"]);
+  assert.equal(result.get("cs_test_homiunit123")?.id, matchingEvent.id);
+  assert.equal(calls, 2);
+});
+
 test("unrelated signed Stripe event types are acknowledged without requiring a database client", async () => {
   const result = await processVerifiedStripeEvent(makeEvent("customer.updated"));
   assert.deepEqual(result, { duplicate: false });
@@ -306,6 +371,7 @@ test("a database authorization rejection prevents a cross-member webhook update"
 test("migration isolates private session data and only permits secured test contribution writes", () => {
   const root = new URL("../../../", import.meta.url);
   const migration = readFileSync(new URL("supabase/migrations/014_m4_stripe_test_contributions.sql", root), "utf8");
+  const confirmationMigration = readFileSync(new URL("supabase/migrations/015_m4_checkout_confirmation.sql", root), "utf8");
   const apiSpec = readFileSync(new URL("lib/api-spec/openapi.yaml", root), "utf8");
   const app = readFileSync(new URL("../src/app.ts", import.meta.url), "utf8");
   const purchases = readFileSync(new URL("../src/routes/purchases.ts", import.meta.url), "utf8");
@@ -337,6 +403,20 @@ test("migration isolates private session data and only permits secured test cont
   assert.match(migration, /when p_event_type = 'checkout\.session\.expired' then 'cancelled_test'/i);
   assert.match(migration, /then 'paid_test'/i);
   assert.match(migration, /create trigger purchase_proposals_cleanup_test_contributions/i);
+  assert.match(confirmationMigration, /security definer[\s\S]*?set search_path = pg_catalog/i);
+  assert.match(confirmationMigration, /contribution\.user_id = p_user_id/i);
+  assert.match(confirmationMigration, /checkout\.stripe_checkout_session_id = p_session_id/i);
+  assert.match(confirmationMigration, /revoke all on function public\.homi_list_user_test_checkout_sessions[\s\S]*?from public, anon, authenticated, service_role/i);
+  assert.match(confirmationMigration, /grant execute on function public\.homi_list_user_test_checkout_sessions[\s\S]*?to service_role/i);
+  assert.doesNotMatch(confirmationMigration, /\b(insert into|update public\.|delete from|drop table|truncate)\b/i);
+  assert.match(purchases, /homi_list_user_test_checkout_sessions/);
+  assert.match(purchases, /await requireMember\(auth, params\.householdId\)/);
+  assert.match(purchases, /checkoutSessionMatchesSavedContribution\(session, saved, target\)/);
+  assert.match(purchases, /processVerifiedStripeEvent\(event, serviceDb\)/);
+  assert.match(purchases, /stripe\.checkout\.sessions\.retrieve\(body\.sessionId\)/);
+  assert.match(purchases, /\{CHECKOUT_SESSION_ID\}/);
+  assert.match(ui, /useConfirmPurchaseContribution/);
+  assert.match(ui, /useReconcilePendingPurchaseContributions/);
   assert.doesNotMatch(migration, /\b(drop|truncate)\s+(table|public\.)/i);
   assert.doesNotMatch(migration, /delete from public\.(households|profiles|inventory_items|inventory_events)/i);
   assert.match(apiSpec, /PurchaseContributionInput:[\s\S]*?idempotencyKey/);

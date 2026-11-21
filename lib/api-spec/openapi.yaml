@@ -685,10 +685,11 @@ components:
         duplicate: { type: boolean }
     PendingContributionReconciliation:
       type: object
-      required: [checkedCount, updatedCount]
+      required: [checkedCount, updatedCount, unavailableCount]
       properties:
         checkedCount: { type: integer, minimum: 0, maximum: 20 }
         updatedCount: { type: integer, minimum: 0, maximum: 20 }
+        unavailableCount: { type: integer, minimum: 0, maximum: 20 }
     PurchaseProposal:
       type: object
       required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations, contributions]

@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ExternalLink, History, ReceiptText, ShieldCheck } from 'lucide-react';
 import {
   getListPurchasesQueryKey,
+  useConfirmPurchaseContribution,
   useDecidePurchaseProposal,
   useListPurchases,
+  useReconcilePendingPurchaseContributions,
   useRecordSimulatedPurchase,
   useStartPurchaseContribution,
 } from '@workspace/api-client-react';
@@ -26,6 +28,19 @@ const proposalState: Record<string, string> = {
   recorded_simulated: 'Recorded as simulated',
 };
 
+function clearContributionReturnParams() {
+  const params = new URLSearchParams(window.location.search);
+  params.delete('contribution');
+  params.delete('proposal_id');
+  params.delete('session_id');
+  const query = params.toString();
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+  );
+}
+
 export default function Purchases() {
   usePageMeta('Purchases', 'Review household purchase proposals and simulated purchase history.');
   const { current } = useHousehold();
@@ -34,6 +49,8 @@ export default function Purchases() {
   const householdId = current?.id ?? '';
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const returnAttempt = useRef<string | null>(null);
+  const reconcileAttempt = useRef<string | null>(null);
   const purchases = useListPurchases(householdId, {
     query: {
       enabled: !!householdId,
@@ -81,27 +98,106 @@ export default function Purchases() {
     },
   });
 
+  const confirmContribution = useConfirmPurchaseContribution();
+  const reconcileContributions = useReconcilePendingPurchaseContributions();
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const result = params.get('contribution');
-    if (result === 'success') {
-      toast({
-        title: 'Returned from Stripe Test Mode',
-        description: 'Homi waits for a verified Stripe webhook before changing contribution status.',
-      });
-    } else if (result === 'cancel') {
+    const returnState = params.get('contribution');
+    const proposalId = params.get('proposal_id');
+    const sessionId = params.get('session_id');
+    if (!householdId || !userId) return;
+
+    if (returnState === 'cancel') {
       toast({
         title: 'Test checkout cancelled',
         description: 'No purchase was completed. Contribution status is not changed by the redirect.',
       });
-    } else {
+      clearContributionReturnParams();
       return;
     }
-    params.delete('contribution');
-    params.delete('proposal_id');
-    const query = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  }, [toast]);
+
+    if (returnState === 'success' && sessionId && proposalId) {
+      const attemptKey = `${userId}:${householdId}:${sessionId}`;
+      if (returnAttempt.current === attemptKey) return;
+      returnAttempt.current = attemptKey;
+      confirmContribution.mutate(
+        { householdId, proposalId, data: { sessionId } },
+        {
+          onSuccess: async (result) => {
+            await queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) });
+            toast({
+              title: result.status === 'paid_test'
+                ? 'Paid · Test Mode'
+                : result.status === 'failed_test'
+                  ? 'Test payment failed'
+                  : result.status === 'cancelled_test'
+                    ? 'Test checkout expired'
+                    : 'Payment confirmation pending',
+              description: result.status === 'paid_test'
+                ? 'Stripe confirmed your sandbox contribution. No real money or purchase is involved.'
+                : 'Homi will check the saved test checkout again when you reopen Purchases.',
+            });
+            clearContributionReturnParams();
+          },
+          onError: (error) => {
+            toast({
+              title: 'Could not confirm the test payment yet',
+              description: `${errMsg(error)} Refresh Purchases to retry safely.`,
+              variant: 'destructive',
+            });
+          },
+        },
+      );
+      return;
+    }
+    if (!purchases.data?.testCheckoutReady) return;
+
+    if (returnState === 'success') {
+      toast({
+        title: 'Checking your Test Mode contribution',
+        description: 'Homi will verify saved pending checkouts with Stripe.',
+      });
+      clearContributionReturnParams();
+    }
+
+    const reconcileKey = `${userId}:${householdId}`;
+    if (reconcileAttempt.current === reconcileKey) return;
+    reconcileAttempt.current = reconcileKey;
+    reconcileContributions.mutate(
+      { householdId },
+      {
+        onSuccess: async (result) => {
+          if (result.updatedCount > 0) {
+            await queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) });
+            toast({
+              title: 'Test payment status updated',
+              description: 'Stripe confirmed a saved sandbox checkout. No real money or purchase is involved.',
+            });
+          } else if (result.unavailableCount > 0) {
+            toast({
+              title: 'Some pending test payments could not be checked',
+              description: 'Homi left those contributions unchanged. Reopen Purchases to retry.',
+              variant: 'destructive',
+            });
+          }
+        },
+        onError: (error) => toast({
+          title: 'Could not check pending test payments',
+          description: errMsg(error),
+          variant: 'destructive',
+        }),
+      },
+    );
+  }, [
+    householdId,
+    userId,
+    purchases.data?.testCheckoutReady,
+    confirmContribution.mutate,
+    reconcileContributions.mutate,
+    queryClient,
+    toast,
+  ]);
 
   const isAdmin = current?.role === 'admin';
   return (

@@ -17,4 +17,9 @@ export interface PendingContributionReconciliation {
      * @maximum 20
      */
   updatedCount: number;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  unavailableCount: number;
 }

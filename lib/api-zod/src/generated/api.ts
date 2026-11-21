@@ -756,11 +756,15 @@ export const reconcilePendingPurchaseContributionsResponseCheckedCountMax = 20;
 export const reconcilePendingPurchaseContributionsResponseUpdatedCountMin = 0;
 export const reconcilePendingPurchaseContributionsResponseUpdatedCountMax = 20;
 
+export const reconcilePendingPurchaseContributionsResponseUnavailableCountMin = 0;
+export const reconcilePendingPurchaseContributionsResponseUnavailableCountMax = 20;
+
 
 
 export const ReconcilePendingPurchaseContributionsResponse = zod.object({
   "checkedCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseCheckedCountMin).max(reconcilePendingPurchaseContributionsResponseCheckedCountMax),
-  "updatedCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseUpdatedCountMin).max(reconcilePendingPurchaseContributionsResponseUpdatedCountMax)
+  "updatedCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseUpdatedCountMin).max(reconcilePendingPurchaseContributionsResponseUpdatedCountMax),
+  "unavailableCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseUnavailableCountMin).max(reconcilePendingPurchaseContributionsResponseUnavailableCountMax)
 })
 
 

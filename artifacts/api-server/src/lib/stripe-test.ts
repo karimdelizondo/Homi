@@ -30,6 +30,17 @@ const isLegacyServiceRoleKey = (key: string): boolean => {
 
 export type StripeDatabaseTarget = "homi_development" | "original_homi";
 
+export type SavedTestCheckoutSession = {
+  contribution_id: string;
+  proposal_id: string;
+  household_id: string;
+  user_id: string;
+  amount_cents: number;
+  currency_code: string;
+  contribution_status: "pending_test" | "paid_test" | "failed_test" | "cancelled_test";
+  stripe_checkout_session_id: string;
+};
+
 const isTestCheckoutRuntimeEnabled = () =>
   process.env.NODE_ENV === "development"
   && process.env.HOMI_DEV_TEST_CHECKOUT_ENABLED === "true";
@@ -77,6 +88,66 @@ export function resolveStripeDatabaseTarget(metadataTarget?: string | null): Str
     return metadataTarget;
   }
   throw new HttpError(400, "The Stripe event has an invalid Homi database target.");
+}
+
+export function checkoutSessionMatchesSavedContribution(
+  session: Stripe.Checkout.Session,
+  saved: SavedTestCheckoutSession,
+  target: StripeDatabaseTarget,
+): boolean {
+  const metadata = session.metadata;
+  return session.id === saved.stripe_checkout_session_id
+    && session.id.startsWith("cs_test_")
+    && session.livemode === false
+    && session.mode === "payment"
+    && session.client_reference_id === saved.contribution_id
+    && session.amount_total === Number(saved.amount_cents)
+    && session.currency?.toLowerCase() === saved.currency_code.toLowerCase()
+    && metadata?.homi_contribution_id === saved.contribution_id
+    && metadata?.homi_proposal_id === saved.proposal_id
+    && metadata?.homi_household_id === saved.household_id
+    && metadata?.homi_user_id === saved.user_id
+    && metadata?.homi_database_target === target;
+}
+
+const COMPLETION_EVENT_TYPES = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
+  "checkout.session.expired",
+];
+
+export async function findLatestCheckoutEventsForSessions(
+  stripe: Stripe,
+  sessionIds: Iterable<string>,
+  createdAfter?: number,
+  maxPages = 10,
+): Promise<Map<string, Stripe.Event>> {
+  const unmatched = new Set(sessionIds);
+  const matches = new Map<string, Stripe.Event>();
+  if (!unmatched.size) return matches;
+
+  let startingAfter: string | undefined;
+  for (let pageIndex = 0; pageIndex < maxPages && unmatched.size > 0; pageIndex += 1) {
+    const page = await stripe.events.list({
+      types: COMPLETION_EVENT_TYPES,
+      limit: 100,
+      ...(createdAfter !== undefined
+        ? { created: { gte: Math.max(0, createdAfter - 60) } }
+        : {}),
+      ...(startingAfter ? { starting_after: startingAfter } : {}),
+    });
+    for (const event of page.data) {
+      const object = event.data.object as { id?: unknown };
+      if (typeof object.id === "string" && unmatched.has(object.id)) {
+        matches.set(object.id, event);
+        unmatched.delete(object.id);
+      }
+    }
+    if (!page.has_more || page.data.length === 0) break;
+    startingAfter = page.data[page.data.length - 1]!.id;
+  }
+  return matches;
 }
 
 export function getStripeTestClient(): Stripe {
