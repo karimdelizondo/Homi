@@ -23,6 +23,11 @@ import {
 import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase";
 import { assertExactEqualSplit } from "../lib/expense-splits";
 import {
+  defaultUnitsPerPackage,
+  parseCadPriceCents,
+  validatePurchasePackageTerms,
+} from "../lib/purchase-inventory";
+import {
   createServiceSupabaseClient,
   checkoutSessionMatchesSavedContribution,
   findLatestCheckoutEventsForSessions,
@@ -43,6 +48,17 @@ function parse<T>(
   const result = schema.safeParse(value);
   if (!result.success) throw new HttpError(400, "Invalid request. Check your entries and try again.");
   return result.data as T;
+}
+
+function checkPurchaseInventoryMigration(error: { code?: string; message: string } | null): void {
+  if (error && ["PGRST202", "42883"].includes(error.code ?? "")) {
+    throw new HttpError(
+      503,
+      "Inventory-aware simulated purchases are not active yet. Review and apply migration 016 in the selected Homi Supabase project.",
+      "PURCHASE_INVENTORY_SETUP_REQUIRED",
+    );
+  }
+  checkDb(error);
 }
 
 async function loadPurchases(req: Request, householdId: string) {
@@ -145,6 +161,9 @@ async function loadPurchases(req: Request, householdId: string) {
     currencyCode: row.currency_code,
     estimatedTotalCents: Number(row.estimated_total_cents),
     estimateBasis: row.estimate_basis,
+    packageCount: Number(row.package_count ?? 1),
+    unitsPerPackage: Number(row.units_per_package ?? defaultUnitsPerPackage(row.item_name)),
+    inventoryUnit: row.inventory_unit ?? "units",
     status: row.status,
     createdByName: row.created_by_name,
     createdAt: row.created_at,
@@ -166,6 +185,8 @@ async function loadPurchases(req: Request, householdId: string) {
       retailer: proposal.retailer,
       productUrl: proposal.product_url,
       totalCents: Number(order.total_cents),
+      inventoryUnitsAdded: Number(order.inventory_units_added ?? 0),
+      inventoryUnit: order.inventory_unit ?? null,
       createdAt: order.created_at,
       status: order.status,
       allocations: byProposal.get(order.proposal_id) ?? [],
@@ -192,9 +213,31 @@ router.post("/households/:householdId/purchase-proposals", async (req, res): Pro
   await requireMember(auth, householdId);
 
   const { data: item, error: itemError } = await auth.db.from("inventory_items")
-    .select("id,name").eq("id", body.itemId).eq("household_id", householdId).maybeSingle();
+    .select("id,name,unit").eq("id", body.itemId).eq("household_id", householdId).maybeSingle();
   checkDb(itemError);
   if (!item) throw new HttpError(404, "This inventory item is not available in the household.");
+  const packageCount = body.packageCount ?? 1;
+  const unitsPerPackage = body.unitsPerPackage ?? defaultUnitsPerPackage(item.name);
+  const packageValidationError = validatePurchasePackageTerms({
+    itemName: item.name,
+    totalCents: body.estimatedTotalCents,
+    packageCount,
+    unitsPerPackage,
+  });
+  if (packageValidationError) throw new HttpError(400, packageValidationError);
+  if (body.estimateBasis === "listing_price") {
+    const listedPackagePrice = parseCadPriceCents(body.listedPrice);
+    if (
+      listedPackagePrice === null
+      || body.currencyCode !== "CAD"
+      || listedPackagePrice * packageCount !== body.estimatedTotalCents
+    ) {
+      throw new HttpError(
+        400,
+        "The listed CAD price must match the estimated total for the selected package count.",
+      );
+    }
+  }
 
   let productUrl: URL;
   try {
@@ -220,9 +263,11 @@ router.post("/households/:householdId/purchase-proposals", async (req, res): Pro
     p_currency_code: body.currencyCode ?? null,
     p_estimated_total_cents: body.estimatedTotalCents,
     p_estimate_basis: body.estimateBasis,
+    p_package_count: packageCount,
+    p_units_per_package: unitsPerPackage,
     p_idempotency_key: body.idempotencyKey,
   });
-  checkDb(error);
+  checkPurchaseInventoryMigration(error);
   const proposal = data as any;
   res.status(201).json(CreatePurchaseProposalResponse.parse({
     id: proposal.id,
@@ -235,6 +280,9 @@ router.post("/households/:householdId/purchase-proposals", async (req, res): Pro
     currencyCode: proposal.currency_code,
     estimatedTotalCents: Number(proposal.estimated_total_cents),
     estimateBasis: proposal.estimate_basis,
+    packageCount: Number(proposal.package_count),
+    unitsPerPackage: Number(proposal.units_per_package),
+    inventoryUnit: proposal.inventory_unit,
     status: proposal.status,
     createdByName: proposal.created_by_name,
     createdAt: proposal.created_at,
@@ -267,12 +315,12 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/record-simu
   const body = parse(RecordSimulatedPurchaseBody, req.body);
   const auth = await authenticate(req);
   await requireMember(auth, householdId, true);
-  const { error } = await auth.db.rpc("homi_record_simulated_purchase", {
+  const { error } = await auth.db.rpc("homi_record_simulated_purchase_and_update_inventory", {
     p_household_id: householdId,
     p_proposal_id: proposalId,
     p_idempotency_key: body.idempotencyKey,
   });
-  checkDb(error);
+  checkPurchaseInventoryMigration(error);
   const purchases = await loadPurchases(req, householdId);
   const purchase = purchases.history.find((entry) => entry.proposalId === proposalId);
   if (!purchase) throw new HttpError(404, "Simulated purchase record not found.");

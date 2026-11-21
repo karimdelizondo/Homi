@@ -68,6 +68,27 @@ function parseCadCents(value: string): number | null {
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
 
+function defaultUnitsPerPackage(itemName: string): number {
+  const normalized = itemName.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return normalized.includes("toiletpaper")
+    || normalized.includes("toilettissue")
+    || normalized.includes("bathroomtissue")
+    ? 12
+    : 1;
+}
+
+function hasFixedUnitsPerPackage(itemName: string): boolean {
+  const normalized = itemName.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return normalized.includes("toiletpaper")
+    || normalized.includes("toilettissue")
+    || normalized.includes("bathroomtissue")
+    || normalized.includes("dishsoap");
+}
+
+function formatCadCents(cents: number): string {
+  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
+}
+
 function OfferCard({
   offer,
   index,
@@ -184,7 +205,9 @@ export function ProductOffersDialog({
   const [, setLocation] = useLocation();
   const [postalCode, setPostalCode] = useState("");
   const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
-  const [estimatedCad, setEstimatedCad] = useState("");
+  const [estimatedPackageCad, setEstimatedPackageCad] = useState("");
+  const [packageCount, setPackageCount] = useState("1");
+  const [unitsPerPackage, setUnitsPerPackage] = useState("1");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
   const [debugOpen, setDebugOpen] = useState(false);
   const result = search.data;
@@ -199,13 +222,25 @@ export function ProductOffersDialog({
   const tierOneOffers = offers.filter((offer) => offer.offerTier === "calgary_delivery");
   const tierTwoOffers = offers.filter((offer) => offer.offerTier === "canadian_delivery");
   const excludedOffers = result?.excludedOffers ?? [];
-  const parsedEstimate = parseCadCents(estimatedCad);
+  const parsedPackagePrice = parseCadCents(estimatedPackageCad);
+  const parsedPackageCount = Number(packageCount);
+  const parsedUnitsPerPackage = Number(unitsPerPackage);
+  const validPackageCount = Number.isInteger(parsedPackageCount)
+    && parsedPackageCount >= 1 && parsedPackageCount <= 100;
+  const validUnitsPerPackage = Number.isInteger(parsedUnitsPerPackage)
+    && parsedUnitsPerPackage >= 1 && parsedUnitsPerPackage <= 1000;
+  const estimatedTotalCents = parsedPackagePrice !== null && validPackageCount
+    ? parsedPackagePrice * parsedPackageCount
+    : null;
+  const inventoryUnitsAdded = validPackageCount && validUnitsPerPackage
+    ? parsedPackageCount * parsedUnitsPerPackage
+    : null;
   const listedCadCents =
     proposalOffer?.currencyConfirmed && proposalOffer.currencyCode === "CAD"
       ? parseCadCents(proposalOffer.listedPrice ?? "")
       : null;
   const estimateBasis =
-    listedCadCents !== null && parsedEstimate === listedCadCents
+    listedCadCents !== null && parsedPackagePrice === listedCadCents
       ? "listing_price"
       : "household_estimate";
 
@@ -214,12 +249,22 @@ export function ProductOffersDialog({
     const cents = offer.currencyConfirmed && offer.currencyCode === "CAD"
       ? parseCadCents(offer.listedPrice ?? "")
       : null;
-    setEstimatedCad(cents === null ? "" : (cents / 100).toFixed(2));
+    setEstimatedPackageCad(cents === null ? "" : (cents / 100).toFixed(2));
+    setPackageCount("1");
+    setUnitsPerPackage(String(defaultUnitsPerPackage(item.name)));
     setProposalKey(crypto.randomUUID());
   };
 
   const submitProposal = () => {
-    if (!proposalOffer?.productUrl || parsedEstimate === null) return;
+    if (
+      !proposalOffer?.productUrl
+      || parsedPackagePrice === null
+      || estimatedTotalCents === null
+      || !validUnitsPerPackage
+      || inventoryUnitsAdded === null
+      || estimatedTotalCents > 10_000_000
+      || inventoryUnitsAdded > 100_000
+    ) return;
     createProposal.mutate(
       {
         householdId,
@@ -231,8 +276,10 @@ export function ProductOffersDialog({
           productUrl: proposalOffer.productUrl,
           listedPrice: proposalOffer.listedPrice,
           currencyCode: proposalOffer.currencyCode,
-          estimatedTotalCents: parsedEstimate,
+          estimatedTotalCents,
           estimateBasis,
+          packageCount: parsedPackageCount,
+          unitsPerPackage: parsedUnitsPerPackage,
           idempotencyKey: proposalKey,
         },
       },
@@ -470,36 +517,98 @@ export function ProductOffersDialog({
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={() => setProposalOffer(null)}>Cancel</Button>
             </div>
-            <label className="mt-4 block max-w-xs space-y-1 text-sm font-medium" htmlFor="input-proposal-estimate">
-              <span>Estimated household total (CAD)</span>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-sm font-medium" htmlFor="input-proposal-package-count">
+                <span>Packages to buy</span>
+                <Input
+                  id="input-proposal-package-count"
+                  data-testid="input-proposal-package-count"
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={packageCount}
+                  onChange={(event) => {
+                    setPackageCount(event.target.value);
+                    setProposalKey(crypto.randomUUID());
+                  }}
+                  aria-invalid={!validPackageCount}
+                />
+              </label>
+              <label className="block space-y-1 text-sm font-medium" htmlFor="input-proposal-units-per-package">
+                <span>Inventory {item.unit} per package</span>
+                <Input
+                  id="input-proposal-units-per-package"
+                  data-testid="input-proposal-units-per-package"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  step={1}
+                  value={unitsPerPackage}
+                  disabled={hasFixedUnitsPerPackage(item.name)}
+                  onChange={(event) => {
+                    setUnitsPerPackage(event.target.value);
+                    setProposalKey(crypto.randomUUID());
+                  }}
+                  aria-invalid={!validUnitsPerPackage}
+                />
+              </label>
+            </div>
+            <label className="mt-3 block max-w-xs space-y-1 text-sm font-medium" htmlFor="input-proposal-estimate">
+              <span>Estimated price per package (CAD)</span>
               <Input
                 id="input-proposal-estimate"
                 data-testid="input-proposal-estimate"
                 inputMode="decimal"
                 placeholder="e.g. 8.99"
-                value={estimatedCad}
+                value={estimatedPackageCad}
                 onChange={(event) => {
-                  setEstimatedCad(event.target.value);
+                  setEstimatedPackageCad(event.target.value);
                   setProposalKey(crypto.randomUUID());
                 }}
-                aria-invalid={estimatedCad !== "" && parsedEstimate === null}
+                aria-invalid={estimatedPackageCad !== "" && parsedPackagePrice === null}
               />
             </label>
+            <p className="mt-2 text-sm">
+              Estimated household total: <strong>{estimatedTotalCents === null ? "—" : formatCadCents(estimatedTotalCents)}</strong>
+            </p>
+            <p className="mt-1 text-sm">
+              Simulated inventory increase: <strong>{inventoryUnitsAdded === null ? "—" : `+${inventoryUnitsAdded} ${item.unit}`}</strong>
+            </p>
             <p className="mt-2 text-xs text-muted-foreground">
               {estimateBasis === "listing_price"
-                ? "Prefilled from a provider listing explicitly marked CAD; local price, tax, delivery, and stock are unverified."
-                : "Enter a household estimate in CAD. The provider price or currency is not being treated as a CAD quote."}
-              {" "}Admin approval and simulated-only purchase recording still apply.
+                ? "Price per package is prefilled from a provider listing marked CAD; final price, tax, delivery, and stock remain unverified."
+                : "Enter a household-estimated price per package in CAD; the provider price is not treated as a CAD quote."}
+              {" "}The total scales with package count. Inventory changes only when an admin records the simulated purchase; Stripe Test Mode payments alone never change stock.
             </p>
-            {estimatedCad !== "" && parsedEstimate === null && (
+            {estimatedPackageCad !== "" && parsedPackagePrice === null && (
               <p role="alert" className="mt-2 text-xs text-destructive">
-                Enter a positive CAD amount with at most two decimal places.
+                Enter a positive per-package CAD amount with at most two decimal places.
+              </p>
+            )}
+            {validPackageCount && validUnitsPerPackage && inventoryUnitsAdded > 100000 && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                The selected packages exceed the inventory limit.
+              </p>
+            )}
+            {validPackageCount && estimatedTotalCents !== null && estimatedTotalCents > 10_000_000 && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                The household total exceeds the proposal limit.
               </p>
             )}
             <Button
               type="button"
               className="mt-4 rounded-full"
-              disabled={createProposal.isPending || parsedEstimate === null}
+              disabled={
+                createProposal.isPending
+                || parsedPackagePrice === null
+                || !validPackageCount
+                || !validUnitsPerPackage
+                || estimatedTotalCents === null
+                || estimatedTotalCents > 10_000_000
+                || inventoryUnitsAdded === null
+                || inventoryUnitsAdded > 100_000
+              }
               onClick={submitProposal}
               data-testid="button-submit-purchase-proposal"
             >

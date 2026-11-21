@@ -60,7 +60,7 @@ export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[]
   );
 }
 
-const EVENT_LABEL: Record<string, string> = { consume: 'used', consumed: 'used', create: 'added', created: 'added', update: 'adjusted', updated: 'adjusted', delete: 'removed', deleted: 'removed', restock: 'restocked' };
+const EVENT_LABEL: Record<string, string> = { consume: 'used', consumed: 'used', create: 'added', created: 'added', update: 'adjusted', updated: 'adjusted', delete: 'removed', deleted: 'removed', restock: 'restocked', purchased: 'restocked through a simulated purchase' };
 
 export function ActivityList({ events }: { events: InventoryEvent[] }) {
   return (

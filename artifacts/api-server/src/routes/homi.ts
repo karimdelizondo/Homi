@@ -435,11 +435,12 @@ router.get("/households/:householdId/activity", async (req, res): Promise<void> 
   const auth = await authenticate(req);
   await requireMember(auth, householdId);
   const { data, error } = await auth.db.from("inventory_events")
-    .select("id,item_name,actor_name,event_type,delta,unit,created_at")
+    .select("id,item_name,actor_name,event_type,delta,unit,created_at,result_snapshot")
     .eq("household_id", householdId).order("created_at", { ascending: false }).limit(100);
   checkDb(error);
   res.json(ListActivityResponse.parse((data ?? []).map(r => ({
-    id: r.id, itemName: r.item_name, actorName: r.actor_name, eventType: r.event_type,
+    id: r.id, itemName: r.item_name, actorName: r.actor_name,
+    eventType: r.result_snapshot?.source === "simulated_purchase" ? "purchased" : r.event_type,
     delta: Number(r.delta), unit: r.unit, createdAt: r.created_at,
   }))));
 });

@@ -692,7 +692,7 @@ components:
         unavailableCount: { type: integer, minimum: 0, maximum: 20 }
     PurchaseProposal:
       type: object
-      required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations, contributions]
+      required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, packageCount, unitsPerPackage, inventoryUnit, status, createdByName, createdAt, decisionAt, decisionByName, allocations, contributions]
       properties:
         id: { type: string, format: uuid }
         householdId: { type: string, format: uuid }
@@ -704,6 +704,9 @@ components:
         currencyCode: { type: ["string", "null"], enum: [CAD, USD, EUR, GBP, null] }
         estimatedTotalCents: { type: integer, minimum: 1 }
         estimateBasis: { type: string, enum: [listing_price, household_estimate] }
+        packageCount: { type: integer, minimum: 1, maximum: 100 }
+        unitsPerPackage: { type: integer, minimum: 1, maximum: 1000 }
+        inventoryUnit: { type: string, minLength: 1, maxLength: 24 }
         status: { type: string, enum: [awaiting_approval, approved, rejected, recorded_simulated] }
         createdByName: { type: string }
         createdAt: { type: string, format: date-time }
@@ -717,7 +720,7 @@ components:
           items: { $ref: "#/components/schemas/PurchaseContribution" }
     SimulatedPurchase:
       type: object
-      required: [id, proposalId, receiptCode, itemName, productTitle, retailer, productUrl, totalCents, createdAt, status, allocations]
+      required: [id, proposalId, receiptCode, itemName, productTitle, retailer, productUrl, totalCents, inventoryUnitsAdded, inventoryUnit, createdAt, status, allocations]
       properties:
         id: { type: string, format: uuid }
         proposalId: { type: string, format: uuid }
@@ -727,6 +730,8 @@ components:
         retailer: { type: string }
         productUrl: { type: string, format: uri }
         totalCents: { type: integer, minimum: 1 }
+        inventoryUnitsAdded: { type: integer, minimum: 0 }
+        inventoryUnit: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
         status: { type: string, enum: [simulated] }
         allocations:
@@ -759,6 +764,8 @@ components:
         currencyCode: { type: ["string", "null"], enum: [CAD, USD, EUR, GBP, null] }
         estimatedTotalCents: { type: integer, minimum: 1, maximum: 10000000 }
         estimateBasis: { type: string, enum: [listing_price, household_estimate] }
+        packageCount: { type: integer, minimum: 1, maximum: 100, default: 1 }
+        unitsPerPackage: { type: integer, minimum: 1, maximum: 1000 }
         idempotencyKey: { type: string, format: uuid }
     PurchaseDecisionInput:
       type: object
