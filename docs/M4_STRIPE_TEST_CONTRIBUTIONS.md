@@ -348,8 +348,10 @@ flow.
 - `supabase/migrations/015_m4_checkout_confirmation.sql` adds a read-only,
   membership-checked lookup RPC for private session IDs. It grants execution
   only to `service_role`; ordinary authenticated and anonymous roles are
-  explicitly denied. It does not update or delete existing data. It has **not**
-  been applied to Original Homi.
+  explicitly denied. It does not update or delete existing data. The user
+  supplied post-install results with all four checks true. The CSV does not
+  identify the Supabase project, so its target has not been independently
+  confirmed from that export.
 - Local verification passed: 13 Stripe tests, 46 existing API tests,
   API-server and Homi typechecks, and generated API-schema typechecks. Both
   workflows restarted successfully; `/api/healthz` returned `{"status":"ok"}`.
