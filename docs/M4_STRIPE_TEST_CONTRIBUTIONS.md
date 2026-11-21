@@ -301,6 +301,33 @@ flow.
   contribution has already been updated and duplicate handling verified. Do not
   mark the integration complete until Stripe-originated delivery is confirmed.
 
+## Original Homi session recovery — 2026-11-21
+
+- With the app unpublished and Private Preview left enabled, the server-side
+  Test Mode Stripe client retrieved Checkout Session
+  `cs_test_a0QIWjD0kUsOswW6Tn89qlbMcPIjZ3I27g7DBZb6gjDkWqcP24OT8sSuf0`.
+  Stripe returned `payment_status=paid`, `status=complete`, `livemode=false`,
+  CAD 999 cents, and `mode=payment`. Its metadata targeted `original_homi`;
+  `client_reference_id` matched contribution
+  `5e69adfb-92a5-4020-9da3-967503160e77`.
+- Stripe also returned the matching genuine Test Mode
+  `checkout.session.completed` event
+  `evt_1UeKYsFmkdHCmbdT3FEP6ka7`. Homi's existing payment-completion function
+  passed it to the Original Homi RPC, which validated the saved session,
+  contribution/proposal/household/member identifiers, CAD amount, and saved
+  allocation before returning `duplicate=false, status=paid_test`.
+- Reprocessing that same Stripe event returned
+  `duplicate=true, status=paid_test`, confirming event idempotency and that the
+  contribution remains paid in Test Mode. No additional Checkout Session or
+  payment was created. The app's Purchases UI maps this status to
+  “Paid · Test Mode.”
+- This was a server-side Stripe API retrieval followed by the existing
+  idempotent completion logic; it was **not** a Stripe-originated HTTP webhook
+  delivery. Private Preview stayed enabled and the app was not published. The
+  reported 307 ReplShield redirect therefore remains unresolved, and a
+  signed-in visual refresh of the Purchases page is still needed to confirm the
+  rendered status. No real charge, retailer order, or transfer occurred.
+
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)
 - [Stripe testing](https://docs.stripe.com/testing)
