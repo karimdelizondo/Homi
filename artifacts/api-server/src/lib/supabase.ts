@@ -99,6 +99,7 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "Inventory package quantity does not match this household item.",
       "The estimated total must divide evenly across the selected packages.",
       "The listed CAD price must match the estimated total for the selected package count.",
+      "The inventory item name or unit changed after this proposal. Create a new proposal before recording it.",
       "This inventory item is no longer available. Recreate it before proposing a purchase.",
       "This inventory item is no longer available. Recreate it before recording the purchase.",
       "This purchase would exceed the maximum inventory quantity.",

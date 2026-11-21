@@ -41,6 +41,9 @@ The database function:
 - requires a household administrator;
 - locks the proposal and inventory row;
 - confirms the proposal is approved and the inventory item still exists;
+- refuses to apply an old proposal if the item's name or unit changed after it
+  was proposed, so the added quantity cannot be applied to a different item or
+  unit;
 - increments quantity, clears a manual low-stock flag only if quantity is now
   above the threshold, and writes the activity snapshot atomically;
 - relies on the proposal's unique mock-order record so retries return the same

@@ -1,4 +1,4 @@
--- DEVELOPMENT/ORIGINAL HOMI migration.
+-- Original Homi migration (project ref xutfsypqpznqqclccnot).
 -- Simulated purchase recording atomically adds the saved package quantity to
 -- household inventory. Stripe Test Mode contributions alone never change stock.
 -- No household, profile, purchase, contribution, or inventory rows are deleted.
@@ -298,6 +298,10 @@ begin
   if not found then
     raise exception 'This inventory item is no longer available. Recreate it before recording the purchase.' using errcode = '22023';
   end if;
+  if v_item.name is distinct from v_proposal.item_name
+    or v_item.unit is distinct from v_proposal.inventory_unit then
+    raise exception 'The inventory item name or unit changed after this proposal. Create a new proposal before recording it.' using errcode = '22023';
+  end if;
 
   v_inventory_delta := v_proposal.package_count * v_proposal.units_per_package;
   if v_inventory_delta < 1 or v_item.quantity + v_inventory_delta > 100000 then
@@ -322,7 +326,7 @@ begin
   ) values (
     p_proposal_id, p_household_id, auth.uid(), v_receipt_code,
     v_proposal.estimated_total_cents, 'simulated', p_idempotency_key,
-    v_inventory_delta, v_item.unit
+     v_inventory_delta, v_proposal.inventory_unit
   )
   returning * into v_order;
 
@@ -341,7 +345,7 @@ begin
       'package_count', v_proposal.package_count,
       'units_per_package', v_proposal.units_per_package,
       'inventory_units_added', v_inventory_delta,
-      'inventory_unit', v_item.unit,
+       'inventory_unit', v_proposal.inventory_unit,
       'inventory_item', to_jsonb(v_item)
     )
   );

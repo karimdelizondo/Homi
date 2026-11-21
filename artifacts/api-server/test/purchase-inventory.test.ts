@@ -88,6 +88,7 @@ test("migration applies stock changes atomically and prevents duplicate incremen
   assert.match(migration, /where proposal_id = p_proposal_id/i);
   assert.match(migration, /v_inventory_delta := v_proposal\.package_count \* v_proposal\.units_per_package/i);
   assert.match(migration, /where id = v_proposal\.item_id and household_id = p_household_id\s+for update/i);
+  assert.match(migration, /v_item\.name is distinct from v_proposal\.item_name[\s\S]*?v_item\.unit is distinct from v_proposal\.inventory_unit/i);
   assert.match(migration, /update public\.inventory_items[\s\S]*?quantity = quantity \+ v_inventory_delta/i);
   assert.match(migration, /homi_private\.log_event\([\s\S]*?'simulated_purchase'/i);
   assert.match(migration, /grant execute on function public\.homi_record_simulated_purchase_and_update_inventory/i);
