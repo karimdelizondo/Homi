@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import { ExternalLink, History, ReceiptText, ShieldCheck } from 'lucide-react';
 import {
   getListPurchasesQueryKey,
+  getListInventoryQueryKey,
+  getGetSummaryQueryKey,
+  getListActivityQueryKey,
   useConfirmPurchaseContribution,
   useDecidePurchaseProposal,
   useListPurchases,
@@ -70,9 +73,19 @@ export default function Purchases() {
   });
   const record = useRecordSimulatedPurchase({
     mutation: {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) });
-        toast({ title: 'Simulated purchase recorded', description: 'No retailer order, payment, or inventory change occurred.' });
+      onSuccess: async (result) => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) }),
+          queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey(householdId) }),
+          queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey(householdId) }),
+          queryClient.invalidateQueries({ queryKey: getListActivityQueryKey(householdId) }),
+        ]);
+        toast({
+          title: 'Simulated purchase recorded',
+          description: result.inventoryUnitsAdded > 0 && result.inventoryUnit
+            ? `Inventory adjustment recorded once: +${result.inventoryUnitsAdded} ${result.inventoryUnit}. No retailer order or real payment was made.`
+            : 'The simulated purchase was recorded, but no inventory adjustment was saved.',
+        });
       },
       onError: (error) => toast({ title: 'Could not record simulation', description: errMsg(error), variant: 'destructive' }),
     },
@@ -206,9 +219,10 @@ export default function Purchases() {
       <div className="mb-7 flex items-start gap-3 rounded-2xl border border-border bg-secondary/50 p-4 text-sm">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
         <p>
-          Homi records proposals and simulations. Optional Stripe contributions are Test Mode demonstrations only:
-          they do not fund a purchase, transfer money, place a retailer order, or update inventory. Calgary stock
-          and local checkout prices remain unverified.
+          Homi records proposals and simulated purchases. When an admin records a simulation, Homi adds the
+          proposal’s saved package quantity to household inventory once. Stripe Test Mode contributions remain
+          demonstrations only: they do not fund a purchase, transfer money, place a retailer order, or change
+          inventory by themselves. Calgary stock and local checkout prices remain unverified.
         </p>
       </div>
       {purchases.data && !purchases.data.contributionsEnabled && (
@@ -264,6 +278,11 @@ export default function Purchases() {
                           <p className="mt-1 text-xs text-muted-foreground">Confirm current price and Calgary availability with the retailer.</p>
                         </div>
                       </div>
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        {proposal.packageCount} {proposal.packageCount === 1 ? 'package' : 'packages'} ·
+                        {' '}adds {proposal.packageCount * proposal.unitsPerPackage} {proposal.inventoryUnit}
+                        {' '}when an admin records the simulated purchase.
+                      </p>
 
                       {proposal.allocations.length > 0 && (
                         <div className="mt-4 rounded-2xl border border-border p-3">
@@ -394,6 +413,15 @@ export default function Purchases() {
                         <div>
                           <p className="flex items-center gap-2 font-medium"><ReceiptText className="h-4 w-4 text-accent" aria-hidden="true" />{entry.itemName} · {entry.retailer}</p>
                           <p className="mt-1 text-sm">{entry.productTitle}</p>
+                          {entry.inventoryUnitsAdded > 0 && entry.inventoryUnit ? (
+                            <p className="mt-1 text-sm font-medium text-accent">
+                              Inventory updated once: +{entry.inventoryUnitsAdded} {entry.inventoryUnit}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              This older simulated record has no saved inventory adjustment.
+                            </p>
+                          )}
                           <p className="mt-1 font-mono text-xs text-muted-foreground">{entry.receiptCode} · {new Date(entry.createdAt).toLocaleString()}</p>
                         </div>
                         <span className="font-mono text-lg font-semibold">{cad(entry.totalCents)}</span>

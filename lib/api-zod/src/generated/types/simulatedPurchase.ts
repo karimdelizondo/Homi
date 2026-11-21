@@ -18,6 +18,10 @@ export interface SimulatedPurchase {
   productUrl: string;
   /** @minimum 1 */
   totalCents: number;
+  /** @minimum 0 */
+  inventoryUnitsAdded: number;
+  /** @nullable */
+  inventoryUnit: string | null;
   createdAt: Date;
   status: SimulatedPurchaseStatus;
   allocations: PurchaseAllocation[];

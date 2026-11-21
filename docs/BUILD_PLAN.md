@@ -50,7 +50,7 @@ Implementation note: frontend/API and migration have been authored. The owner su
 - [x] Owner manually verified proposal creation, administrator approval, four-roommate CAD splits, simulated history, and no real transactions.
 - [ ] Verify application-level access restrictions, proposal/decision/order retry behavior, outsider reads, and unchanged inventory in `docs/M3_PURCHASING_IMPLEMENTATION.md`.
 - [x] Offline API-server suite: 16 tests passed on 2026-11-16; authenticated security and idempotency checks are not covered by that result.
-- [ ] Add delivery confirmation and order-item lifecycle, if still needed for the course demo; simulated history does not claim delivery or change inventory.
+- [ ] Add delivery confirmation and order-item lifecycle, if still needed for the course demo; recording a simulation updates stock from its saved package quantity but does not claim retailer delivery.
 - [ ] Show previous purchases and `Buy Again` creating a fresh proposal.
 - [ ] Audit which actions were AI suggestions vs validated backend actions.
 

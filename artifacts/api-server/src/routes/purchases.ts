@@ -23,6 +23,7 @@ import {
 import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase";
 import { assertExactEqualSplit } from "../lib/expense-splits";
 import {
+  calculatePackageTotalCents,
   defaultUnitsPerPackage,
   parseCadPriceCents,
   validatePurchasePackageTerms,
@@ -230,7 +231,7 @@ router.post("/households/:householdId/purchase-proposals", async (req, res): Pro
     if (
       listedPackagePrice === null
       || body.currencyCode !== "CAD"
-      || listedPackagePrice * packageCount !== body.estimatedTotalCents
+      || calculatePackageTotalCents(listedPackagePrice, packageCount) !== body.estimatedTotalCents
     ) {
       throw new HttpError(
         400,

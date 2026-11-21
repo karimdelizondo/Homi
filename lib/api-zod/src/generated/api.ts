@@ -477,10 +477,18 @@ export const ListPurchasesParams = zod.object({
 })
 
 
+export const listPurchasesResponseProposalsItemPackageCountMax = 100;
+
+export const listPurchasesResponseProposalsItemUnitsPerPackageMax = 1000;
+
+export const listPurchasesResponseProposalsItemInventoryUnitMax = 24;
+
 export const listPurchasesResponseProposalsItemAllocationsItemAmountCentsMin = 0;
 
 export const listPurchasesResponseProposalsItemContributionsItemAmountCentsMin = 0;
 
+
+export const listPurchasesResponseHistoryItemInventoryUnitsAddedMin = 0;
 
 export const listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin = 0;
 
@@ -498,6 +506,9 @@ export const ListPurchasesResponse = zod.object({
   "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
   "estimatedTotalCents": zod.number().int().min(1),
   "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "packageCount": zod.number().int().min(1).max(listPurchasesResponseProposalsItemPackageCountMax),
+  "unitsPerPackage": zod.number().int().min(1).max(listPurchasesResponseProposalsItemUnitsPerPackageMax),
+  "inventoryUnit": zod.string().min(1).max(listPurchasesResponseProposalsItemInventoryUnitMax),
   "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date(),
@@ -529,6 +540,8 @@ export const ListPurchasesResponse = zod.object({
   "retailer": zod.string(),
   "productUrl": zod.string().url(),
   "totalCents": zod.number().int().min(1),
+  "inventoryUnitsAdded": zod.number().int().min(listPurchasesResponseHistoryItemInventoryUnitsAddedMin),
+  "inventoryUnit": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "status": zod.enum(['simulated']),
   "allocations": zod.array(zod.object({
@@ -558,6 +571,11 @@ export const createPurchaseProposalBodyListedPriceMax = 40;
 
 export const createPurchaseProposalBodyEstimatedTotalCentsMax = 10000000;
 
+export const createPurchaseProposalBodyPackageCountDefault = 1;
+export const createPurchaseProposalBodyPackageCountMax = 100;
+
+export const createPurchaseProposalBodyUnitsPerPackageMax = 1000;
+
 
 
 export const CreatePurchaseProposalBody = zod.object({
@@ -570,9 +588,17 @@ export const CreatePurchaseProposalBody = zod.object({
   "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullish(),
   "estimatedTotalCents": zod.number().int().min(1).max(createPurchaseProposalBodyEstimatedTotalCentsMax),
   "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "packageCount": zod.number().int().min(1).max(createPurchaseProposalBodyPackageCountMax).default(createPurchaseProposalBodyPackageCountDefault),
+  "unitsPerPackage": zod.number().int().min(1).max(createPurchaseProposalBodyUnitsPerPackageMax).optional(),
   "idempotencyKey": zod.string().uuid()
 })
 
+
+export const createPurchaseProposalResponsePackageCountMax = 100;
+
+export const createPurchaseProposalResponseUnitsPerPackageMax = 1000;
+
+export const createPurchaseProposalResponseInventoryUnitMax = 24;
 
 export const createPurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
 
@@ -591,6 +617,9 @@ export const CreatePurchaseProposalResponse = zod.object({
   "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
   "estimatedTotalCents": zod.number().int().min(1),
   "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "packageCount": zod.number().int().min(1).max(createPurchaseProposalResponsePackageCountMax),
+  "unitsPerPackage": zod.number().int().min(1).max(createPurchaseProposalResponseUnitsPerPackageMax),
+  "inventoryUnit": zod.string().min(1).max(createPurchaseProposalResponseInventoryUnitMax),
   "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date(),
@@ -625,6 +654,12 @@ export const DecidePurchaseProposalBody = zod.object({
 })
 
 
+export const decidePurchaseProposalResponsePackageCountMax = 100;
+
+export const decidePurchaseProposalResponseUnitsPerPackageMax = 1000;
+
+export const decidePurchaseProposalResponseInventoryUnitMax = 24;
+
 export const decidePurchaseProposalResponseAllocationsItemAmountCentsMin = 0;
 
 export const decidePurchaseProposalResponseContributionsItemAmountCentsMin = 0;
@@ -642,6 +677,9 @@ export const DecidePurchaseProposalResponse = zod.object({
   "currencyCode": zod.union([zod.literal('CAD'),zod.literal('USD'),zod.literal('EUR'),zod.literal('GBP'),zod.literal(null)]).nullable(),
   "estimatedTotalCents": zod.number().int().min(1),
   "estimateBasis": zod.enum(['listing_price', 'household_estimate']),
+  "packageCount": zod.number().int().min(1).max(decidePurchaseProposalResponsePackageCountMax),
+  "unitsPerPackage": zod.number().int().min(1).max(decidePurchaseProposalResponseUnitsPerPackageMax),
+  "inventoryUnit": zod.string().min(1).max(decidePurchaseProposalResponseInventoryUnitMax),
   "status": zod.enum(['awaiting_approval', 'approved', 'rejected', 'recorded_simulated']),
   "createdByName": zod.string(),
   "createdAt": zod.coerce.date(),
@@ -676,6 +714,8 @@ export const RecordSimulatedPurchaseBody = zod.object({
 })
 
 
+export const recordSimulatedPurchaseResponseInventoryUnitsAddedMin = 0;
+
 export const recordSimulatedPurchaseResponseAllocationsItemAmountCentsMin = 0;
 
 
@@ -689,6 +729,8 @@ export const RecordSimulatedPurchaseResponse = zod.object({
   "retailer": zod.string(),
   "productUrl": zod.string().url(),
   "totalCents": zod.number().int().min(1),
+  "inventoryUnitsAdded": zod.number().int().min(recordSimulatedPurchaseResponseInventoryUnitsAddedMin),
+  "inventoryUnit": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "status": zod.enum(['simulated']),
   "allocations": zod.array(zod.object({

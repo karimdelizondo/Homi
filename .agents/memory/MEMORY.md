@@ -2,3 +2,4 @@
 - [Permanent edit conflicts](permanent-edit-conflicts.md) — stale versions must not masquerade as retryable database serialization failures.
 - [Replit ingress rate limits](replit-ingress-rate-limits.md) — trust exactly one Replit proxy hop so Express can safely use forwarded client IPs.
 - [Stripe delivery verification](stripe-delivery-verification.md) — local signed replays cannot establish Stripe reachability or the endpoint secret pairing.
+- [Simulated purchase inventory updates](simulated-purchase-inventory.md) — stock increases only when an admin records a simulation, never from Test Mode contributions alone.

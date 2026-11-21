@@ -25,6 +25,21 @@ export interface PurchaseProposal {
   /** @minimum 1 */
   estimatedTotalCents: number;
   estimateBasis: PurchaseProposalEstimateBasis;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  packageCount: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage: number;
+  /**
+     * @minLength 1
+     * @maxLength 24
+     */
+  inventoryUnit: string;
   status: PurchaseProposalStatus;
   createdByName: string;
   createdAt: Date;

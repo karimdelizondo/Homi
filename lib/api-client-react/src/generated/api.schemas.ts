@@ -580,6 +580,21 @@ export interface PurchaseProposal {
   /** @minimum 1 */
   estimatedTotalCents: number;
   estimateBasis: PurchaseProposalEstimateBasis;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  packageCount: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage: number;
+  /**
+     * @minLength 1
+     * @maxLength 24
+     */
+  inventoryUnit: string;
   status: PurchaseProposalStatus;
   createdByName: string;
   createdAt: string;
@@ -608,6 +623,10 @@ export interface SimulatedPurchase {
   productUrl: string;
   /** @minimum 1 */
   totalCents: number;
+  /** @minimum 0 */
+  inventoryUnitsAdded: number;
+  /** @nullable */
+  inventoryUnit: string | null;
   createdAt: string;
   status: SimulatedPurchaseStatus;
   allocations: PurchaseAllocation[];
@@ -673,6 +692,16 @@ export interface PurchaseProposalInput {
      */
   estimatedTotalCents: number;
   estimateBasis: PurchaseProposalInputEstimateBasis;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  packageCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage?: number;
   idempotencyKey: string;
 }
 

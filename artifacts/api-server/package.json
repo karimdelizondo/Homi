@@ -9,7 +9,8 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:serpapi": "node --test test/*.test.mjs",
-    "test:stripe": "tsx --test test/stripe-test.test.ts"
+    "test:stripe": "tsx --test test/stripe-test.test.ts",
+    "test:purchase-inventory": "tsx --test test/purchase-inventory.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

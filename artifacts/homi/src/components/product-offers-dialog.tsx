@@ -586,7 +586,7 @@ export function ProductOffersDialog({
                 Enter a positive per-package CAD amount with at most two decimal places.
               </p>
             )}
-            {validPackageCount && validUnitsPerPackage && inventoryUnitsAdded > 100000 && (
+            {inventoryUnitsAdded !== null && inventoryUnitsAdded > 100000 && (
               <p role="alert" className="mt-2 text-xs text-destructive">
                 The selected packages exceed the inventory limit.
               </p>

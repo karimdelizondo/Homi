@@ -46,7 +46,7 @@ export default function Dashboard() {
             : <ActivityList events={act.data.slice(0, 6)} />}
         </div>
       </section>
-      <p className="mt-10 rounded-2xl border border-dashed border-border bg-secondary/35 px-4 py-3 text-xs leading-relaxed text-muted-foreground">AI can explain stock patterns and suggest replenishment. Household proposals and exact CAD estimate splits are available under Purchases; recording a simulated purchase does not place an order, collect payment, or change inventory.</p>
+      <p className="mt-10 rounded-2xl border border-dashed border-border bg-secondary/35 px-4 py-3 text-xs leading-relaxed text-muted-foreground">AI can explain stock patterns and suggest replenishment. Household proposals and exact CAD estimate splits are available under Purchases; recording a simulated purchase updates stock using its saved package quantity, but does not place an order or collect payment.</p>
     </>
   );
 }

@@ -40,5 +40,15 @@ export interface PurchaseProposalInput {
      */
   estimatedTotalCents: number;
   estimateBasis: PurchaseProposalInputEstimateBasis;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  packageCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage?: number;
   idempotencyKey: string;
 }

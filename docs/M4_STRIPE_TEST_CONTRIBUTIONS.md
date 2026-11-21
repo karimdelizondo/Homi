@@ -9,9 +9,11 @@ status. The authenticated success-return and Purchases-reopen flows also retriev
 the Checkout Session and its genuine Stripe event server-side; the browser
 redirect alone never marks a contribution paid.
 
-This does not pool or transfer funds, place a retailer order, change inventory,
-or enable live Stripe, Crossmint, or any other real payment flow. The application
-continues to keep its existing simulated-purchase workflow.
+Stripe Test Mode contributions do not pool or transfer funds, place a retailer
+order, change inventory, or enable live Stripe, Crossmint, or any other real
+payment flow. Separately, the simulated-purchase action can now apply its saved
+package quantity to inventory in the app's simulation; see
+`docs/M3_SIMULATED_PURCHASE_INVENTORY.md`.
 
 **The implementation is prepared and the user reports that migration 014 was
 applied.** The attached Supabase export shows all 12 post-install assertions

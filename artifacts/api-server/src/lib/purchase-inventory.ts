@@ -25,6 +25,18 @@ export function parseCadPriceCents(value: string | null | undefined): number | n
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
 
+export function calculatePackageTotalCents(pricePerPackageCents: number, packageCount: number): number | null {
+  if (
+    !Number.isSafeInteger(pricePerPackageCents)
+    || pricePerPackageCents < 1
+    || !Number.isInteger(packageCount)
+    || packageCount < 1
+    || packageCount > MAX_PACKAGES_PER_PROPOSAL
+  ) return null;
+  const total = pricePerPackageCents * packageCount;
+  return Number.isSafeInteger(total) && total <= 10000000 ? total : null;
+}
+
 export function validatePurchasePackageTerms(input: {
   itemName: string;
   totalCents: number;

@@ -99,6 +99,8 @@ declare
   v_inventory_unit text;
   v_normalized_item_name text;
   v_expected_units integer;
+  v_listed_price_text text;
+  v_listed_price_cents numeric;
 begin
   perform homi_private.require_member(p_household_id);
 
@@ -123,6 +125,19 @@ begin
     or (p_listed_price is not null and length(p_listed_price) > 40)
     or (p_currency_code is not null and p_currency_code not in ('CAD','USD','EUR','GBP')) then
     raise exception 'Invalid purchase proposal details.' using errcode = '22023';
+  end if;
+  if p_estimate_basis = 'listing_price' then
+    v_listed_price_text := regexp_replace(p_listed_price, '[$,[:space:]]', '', 'g');
+    if p_currency_code is distinct from 'CAD'
+      or p_listed_price is null
+      or v_listed_price_text !~ '^[0-9]+(\.[0-9]{1,2})?$' then
+      raise exception 'Invalid purchase proposal details.' using errcode = '22023';
+    end if;
+    v_listed_price_cents := round(v_listed_price_text::numeric * 100);
+    if v_listed_price_cents not between 1 and 10000000
+      or v_listed_price_cents * p_package_count <> p_estimated_total_cents then
+      raise exception 'The listed CAD price must match the estimated total for the selected package count.' using errcode = '22023';
+    end if;
   end if;
 
   select name, unit into v_item_name, v_inventory_unit
@@ -166,7 +181,8 @@ begin
       or v_existing.estimated_total_cents <> p_estimated_total_cents
       or v_existing.estimate_basis <> p_estimate_basis
       or v_existing.package_count <> p_package_count
-      or v_existing.units_per_package <> p_units_per_package then
+      or v_existing.units_per_package <> p_units_per_package
+      or v_existing.inventory_unit <> v_inventory_unit then
       raise exception 'This request key was already used for a different action.' using errcode = '22023';
     end if;
     return to_jsonb(v_existing);
