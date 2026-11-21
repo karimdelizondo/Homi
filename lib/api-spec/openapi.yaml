@@ -352,6 +352,40 @@ paths:
           description: The proposal or allocation is no longer eligible for test checkout
         "503":
           description: Test-mode Stripe or the development migration is not configured
+  /households/{householdId}/purchase-proposals/{proposalId}/contribution-checkout/confirm:
+    post:
+      operationId: confirmPurchaseContribution
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutSessionConfirmationInput" }
+      responses:
+        "200":
+          description: Server-verified status for the signed-in buyer's saved Checkout Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutConfirmation" }
+        "404":
+          description: The session is not saved for this buyer and household
+        "503":
+          description: Stripe or the checkout confirmation migration is unavailable
+  /households/{householdId}/purchase-contributions/reconcile:
+    post:
+      operationId: reconcilePendingPurchaseContributions
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Status reconciliation for the signed-in buyer's pending Test Mode contributions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PendingContributionReconciliation" }
+        "503":
+          description: Stripe or the checkout confirmation migration is unavailable
   /demo:
     get:
       operationId: getDemo
@@ -632,6 +666,29 @@ components:
         currencyCode: { type: string, enum: [CAD] }
         status: { type: string, enum: [pending_test, paid_test, failed_test, cancelled_test] }
         checkoutUrl: { type: ["string", "null"], format: uri }
+    CheckoutSessionConfirmationInput:
+      type: object
+      required: [sessionId]
+      properties:
+        sessionId:
+          type: string
+          pattern: "^cs_test_[A-Za-z0-9]+$"
+          minLength: 10
+          maxLength: 255
+    CheckoutConfirmation:
+      type: object
+      required: [contributionId, status, paymentConfirmed, duplicate]
+      properties:
+        contributionId: { type: string, format: uuid }
+        status: { type: string, enum: [pending_test, paid_test, failed_test, cancelled_test] }
+        paymentConfirmed: { type: boolean }
+        duplicate: { type: boolean }
+    PendingContributionReconciliation:
+      type: object
+      required: [checkedCount, updatedCount]
+      properties:
+        checkedCount: { type: integer, minimum: 0, maximum: 20 }
+        updatedCount: { type: integer, minimum: 0, maximum: 20 }
     PurchaseProposal:
       type: object
       required: [id, householdId, itemName, productTitle, retailer, productUrl, listedPrice, currencyCode, estimatedTotalCents, estimateBasis, status, createdByName, createdAt, decisionAt, decisionByName, allocations, contributions]

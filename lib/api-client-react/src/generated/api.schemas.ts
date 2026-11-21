@@ -491,6 +491,45 @@ export interface PurchaseContributionCheckout {
   checkoutUrl: string | null;
 }
 
+export interface CheckoutSessionConfirmationInput {
+  /**
+     * @minLength 10
+     * @maxLength 255
+     * @pattern ^cs_test_[A-Za-z0-9]+$
+     */
+  sessionId: string;
+}
+
+export type CheckoutConfirmationStatus = typeof CheckoutConfirmationStatus[keyof typeof CheckoutConfirmationStatus];
+
+
+export const CheckoutConfirmationStatus = {
+  pending_test: 'pending_test',
+  paid_test: 'paid_test',
+  failed_test: 'failed_test',
+  cancelled_test: 'cancelled_test',
+} as const;
+
+export interface CheckoutConfirmation {
+  contributionId: string;
+  status: CheckoutConfirmationStatus;
+  paymentConfirmed: boolean;
+  duplicate: boolean;
+}
+
+export interface PendingContributionReconciliation {
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  checkedCount: number;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  updatedCount: number;
+}
+
 /**
  * @nullable
  */

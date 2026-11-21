@@ -722,6 +722,48 @@ export const StartPurchaseContributionResponse = zod.object({
 })
 
 
+export const ConfirmPurchaseContributionParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const confirmPurchaseContributionBodySessionIdMin = 10;
+export const confirmPurchaseContributionBodySessionIdMax = 255;
+
+
+export const confirmPurchaseContributionBodySessionIdRegExp = new RegExp('^cs_test_[A-Za-z0-9]+$');
+
+
+export const ConfirmPurchaseContributionBody = zod.object({
+  "sessionId": zod.string().min(confirmPurchaseContributionBodySessionIdMin).max(confirmPurchaseContributionBodySessionIdMax).regex(confirmPurchaseContributionBodySessionIdRegExp)
+})
+
+export const ConfirmPurchaseContributionResponse = zod.object({
+  "contributionId": zod.string().uuid(),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "paymentConfirmed": zod.boolean(),
+  "duplicate": zod.boolean()
+})
+
+
+export const ReconcilePendingPurchaseContributionsParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const reconcilePendingPurchaseContributionsResponseCheckedCountMin = 0;
+export const reconcilePendingPurchaseContributionsResponseCheckedCountMax = 20;
+
+export const reconcilePendingPurchaseContributionsResponseUpdatedCountMin = 0;
+export const reconcilePendingPurchaseContributionsResponseUpdatedCountMax = 20;
+
+
+
+export const ReconcilePendingPurchaseContributionsResponse = zod.object({
+  "checkedCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseCheckedCountMin).max(reconcilePendingPurchaseContributionsResponseCheckedCountMax),
+  "updatedCount": zod.number().int().min(reconcilePendingPurchaseContributionsResponseUpdatedCountMin).max(reconcilePendingPurchaseContributionsResponseUpdatedCountMax)
+})
+
+
 export const GetDemoResponse = zod.object({
   "household": zod.object({
   "id": zod.string(),

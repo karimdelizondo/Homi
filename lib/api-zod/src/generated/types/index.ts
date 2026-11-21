@@ -7,6 +7,9 @@
  */
 
 export * from './appConfig';
+export * from './checkoutConfirmation';
+export * from './checkoutConfirmationStatus';
+export * from './checkoutSessionConfirmationInput';
 export * from './consumptionInput';
 export * from './demoHome';
 export * from './healthStatus';
@@ -31,6 +34,7 @@ export * from './notification';
 export * from './notificationList';
 export * from './notificationTargetPath';
 export * from './notificationType';
+export * from './pendingContributionReconciliation';
 export * from './productOffer';
 export * from './productOfferCurrencyCode';
 export * from './productOfferDropCount';

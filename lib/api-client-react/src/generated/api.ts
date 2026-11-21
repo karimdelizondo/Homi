@@ -26,6 +26,8 @@ import type {
 
 import type {
   AppConfig,
+  CheckoutConfirmation,
+  CheckoutSessionConfirmationInput,
   ConsumptionInput,
   DemoHome,
   HealthStatus,
@@ -41,6 +43,7 @@ import type {
   Member,
   Notification,
   NotificationList,
+  PendingContributionReconciliation,
   ProductOfferSearch,
   ProductOfferSearchInput,
   PurchaseContributionCheckout,
@@ -2186,6 +2189,159 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getStartPurchaseContributionMutationOptions(options), queryClient);
+    }
+
+export const getConfirmPurchaseContributionUrl = (householdId: string,
+    proposalId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchase-proposals/${proposalId}/contribution-checkout/confirm`
+}
+
+export const confirmPurchaseContribution = async (householdId: string,
+    proposalId: string,
+    checkoutSessionConfirmationInput: CheckoutSessionConfirmationInput, options?: Parameters<typeof customFetch>[1]): Promise<CheckoutConfirmation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CheckoutConfirmation>(getConfirmPurchaseContributionUrl(householdId,proposalId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(checkoutSessionConfirmationInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmPurchaseContributionMutationKey = () => ['confirmPurchaseContribution'] as const;
+
+export const getConfirmPurchaseContributionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPurchaseContribution>>, TError,ConfirmPurchaseContributionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmPurchaseContribution>>, TError,ConfirmPurchaseContributionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmPurchaseContributionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmPurchaseContribution>>, ConfirmPurchaseContributionMutationVariables> = (props) => {
+          const {householdId,proposalId,data} = props ?? {};
+
+          return  confirmPurchaseContribution(householdId,proposalId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmPurchaseContributionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPurchaseContribution>>>
+    export type ConfirmPurchaseContributionMutationBody = BodyType<CheckoutSessionConfirmationInput>
+    export type ConfirmPurchaseContributionMutationError = ErrorType<void>
+    export type ConfirmPurchaseContributionMutationVariables = {householdId: string;proposalId: string;data: BodyType<CheckoutSessionConfirmationInput>}
+
+    export const useConfirmPurchaseContribution = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPurchaseContribution>>, TError,ConfirmPurchaseContributionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmPurchaseContribution>>,
+        TError,
+        ConfirmPurchaseContributionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmPurchaseContributionMutationOptions(options), queryClient);
+    }
+
+export const getReconcilePendingPurchaseContributionsUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchase-contributions/reconcile`
+}
+
+export const reconcilePendingPurchaseContributions = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<PendingContributionReconciliation> => {
+
+  return customFetch<PendingContributionReconciliation>(getReconcilePendingPurchaseContributionsUrl(householdId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReconcilePendingPurchaseContributionsMutationKey = () => ['reconcilePendingPurchaseContributions'] as const;
+
+export const getReconcilePendingPurchaseContributionsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>, TError,ReconcilePendingPurchaseContributionsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>, TError,ReconcilePendingPurchaseContributionsMutationVariables, TContext> => {
+
+const mutationKey = getReconcilePendingPurchaseContributionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>, ReconcilePendingPurchaseContributionsMutationVariables> = (props) => {
+          const {householdId} = props ?? {};
+
+          return  reconcilePendingPurchaseContributions(householdId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReconcilePendingPurchaseContributionsMutationResult = NonNullable<Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>>
+
+    export type ReconcilePendingPurchaseContributionsMutationError = ErrorType<void>
+    export type ReconcilePendingPurchaseContributionsMutationVariables = {householdId: string}
+
+    export const useReconcilePendingPurchaseContributions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>, TError,ReconcilePendingPurchaseContributionsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reconcilePendingPurchaseContributions>>,
+        TError,
+        ReconcilePendingPurchaseContributionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReconcilePendingPurchaseContributionsMutationOptions(options), queryClient);
     }
 
 export const getGetDemoUrl = () => {
