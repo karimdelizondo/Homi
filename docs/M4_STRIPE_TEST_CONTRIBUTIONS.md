@@ -356,12 +356,30 @@ flow.
   workflows restarted successfully; `/api/healthz` returned `{"status":"ok"}`.
   A sanitized runtime check confirmed the preview still targets Original Homi
   (`xutfsypqpznqqclccnot`). The public sign-in page loaded.
-- **Not yet verified end-to-end:** migration 015 must be applied manually in
-  Original Homi before testing. Then a signed-in user must complete one new
-  sandbox checkout and confirm that Purchases displays “Paid · Test Mode” after
-  return and remains unchanged after refresh/reopen. The browser preview is not
-  signed in for this verification. No new Checkout Session/payment was created
-  during implementation.
+- User completed one new sandbox checkout from a disposable Original Homi
+  household. The API created the session and the correct household's return
+  confirmation both returned HTTP 200; Purchases then loaded successfully and
+  the user reported the item displayed as paid. One confirmation attempt using a
+  different household context returned 404, and the correct household request
+  succeeded; no cross-household contribution was exposed or changed.
+- A read-only lookup of the matching Stripe event and saved Original Homi
+  session returned one matching row with `status=paid_test`; the saved
+  contribution ID, amount, and CAD currency matched the paid Test Mode session.
+  Replaying that same genuine event through Homi's local signed webhook handler
+  returned HTTP 200 with `duplicate=true`. This verifies the idempotent
+  completion path; it is not a Stripe-originated webhook delivery.
+- The existing unique partial index still limits each proposal/member to one
+  `paid_test` contribution, and the session lookup returned exactly one matching
+  contribution. A separate simulated-purchase history request returned HTTP
+  201; it remains mock history only and is not a retailer order or payment.
+- The user completed the return-to-Purchases flow. The close-Checkout-before-
+  return fallback is implemented and its empty-session response was tested, but
+  a paid pending session has not been used to exercise that exact recovery
+  branch. No additional sandbox payment was created for that test.
+- The Stripe dashboard's external webhook delivery can still be redirected by
+  Private Preview (307). The app remains unpublished and Private Preview stays
+  enabled; successful buyer-return confirmation does not depend on that
+  external delivery. No Live Mode setting or real payment was used.
 - The app remains unpublished and Private Preview remains enabled. No Live Mode
   setting, production deployment, payment record, or household data was changed.
 - A signed-in test member's Original Homi API check returned HTTP 200 for
