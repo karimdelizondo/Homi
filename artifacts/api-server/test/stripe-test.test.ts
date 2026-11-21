@@ -415,6 +415,7 @@ test("migration isolates private session data and only permits secured test cont
   assert.match(purchases, /processVerifiedStripeEvent\(event, serviceDb\)/);
   assert.match(purchases, /stripe\.checkout\.sessions\.retrieve\(body\.sessionId\)/);
   assert.match(purchases, /\{CHECKOUT_SESSION_ID\}/);
+  assert.match(purchases, /checkedCount: 0,\s*updatedCount: 0,\s*unavailableCount: 0/);
   assert.match(ui, /useConfirmPurchaseContribution/);
   assert.match(ui, /useReconcilePendingPurchaseContributions/);
   assert.doesNotMatch(migration, /\b(drop|truncate)\s+(table|public\.)/i);

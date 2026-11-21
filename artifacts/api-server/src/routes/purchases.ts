@@ -535,7 +535,11 @@ router.post(
       20,
     );
     if (savedSessions.length === 0) {
-      res.json(ReconcilePendingPurchaseContributionsResponse.parse({ checkedCount: 0, updatedCount: 0 }));
+      res.json(ReconcilePendingPurchaseContributionsResponse.parse({
+        checkedCount: 0,
+        updatedCount: 0,
+        unavailableCount: 0,
+      }));
       return;
     }
 

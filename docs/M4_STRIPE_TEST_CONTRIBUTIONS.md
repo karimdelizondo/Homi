@@ -349,9 +349,8 @@ flow.
   membership-checked lookup RPC for private session IDs. It grants execution
   only to `service_role`; ordinary authenticated and anonymous roles are
   explicitly denied. It does not update or delete existing data. The user
-  supplied post-install results with all four checks true. The CSV does not
-  identify the Supabase project, so its target has not been independently
-  confirmed from that export.
+  confirmed the query ran in Original Homi, and all four post-install checks
+  returned `true`.
 - Local verification passed: 13 Stripe tests, 46 existing API tests,
   API-server and Homi typechecks, and generated API-schema typechecks. Both
   workflows restarted successfully; `/api/healthz` returned `{"status":"ok"}`.
@@ -365,6 +364,14 @@ flow.
   during implementation.
 - The app remains unpublished and Private Preview remains enabled. No Live Mode
   setting, production deployment, payment record, or household data was changed.
+- A signed-in test member's Original Homi API check returned HTTP 200 for
+  household listing and Purchases. The test household had no proposals, items,
+  or pending contributions for that account, so no new checkout was available.
+  The first empty-session reconciliation request exposed a missing
+  `unavailableCount: 0` in the empty response; that response was corrected.
+  Retesting returned HTTP 200 with `checkedCount=0`, `updatedCount=0`, and
+  `unavailableCount=0`. The account's existing paid contribution count remained
+  zero; no checkout or payment was created.
 
 - [Stripe Checkout](https://docs.stripe.com/checkout)
 - [Stripe webhook signature verification](https://docs.stripe.com/webhooks/signature)
