@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, ShoppingBasket } from 'lucide-react';
 import { useListInventory, getListInventoryQueryKey, useCreateItem, type InventoryItem, type ItemInput } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
+import { useAuth } from '@/lib/auth';
 import { CATEGORIES, errMsg, health, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
 import { ItemCard, ItemDialog, ConsumeDialog, DeleteDialog, useToggleLow, useInvalidateHousehold } from '@/components/items';
@@ -11,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { InventoryAgent } from '@/components/inventory-agent';
 import { ProductOffersDialog } from '@/components/product-offers-dialog';
+import { SampleRetailerCart } from '@/components/sample-retailer-cart';
 
 const SUGGESTED: ItemInput[] = [
   { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },
@@ -25,6 +27,7 @@ type Filter = 'All' | 'Needs attention' | (typeof CATEGORIES)[number];
 
 export default function Inventory() {
   usePageMeta('Shelf', 'Everything your household shares, with live stock levels.');
+  const { session } = useAuth();
   const { current } = useHousehold();
   const hid = current?.id ?? '';
   const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
@@ -35,6 +38,7 @@ export default function Inventory() {
   const [consuming, setConsuming] = useState<InventoryItem | null>(null);
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
   const [offerItem, setOfferItem] = useState<InventoryItem | null>(null);
+  const [sampleCartOpen, setSampleCartOpen] = useState(false);
   const low = useToggleLow(hid);
 
   const items = useMemo(() => {
@@ -50,6 +54,7 @@ export default function Inventory() {
   return (
     <>
       <PageHead eyebrow="The shared shelf" title="Shelf">
+        <Button data-testid="button-open-sample-cart" variant="outline" className="rounded-full" disabled={!hid || inv.isLoading || !!inv.error || !inv.data} onClick={() => setSampleCartOpen(true)}><ShoppingBasket className="mr-1.5 h-4 w-4" />Sample cart</Button>
         <Button data-testid="button-add-item" className="rounded-full" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" />Add essential</Button>
       </PageHead>
       {hid && <div className="mb-8"><InventoryAgent householdId={hid} /></div>}
@@ -83,6 +88,7 @@ export default function Inventory() {
       <ConsumeDialog hid={hid} item={liveConsuming} onClose={() => setConsuming(null)} />
       <DeleteDialog hid={hid} item={deleting} onClose={() => setDeleting(null)} />
       {offerItem && <ProductOffersDialog key={offerItem.id} householdId={hid} item={offerItem} onClose={() => setOfferItem(null)} />}
+      {sampleCartOpen && session?.user.id && <SampleRetailerCart householdId={hid} userId={session.user.id} inventory={inv.data ?? []} onClose={() => setSampleCartOpen(false)} />}
     </>
   );
 }

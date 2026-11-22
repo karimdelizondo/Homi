@@ -246,7 +246,9 @@ export default function Purchases() {
                 <EmptyState title="No proposals yet" body="Compare an offer from the Shelf and propose an estimated CAD total for the household to review." />
               ) : (
                 <ul className="space-y-4">
-                  {purchases.data.proposals.map((proposal) => (
+                  {purchases.data.proposals.map((proposal) => {
+                    const isSample = proposal.productTitle.startsWith('[Homi sample] ');
+                    return (
                     <li key={proposal.id} data-testid={`purchase-proposal-${proposal.id}`} className="rounded-3xl border border-card-border bg-card p-5 md:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
@@ -270,12 +272,16 @@ export default function Purchases() {
                           </p>
                         </div>
                         <div className="rounded-2xl bg-secondary/60 p-3">
-                          <p className="text-xs text-muted-foreground">Product listing</p>
+                          <p className="text-xs text-muted-foreground">{isSample ? 'Illustrative sample' : 'Product listing'}</p>
                           {proposal.listedPrice && <p className="mt-1 font-medium">Provider price: {proposal.listedPrice}{proposal.currencyCode ? ` ${proposal.currencyCode}` : ' · currency unconfirmed'}</p>}
                           <a className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" href={proposal.productUrl} target="_blank" rel="noopener noreferrer">
-                            Open product link <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isSample ? 'Browse retailer search' : 'Open product link'} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                           </a>
-                          <p className="mt-1 text-xs text-muted-foreground">Confirm current price and Calgary availability with the retailer.</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {isSample
+                              ? 'Sample-only proposal. This opens retailer search results; the product, price, and availability are not verified.'
+                              : 'Confirm current price and Calgary availability with the retailer.'}
+                          </p>
                         </div>
                       </div>
                       <p className="mt-3 text-sm text-muted-foreground">
@@ -393,7 +399,8 @@ export default function Purchases() {
                         )}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </section>
