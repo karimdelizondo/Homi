@@ -172,8 +172,12 @@ update public.homi_agent_sample_products
      when 'BAB-001' then 80
      when 'BAB-002' then 32
      when 'BAB-006' then 4
-     else 1
-   end;
+     else units_per_package
+   end
+ where sku in (
+   'PAP-001','PAP-002','PAP-003','PAP-004','PAP-005','PAP-006','PAP-007',
+   'BAB-001','BAB-002','BAB-006'
+ );
 
 create table public.homi_agent_limits (
   household_id uuid primary key references public.households(id) on delete cascade,
@@ -317,6 +321,9 @@ create table homi_private.homi_agent_action_context (
   purchase_proposal_id uuid not null,
   primary key (transaction_id,action,purchase_proposal_id)
 );
+-- Internal transaction-scoped authorization context. There are deliberately
+-- no client policies; SECURITY DEFINER routines are owned by the table owner.
+alter table homi_private.homi_agent_action_context enable row level security;
 revoke all on homi_private.homi_agent_action_context from public,anon,authenticated;
 
 alter table public.homi_agent_requests enable row level security;
