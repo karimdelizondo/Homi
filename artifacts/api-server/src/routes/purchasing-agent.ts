@@ -347,6 +347,12 @@ router.patch("/households/:householdId/purchasing-agent/limits", async (req, res
     p_household_id: params.householdId,
     p_monthly_limit_cents: body.monthlyLimitCents,
   });
+  if (error) {
+    req.log.warn(
+      { supabaseCode: error.code, supabaseMessage: error.message },
+      "Purchasing Agent monthly limit RPC failed.",
+    );
+  }
   if (error?.code === "22023") throw new HttpError(400, error.message);
   checkAgentDb(error);
   res.json(UpdatePurchasingAgentLimitsResponse.parse({
