@@ -51,8 +51,8 @@ begin
     raise exception 'Repair stopped: direct authenticated Agent writes are not blocked.';
   end if;
 
-  if (select count(*) from public.homi_agent_sample_products)<>42 then
-    raise exception 'Repair stopped: the sample catalog does not contain the expected 42 rows.';
+  if (select count(*) from public.homi_agent_sample_products)<42 then
+    raise exception 'Repair stopped: the sample catalog is missing its original seed rows.';
   end if;
 
   if exists (
@@ -548,7 +548,7 @@ select
      where attrelid='public.homi_agent_sample_products'::regclass
        and attname='measure_unit' and attnum>0 and not attisdropped
   ) as sample_measure_unit_ready,
-  (select count(*)=42 from public.homi_agent_sample_products) as sample_catalog_still_has_42_rows,
+  (select count(*)>=42 from public.homi_agent_sample_products) as sample_catalog_has_original_seed_rows,
   not has_table_privilege('authenticated','public.homi_agent_requests','INSERT')
     and not has_table_privilege('authenticated','public.homi_agent_proposals','INSERT')
     and not has_table_privilege('authenticated','public.homi_agent_authorizations','INSERT')

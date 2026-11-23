@@ -164,6 +164,62 @@ test("dish soap cannot match hand soap; package units respect compatible invento
   assert.equal(packageUnitsPerInventoryUnit(ranked[0], "bottles"), 1);
 });
 
+test("kitchen sponge requests match sponge packs and exclude holders and brushes", () => {
+  const ranked = rankAgentProducts([
+    baseProduct({
+      sku: "SPG-101",
+      name: "Non-scratch kitchen sponges, 3 pack",
+      brand: "Homi Sample",
+      category: "cleaning",
+      size: "3 sponges",
+      product_type: "kitchen-sponge",
+      unit_price_cents: 549,
+      units_per_package: 3,
+      measure_amount: 3,
+      measure_unit: "sponge",
+      retailer: "Walmart Canada",
+      product_url: "https://www.walmart.ca/search?q=kitchen%20sponges",
+      tags: ["kitchen", "non-scratch"],
+    }),
+    baseProduct({
+      sku: "SPG-102",
+      name: "Scrub sponges, 6 pack",
+      brand: "Homi Sample",
+      category: "cleaning",
+      size: "6 sponges",
+      product_type: "kitchen-sponge",
+      unit_price_cents: 899,
+      units_per_package: 6,
+      measure_amount: 6,
+      measure_unit: "sponge",
+      retailer: "Costco Canada",
+      product_url: "https://www.costco.ca/CatalogSearch?keyword=kitchen%20sponges",
+      tags: ["kitchen", "scrub"],
+    }),
+    baseProduct({
+      sku: "SPG-HOLDER",
+      name: "Kitchen sponge holder",
+      category: "cleaning",
+      product_type: "kitchen-sponge",
+      tags: ["kitchen", "holder"],
+    }),
+    baseProduct({
+      sku: "SPG-BRUSH",
+      name: "Sponge brush",
+      category: "cleaning",
+      product_type: "kitchen-sponge",
+      tags: ["kitchen", "brush"],
+    }),
+  ], {
+    query: "Kitchen sponges",
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    urgency: "normal",
+  }, preferences(), 3);
+
+  assert.deepEqual(ranked.map((product) => product.sku), ["SPG-102", "SPG-101"]);
+});
+
 test("never-substitute preferences exclude other brands and toilet-paper accessories", () => {
   const ranked = rankAgentProducts([
     baseProduct({ sku: "PREF", brand: "Preferred" }),

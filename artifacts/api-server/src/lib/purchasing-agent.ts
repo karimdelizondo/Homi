@@ -97,6 +97,7 @@ function matchesRestriction(searchable: string, restriction: string): boolean {
 const itemTypes: Array<{ type: string; pattern: RegExp }> = [
   { type: "toilet-paper", pattern: /\b(toilet paper|toilet tissue|toilet rolls?|bathroom tissue)\b/ },
   { type: "paper-towel", pattern: /\b(paper towel|paper towels|kitchen paper towel)\b/ },
+  { type: "kitchen-sponge", pattern: /\b(?:(?:kitchen|dish|scrub|cellulose|scouring)\s+)?sponges?\b|\bscouring pads?\b/ },
   { type: "dish-soap", pattern: /\b(dish soap|dishwashing liquid|dish detergent)\b/ },
   { type: "baby-laundry-detergent", pattern: /\b(baby laundry detergent)\b/ },
   { type: "laundry-detergent", pattern: /\b(laundry detergent|washing detergent)\b/ },
@@ -123,6 +124,10 @@ function matchesRequestedType(query: string, product: AgentSampleProduct, queryT
   if (
     requestedType === "paper-towel"
     && /\b(holder|dispenser|empty|cardboard|craft|tube|core)\b/.test(productText)
+  ) return false;
+  if (
+    requestedType === "kitchen-sponge"
+    && /\b(holder|caddy|rack|dispenser|brush|soap dish|sink organizer|replacement head)\b/.test(productText)
   ) return false;
   if (requestedType) return product.product_type === requestedType;
 
