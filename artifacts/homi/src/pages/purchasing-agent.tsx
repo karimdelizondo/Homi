@@ -461,17 +461,6 @@ export default function PurchasingAgent() {
                     </p>
                   )}
                 </section>
-                <section className="rounded-[2rem] border border-border/80 bg-secondary/40 p-5 sm:p-6" aria-labelledby="preferences-heading">
-                  <h2 id="preferences-heading" className="font-display text-xl font-semibold">Household preferences</h2>
-                  <dl className="mt-3 space-y-2 text-sm">
-                    <div><dt className="inline text-muted-foreground">Substitutions: </dt><dd className="inline capitalize">{data.preferences.substitutionPolicy}</dd></div>
-                    <div><dt className="inline text-muted-foreground">Size preference: </dt><dd className="inline">{data.preferences.sizePreference || 'No preference saved'}</dd></div>
-                    <div><dt className="inline text-muted-foreground">Eco-friendly options: </dt><dd className="inline">{data.preferences.ecoFriendly ? 'Preferred' : 'Not specified'}</dd></div>
-                    {!!data.preferences.preferredBrands.length && <div><dt className="text-muted-foreground">Preferred brands</dt><dd>{data.preferences.preferredBrands.join(', ')}</dd></div>}
-                    {!!data.preferences.avoidedBrands.length && <div><dt className="text-muted-foreground">Avoided brands</dt><dd>{data.preferences.avoidedBrands.join(', ')}</dd></div>}
-                    {!!data.preferences.restrictions.length && <div><dt className="text-muted-foreground">Restrictions</dt><dd>{data.preferences.restrictions.join(', ')}</dd></div>}
-                  </dl>
-                </section>
               </aside>
             </div>
 
