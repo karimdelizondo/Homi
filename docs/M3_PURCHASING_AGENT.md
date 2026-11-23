@@ -8,8 +8,7 @@ A user-provided read-only audit shows it was **partly installed** in the queried
 Supabase project: all nine Agent tables and their RLS policies exist, and the
 sample catalog contains 42 rows. The audit also found missing par-level and
 expense-link columns, helper functions, and new inventory RPC overloads. The
-project name for that audit was not included, so confirm the target before
-installing any repair.
+user confirmed that this audit came from the Original Homi Supabase project.
 
 Do not rerun migration 017: it creates tables without `IF NOT EXISTS` and will
 stop on an existing table. An additive recovery script is prepared at
@@ -147,6 +146,6 @@ authenticated member/admin accounts.
 ## Next manual action
 
 Review `supabase/manual/017_purchasing_agent_repair.sql` before installation
-and confirm the target Supabase project. Once approved and manually installed,
-run the isolated authenticated acceptance checks above. The agent did not
-execute SQL or change Supabase.
+in Original Homi. Once approved and manually installed, run the isolated
+authenticated acceptance checks above. The agent did not execute SQL or
+change Supabase.
