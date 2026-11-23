@@ -11,8 +11,7 @@
     "test:serpapi": "node --test test/*.test.mjs",
     "test:stripe": "tsx --test test/stripe-test.test.ts",
     "test:purchase-inventory": "tsx --test test/purchase-inventory.test.ts",
-    "test:purchasing-agent": "tsx --test test/purchasing-agent.test.ts",
-    "test:cron": "tsx --test test/purchasing-agent-cron.test.ts"
+    "test:purchasing-agent": "tsx --test test/purchasing-agent.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

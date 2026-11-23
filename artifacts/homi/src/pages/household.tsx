@@ -4,8 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, Copy, Lock, Trash2, UserPlus } from 'lucide-react';
 import {
   useListMembers, getListMembersQueryKey, useCreateInvite, useRevokeHouseholdInvites, useDeleteHousehold,
-  getListHouseholdsQueryKey, getGetPurchasingAgentAutomationQueryKey,
-  useGetPurchasingAgentAutomation, type Household, type Invite,
+  getListHouseholdsQueryKey, type Household, type Invite,
 } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
 import { afterHouseholdDeletion } from '@/lib/household-state';
@@ -28,15 +27,6 @@ export default function HouseholdPage() {
   const hid = current?.id ?? '';
   const isAdmin = current?.role === 'admin';
   const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
-  const automation = useGetPurchasingAgentAutomation(hid, {
-    query: {
-      enabled: !!hid && isAdmin,
-      queryKey: getGetPurchasingAgentAutomationQueryKey(hid),
-      refetchInterval: 60000,
-      refetchOnWindowFocus: true,
-      retry: false,
-    },
-  });
   return (
     <>
       <PageHead eyebrow={current?.name ?? ''} title="Household">
@@ -73,49 +63,6 @@ export default function HouseholdPage() {
               <DeleteHousehold household={current} households={households} />
             )}
           </section>
-          {isAdmin && (
-            <section className="rise rounded-3xl border border-card-border bg-card p-6" aria-labelledby="automation-heading">
-              <h2 id="automation-heading" className="font-display text-xl font-semibold">Automation</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Scheduled tasks create low-stock drafts only. Proposals still need explicit admin approval.
-                The daily scan checks each household at 8:00 a.m. local time.
-              </p>
-              {automation.isLoading ? (
-                <p className="mt-4 text-sm text-muted-foreground">Loading the latest run status…</p>
-              ) : automation.error ? (
-                <p role="status" className="mt-4 rounded-xl bg-secondary px-3 py-2 text-sm text-muted-foreground">
-                  Automation status is unavailable. The reviewed automation database setup may need to be applied.
-                </p>
-              ) : (
-                <dl className="mt-4 space-y-3">
-                  {[
-                    ['low-stock-scan', 'Daily low-stock scan'],
-                    ['expire-stale', 'Stale draft cleanup'],
-                    ['monthly-rollover', 'Monthly spending refresh'],
-                  ].map(([jobName, label]) => {
-                    const run = automation.data?.lastRuns.find((entry) => entry.jobName === jobName);
-                    return (
-                      <div key={jobName} className="flex flex-col gap-1 border-b border-border pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
-                        <dt className="text-sm font-medium">{label}</dt>
-                        <dd className="text-sm text-muted-foreground sm:text-right">
-                          {!run ? 'No run recorded yet' : (
-                            <>
-                              <span className="font-medium text-foreground">
-                                {run.finishedAt ? run.status : 'Running'}
-                              </span>
-                              <span className="block text-xs">
-                                {new Date(run.startedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}
-                              </span>
-                            </>
-                          )}
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-              )}
-            </section>
-          )}
         </div>
       </div>
     </>

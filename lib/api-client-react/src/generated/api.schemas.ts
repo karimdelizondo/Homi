@@ -807,8 +807,6 @@ export interface AgentPreferences {
 
 export interface AgentLowStockSuggestion {
   inventoryItemId: string;
-  /** @nullable */
-  shelfSuggestionId?: string | null;
   itemName: string;
   category: string;
   /** @minimum 0 */
@@ -839,53 +837,6 @@ export interface PurchasingAgentOverview {
      */
   remainingRequestsToday: number;
   lowStockSuggestions: AgentLowStockSuggestion[];
-}
-
-export type PurchasingAgentAutomationRunJobName = typeof PurchasingAgentAutomationRunJobName[keyof typeof PurchasingAgentAutomationRunJobName];
-
-
-export const PurchasingAgentAutomationRunJobName = {
-  'low-stock-scan': 'low-stock-scan',
-  'expire-stale': 'expire-stale',
-  'monthly-rollover': 'monthly-rollover',
-} as const;
-
-export type PurchasingAgentAutomationRunStatus = typeof PurchasingAgentAutomationRunStatus[keyof typeof PurchasingAgentAutomationRunStatus];
-
-
-export const PurchasingAgentAutomationRunStatus = {
-  success: 'success',
-  partial: 'partial',
-  failed: 'failed',
-} as const;
-
-export interface PurchasingAgentAutomationRun {
-  id: string;
-  jobName: PurchasingAgentAutomationRunJobName;
-  startedAt: string;
-  /** @nullable */
-  finishedAt: string | null;
-  status: PurchasingAgentAutomationRunStatus;
-}
-
-export interface PurchasingAgentAutomationStatus {
-  lastRuns: PurchasingAgentAutomationRun[];
-}
-
-export type CronRunAcceptedJobName = typeof CronRunAcceptedJobName[keyof typeof CronRunAcceptedJobName];
-
-
-export const CronRunAcceptedJobName = {
-  'low-stock-scan': 'low-stock-scan',
-  'expire-stale': 'expire-stale',
-  'monthly-rollover': 'monthly-rollover',
-} as const;
-
-export interface CronRunAccepted {
-  accepted: boolean;
-  alreadyRunning: boolean;
-  jobName: CronRunAcceptedJobName;
-  runId: string;
 }
 
 export type AgentProductStockStatus = typeof AgentProductStockStatus[keyof typeof AgentProductStockStatus];
@@ -1131,9 +1082,4 @@ export interface DemoHome {
   activity: InventoryEvent[];
   summary: Summary;
 }
-
-/**
- * Secret held in Replit Secrets; never include it in source code or logs
- */
-export type CronSecretParameter = string;
 

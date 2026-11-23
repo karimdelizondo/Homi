@@ -727,7 +727,6 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "remainingRequestsToday": zod.number().int().min(getPurchasingAgentOverviewResponseRemainingRequestsTodayMin).max(getPurchasingAgentOverviewResponseRemainingRequestsTodayMax),
   "lowStockSuggestions": zod.array(zod.object({
   "inventoryItemId": zod.string().uuid(),
-  "shelfSuggestionId": zod.string().uuid().nullish(),
   "itemName": zod.string(),
   "category": zod.string(),
   "currentQuantity": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemCurrentQuantityMin),
@@ -737,66 +736,6 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "suggestedQuantity": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemSuggestedQuantityMin),
   "usualMonthlyConsumption": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemUsualMonthlyConsumptionMin).nullable()
 }))
-})
-
-
-export const GetPurchasingAgentAutomationParams = zod.object({
-  "householdId": zod.coerce.string().uuid()
-})
-
-export const GetPurchasingAgentAutomationResponse = zod.object({
-  "lastRuns": zod.array(zod.object({
-  "id": zod.string().uuid(),
-  "jobName": zod.enum(['low-stock-scan', 'expire-stale', 'monthly-rollover']),
-  "startedAt": zod.coerce.date(),
-  "finishedAt": zod.coerce.date().nullable(),
-  "status": zod.enum(['success', 'partial', 'failed'])
-}))
-})
-
-
-
-
-
-export const RunPurchasingAgentLowStockScanHeader = zod.object({
-  "x-cron-secret": zod.string().min(1).describe('Secret held in Replit Secrets; never include it in source code or logs')
-})
-
-export const RunPurchasingAgentLowStockScanResponse = zod.object({
-  "accepted": zod.boolean(),
-  "alreadyRunning": zod.boolean(),
-  "jobName": zod.enum(['low-stock-scan', 'expire-stale', 'monthly-rollover']),
-  "runId": zod.string().uuid()
-})
-
-
-
-
-
-export const RunPurchasingAgentExpireStaleHeader = zod.object({
-  "x-cron-secret": zod.string().min(1).describe('Secret held in Replit Secrets; never include it in source code or logs')
-})
-
-export const RunPurchasingAgentExpireStaleResponse = zod.object({
-  "accepted": zod.boolean(),
-  "alreadyRunning": zod.boolean(),
-  "jobName": zod.enum(['low-stock-scan', 'expire-stale', 'monthly-rollover']),
-  "runId": zod.string().uuid()
-})
-
-
-
-
-
-export const RunPurchasingAgentMonthlyRolloverHeader = zod.object({
-  "x-cron-secret": zod.string().min(1).describe('Secret held in Replit Secrets; never include it in source code or logs')
-})
-
-export const RunPurchasingAgentMonthlyRolloverResponse = zod.object({
-  "accepted": zod.boolean(),
-  "alreadyRunning": zod.boolean(),
-  "jobName": zod.enum(['low-stock-scan', 'expire-stale', 'monthly-rollover']),
-  "runId": zod.string().uuid()
 })
 
 

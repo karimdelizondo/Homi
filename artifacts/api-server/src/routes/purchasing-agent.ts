@@ -53,22 +53,6 @@ function checkAgentDb(error: { code?: string; message: string } | null): void {
   checkDb(error);
 }
 
-async function convertShelfSuggestion(
-  auth: AuthContext,
-  householdId: string,
-  shelfItemId: string,
-  requestId: string,
-): Promise<void> {
-  const { error } = await auth.db.rpc("homi_convert_shelf_suggestion", {
-    p_household_id: householdId,
-    p_shelf_item_id: shelfItemId,
-    p_request_id: requestId,
-  });
-  if (error && !["PGRST202", "PGRST203", "42883"].includes(error.code ?? "")) {
-    checkAgentDb(error);
-  }
-}
-
 const safeName = (value: unknown, fallback = "") => typeof value === "string" ? value : fallback;
 const money = (value: unknown) => Number(value ?? 0);
 
@@ -85,7 +69,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     remainingResult,
     inventoryResult,
     consumptionResult,
-    shelfSuggestionsResult,
   ] = await Promise.all([
     auth.db.from("homi_agent_requests").select("*")
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(50),
@@ -102,8 +85,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     auth.db.from("inventory_events").select("item_id,delta")
       .eq("household_id", householdId).eq("event_type", "consumed")
       .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(5000),
-    auth.db.from("shelf_suggestions").select("id,shelf_item_id")
-      .eq("household_id", householdId).eq("status", "open").limit(200),
   ]);
   for (const result of [requestsResult, proposalsResult, ordersResult, limitsResult, preferencesResult]) {
     checkAgentDb(result.error);
@@ -111,9 +92,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
   checkAgentDb(remainingResult.error);
   checkDb(inventoryResult.error);
   checkDb(consumptionResult.error);
-  if (shelfSuggestionsResult.error && !["PGRST205", "42P01"].includes(shelfSuggestionsResult.error.code ?? "")) {
-    checkDb(shelfSuggestionsResult.error);
-  }
 
   const proposalRows = proposalsResult.data ?? [];
   const proposalIds = proposalRows.map((row: any) => row.id);
@@ -275,17 +253,11 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     }
     if (recentOrderProposalIds.has(line.proposal_id)) activeInventoryIds.add(line.inventory_item_id);
   }
-  const shelfSuggestionIds = new Map(
-    (shelfSuggestionsResult.data ?? []).map((suggestion: any) => [suggestion.shelf_item_id, suggestion.id]),
-  );
   const lowStockSuggestions = buildLowStockSuggestions(
     inventoryResult.data ?? [],
     consumptionResult.data ?? [],
     activeInventoryIds,
-  ).map((suggestion) => ({
-    ...suggestion,
-    shelfSuggestionId: shelfSuggestionIds.get(suggestion.inventoryItemId) ?? null,
-  }));
+  );
   const orders = (ordersResult.data ?? []).map((row: any) => {
     const proposal = proposalById.get(row.proposal_id) as any;
     return {
@@ -421,12 +393,6 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
   checkAgentDb(requestError);
   const requestRow = storedRequest?.request;
   if (!requestRow?.id) throw new HttpError(502, "Homi could not save the request. Try again.");
-  if (body.restockItemId && (requestRow.items ?? []).some(
-    (item: any) => item.inventory_item_id === body.restockItemId,
-  )) {
-    await convertShelfSuggestion(auth, householdId, body.restockItemId, requestRow.id);
-  }
-
   const priorProposalResult = await auth.db.from("homi_agent_proposals").select("id")
     .eq("household_id", householdId).eq("request_id", requestRow.id).maybeSingle();
   checkAgentDb(priorProposalResult.error);
@@ -772,12 +738,6 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
     p_status: proposalRow ? "proposed" : "no_match",
   });
   checkAgentDb(parsedError);
-  if (body.restockItemId && parsedItems.some(
-    (item) => item.inventory_item_id === body.restockItemId,
-  )) {
-    await convertShelfSuggestion(auth, householdId, body.restockItemId, requestRow.id);
-  }
-
   const overview = await loadOverview(auth, householdId);
   const request = overview.requests.find((entry) => entry.id === requestRow.id);
   const proposal = proposalRow

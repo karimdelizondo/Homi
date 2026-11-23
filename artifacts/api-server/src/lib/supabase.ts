@@ -50,32 +50,6 @@ export function publicConfig() {
  * service key for the same project as publicConfig and never falls back across
  * Original/Development projects.
  */
-export function createCronSupabaseClient(): SupabaseClient | null {
-  const useDevelopment = process.env.NODE_ENV === "development"
-    && process.env.HOMI_USE_DEVELOPMENT_BACKEND === "true"
-    && Boolean(process.env.HOMI_DEV_SUPABASE_URL?.trim());
-  const url = (useDevelopment
-    ? process.env.HOMI_DEV_SUPABASE_URL
-    : process.env.SUPABASE_URL)?.trim() ?? "";
-  const key = (useDevelopment
-    ? process.env.HOMI_DEV_SUPABASE_SECRET_KEY
-    : process.env.HOMI_ORIGINAL_SUPABASE_SECRET_KEY)?.trim() ?? "";
-  let privilegedKey = key.startsWith("sb_secret_");
-  if (!privilegedKey && key.split(".").length === 3) {
-    try {
-      const payload = JSON.parse(Buffer.from(key.split(".")[1]!, "base64url").toString());
-      privilegedKey = payload.role === "service_role";
-    } catch { /* Invalid server configuration: fail closed. */ }
-  }
-  if (
-    !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url)
-    || !privilegedKey
-  ) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-}
-
 export type AuthContext = { db: SupabaseClient; userId: string };
 export async function authenticate(req: Request): Promise<AuthContext> {
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
