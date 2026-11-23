@@ -220,6 +220,72 @@ test("kitchen sponge requests match sponge packs and exclude holders and brushes
   assert.deepEqual(ranked.map((product) => product.sku), ["SPG-102", "SPG-101"]);
 });
 
+test("household essentials find trash bags and general cleaning supplies", () => {
+  const products = [
+    baseProduct({
+      sku: "TRS-101",
+      name: "Tall kitchen trash bags, 30 pack",
+      brand: "Homi Sample",
+      category: "cleaning",
+      size: "30 bags",
+      product_type: "garbage-bags",
+      unit_price_cents: 699,
+      units_per_package: 30,
+      measure_amount: 30,
+      measure_unit: "bag",
+      retailer: "Walmart Canada",
+      product_url: "https://www.walmart.ca/search?q=kitchen%20trash%20bags",
+      tags: ["kitchen", "trash", "illustrative"],
+    }),
+    baseProduct({
+      sku: "PET-004",
+      name: "Dog waste bags",
+      category: "pet",
+      size: "120 bags",
+      product_type: "dog-waste-bags",
+      tags: ["pet", "dog"],
+    }),
+    baseProduct({
+      sku: "CLN-005",
+      name: "All-purpose cleaner",
+      category: "cleaning",
+      product_type: "all-purpose-cleaner",
+      tags: ["cleaning"],
+    }),
+    baseProduct({
+      sku: "CLN-006",
+      name: "Bathroom cleaner, unscented",
+      category: "cleaning",
+      product_type: "bathroom-cleaner",
+      tags: ["cleaning", "unscented"],
+    }),
+    baseProduct({
+      sku: "CLN-001",
+      name: "Dish soap, lemon",
+      category: "cleaning",
+      product_type: "dish-soap",
+      tags: ["cleaning"],
+    }),
+    baseProduct({
+      sku: "CLN-003",
+      name: "Laundry detergent, sensitive",
+      category: "cleaning",
+      product_type: "laundry-detergent",
+      tags: ["cleaning", "sensitive"],
+    }),
+  ];
+  const search = (query: string) => rankAgentProducts(products, {
+    query,
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    urgency: "normal",
+  }, preferences(), 3);
+
+  assert.deepEqual(search("trash bags").map((product) => product.sku), ["TRS-101"]);
+  assert.deepEqual(search("cleaning supplies").map((product) => product.sku), ["CLN-005", "CLN-006"]);
+  assert.deepEqual(search("detergent").map((product) => product.sku), ["CLN-003"]);
+});
+
 test("never-substitute preferences exclude other brands and toilet-paper accessories", () => {
   const ranked = rankAgentProducts([
     baseProduct({ sku: "PREF", brand: "Preferred" }),

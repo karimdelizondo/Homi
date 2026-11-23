@@ -98,9 +98,10 @@ const itemTypes: Array<{ type: string; pattern: RegExp }> = [
   { type: "toilet-paper", pattern: /\b(toilet paper|toilet tissue|toilet rolls?|bathroom tissue)\b/ },
   { type: "paper-towel", pattern: /\b(paper towel|paper towels|kitchen paper towel)\b/ },
   { type: "kitchen-sponge", pattern: /\b(?:(?:kitchen|dish|scrub|cellulose|scouring)\s+)?sponges?\b|\bscouring pads?\b/ },
+  { type: "cleaning-supplies", pattern: /\b(cleaning supplies|cleaning products|household cleaners?)\b/ },
   { type: "dish-soap", pattern: /\b(dish soap|dishwashing liquid|dish detergent)\b/ },
   { type: "baby-laundry-detergent", pattern: /\b(baby laundry detergent)\b/ },
-  { type: "laundry-detergent", pattern: /\b(laundry detergent|washing detergent)\b/ },
+  { type: "laundry-detergent", pattern: /\b(laundry detergent|washing detergent|detergent)\b/ },
   { type: "cleaning-cloth", pattern: /\b(cleaning cloth|cleaning cloths)\b/ },
   { type: "hand-soap", pattern: /\b(hand soap|hand wash)\b/ },
   { type: "facial-tissue", pattern: /\b(facial tissue|face tissue)\b/ },
@@ -129,6 +130,10 @@ function matchesRequestedType(query: string, product: AgentSampleProduct, queryT
     requestedType === "kitchen-sponge"
     && /\b(holder|caddy|rack|dispenser|brush|soap dish|sink organizer|replacement head)\b/.test(productText)
   ) return false;
+  if (requestedType === "cleaning-supplies") {
+    return product.category === "cleaning"
+      && ["all-purpose-cleaner", "bathroom-cleaner", "cleaning-cloth"].includes(product.product_type);
+  }
   if (requestedType) return product.product_type === requestedType;
 
   // For other items, match the product name rather than retailer/category/tag
