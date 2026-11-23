@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import { setAuthTokenGetter, useGetConfig, getGetConfigQueryKey, getGetDemoQueryKey, type AppConfig } from '@workspace/api-client-react';
+import { setAuthRecoveryHandlers, setAuthTokenGetter, useGetConfig, getGetConfigQueryKey, getGetDemoQueryKey, type AppConfig } from '@workspace/api-client-react';
 import { drainPhotoCleanup } from '@/lib/photo-storage';
+import { createExpiredSessionHandler } from '@/lib/auth-recovery';
+import { getOrCreateAuthClient } from '@/lib/auth-client';
+import { associateLegacyHouseholdSelection } from '@/lib/household-selection-state';
 
 type AuthCtx = {
   config: AppConfig | undefined;
@@ -26,9 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const config = cfg.data;
   const client = useMemo(() => {
     if (!config?.configured || !config.supabaseUrl || !config.supabasePublishableKey) return null;
-    return createClient(config.supabaseUrl, config.supabasePublishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    });
+    return getOrCreateAuthClient(
+      config.supabaseUrl,
+      config.supabasePublishableKey,
+      () => createClient(config.supabaseUrl, config.supabasePublishableKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      }),
+    );
   }, [config?.configured, config?.supabaseUrl, config?.supabasePublishableKey]);
 
   const [session, setSession] = useState<Session | null>(null);
@@ -50,7 +57,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (config && !config.configured) setReady(true);
       return;
     }
-    setAuthTokenGetter(async () => (await client.auth.getSession()).data.session?.access_token ?? null);
+    setAuthTokenGetter(async () => {
+      const { data } = await client.auth.getSession();
+      return data.session
+        ? { accessToken: data.session.access_token, userId: data.session.user.id }
+        : null;
+    });
+    const handleExpiredSession = createExpiredSessionHandler({
+      getCurrentIdentity: async () => {
+        const { data } = await client.auth.getSession();
+        return data.session
+          ? { accessToken: data.session.access_token, userId: data.session.user.id }
+          : null;
+      },
+      signOutLocal: async (rejectedAccessToken, rejectedUserId) => {
+        const { data } = await client.auth.getSession();
+        const currentSession = data.session;
+        if (rejectedUserId && currentSession?.user.id && currentSession.user.id !== rejectedUserId) return false;
+        if (!rejectedUserId && currentSession?.access_token && currentSession.access_token !== rejectedAccessToken) return false;
+        await client.auth.signOut({ scope: 'local' });
+        return true;
+      },
+      clearPrivateData: () => clearRef.current(),
+      preserveHouseholdSelection: (userId) => {
+        if (userId) associateLegacyHouseholdSelection(userId, localStorage);
+      },
+      setSessionNull: () => setSession(null),
+      isAtLoginPage: () => {
+        const loginPath = new URL(import.meta.env.BASE_URL, window.location.origin).pathname.replace(/\/+$/, '') || '/';
+        return window.location.pathname.replace(/\/+$/, '') === loginPath.replace(/\/+$/, '') || window.location.pathname === '/';
+      },
+      redirectToLogin: () => {
+        const loginPath = new URL(import.meta.env.BASE_URL, window.location.origin).pathname || '/';
+        window.location.replace(loginPath);
+      },
+    });
+    setAuthRecoveryHandlers({
+      refreshSession: async (rejectedAccessToken, rejectedUserId) => {
+        const before = (await client.auth.getSession()).data.session;
+        if (rejectedUserId && before?.user.id !== rejectedUserId) return false;
+        const { data, error } = await client.auth.refreshSession();
+        return !error
+          && !!data.session
+          && (!rejectedUserId || data.session.user.id === rejectedUserId)
+          && data.session.access_token !== rejectedAccessToken;
+      },
+      onUnauthorized: handleExpiredSession,
+    });
     const apply = (s: Session | null) => {
       if (!active) return;
       const uid = s?.user.id ?? null;
@@ -73,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       sub.subscription.unsubscribe();
       setAuthTokenGetter(null);
+      setAuthRecoveryHandlers(null);
     };
   }, [client, config]);
 
@@ -102,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearRecovery: () => setRecovery(false),
     signOut: async () => {
       clearRef.current();
-      localStorage.removeItem('homi.household');
+      if (session?.user.id) associateLegacyHouseholdSelection(session.user.id, localStorage);
       if (client) await client.auth.signOut();
       setSession(null);
     },

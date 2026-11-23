@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ShoppingBag, Sparkles } from 'lucide-react';
-import type { InventoryReview } from '@workspace/api-client-react';
+import { runInventoryReview, type InventoryReview } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { ProductOffersDialog, type ProductSearchItem } from '@/components/product-offers-dialog';
 import { useAuth } from '@/lib/auth';
@@ -17,21 +17,16 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
     setBusy(true);
     setError('');
     try {
-      const { data } = await client.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error('Please sign in again to run the inventory review.');
-      const response = await fetch(`/api/households/${encodeURIComponent(householdId)}/ai/inventory-review`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        if (response.status === 429) throw new Error('Homi’s shared AI limit of 20 requests for today has been reached.');
-        throw new Error(typeof payload?.error === 'string' ? payload.error : 'The inventory review could not be completed.');
-      }
-      setReview(payload as InventoryReview);
+      setReview(await runInventoryReview(householdId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The inventory review could not be completed.');
+      const apiError = e as { status?: number; data?: { error?: unknown }; message?: string };
+      if (apiError.status === 429) {
+        setError('Homi’s shared AI limit of 20 requests for today has been reached.');
+      } else if (typeof apiError.data?.error === 'string') {
+        setError(apiError.data.error);
+      } else {
+        setError(e instanceof Error ? e.message : 'The inventory review could not be completed.');
+      }
     } finally {
       setBusy(false);
     }

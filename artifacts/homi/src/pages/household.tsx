@@ -4,10 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, Copy, Lock, Trash2, UserPlus } from 'lucide-react';
 import {
   useListMembers, getListMembersQueryKey, useCreateInvite, useRevokeHouseholdInvites, useDeleteHousehold,
-  getListHouseholdsQueryKey, type Household, type Invite,
+  type Household, type Invite,
 } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
 import { afterHouseholdDeletion } from '@/lib/household-state';
+import { householdMembershipQueryKey } from '@/lib/household-selection-state';
+import { useAuth } from '@/lib/auth';
 import { errMsg, formatInviteCode, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, SkeletonRows } from '@/components/homi';
 import { MemberList } from '@/components/views';
@@ -73,6 +75,7 @@ function DeleteHousehold({ household, households }: { household: Household; hous
   const deletion = useDeleteHousehold();
   const queryClient = useQueryClient();
   const { select, clearSelection } = useHousehold();
+  const { session } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
@@ -93,7 +96,7 @@ function DeleteHousehold({ household, households }: { household: Household; hous
     if (!matchesHouseholdName || deletion.isPending) return;
     deletion.mutate({ householdId: household.id }, {
       onSuccess: async () => {
-        const listKey = getListHouseholdsQueryKey();
+        const listKey = householdMembershipQueryKey(session?.user.id);
         const cached = queryClient.getQueryData<Household[]>(listKey) ?? households;
         const immediate = afterHouseholdDeletion(cached, household.id, household.id);
         queryClient.setQueryData(listKey, immediate.households);

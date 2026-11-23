@@ -6,7 +6,16 @@ export type ErrorType<T = unknown> = ApiError<T>;
 
 export type BodyType<T> = T;
 
-export type AuthTokenGetter = () => Promise<string | null> | string | null;
+export type AuthToken =
+  | string
+  | null
+  | { accessToken: string; userId?: string };
+export type AuthTokenGetter = () => Promise<AuthToken> | AuthToken;
+
+export type AuthRecoveryHandlers = {
+  refreshSession: (rejectedAccessToken: string, userId?: string) => Promise<boolean>;
+  onUnauthorized: (rejectedAccessToken: string, userId?: string) => Promise<void> | void;
+};
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
@@ -17,6 +26,13 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
+let _authRecoveryHandlers: AuthRecoveryHandlers | null = null;
+let _refreshInFlight = new Map<string, Promise<boolean>>();
+let _unauthorizedInFlight = new Map<string, Promise<void>>();
+
+function recoveryKey(accessToken: string, userId?: string): string {
+  return userId ? `user:${userId}` : `token:${accessToken}`;
+}
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -42,6 +58,56 @@ export function setBaseUrl(url: string | null): void {
  */
 export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
+}
+
+/**
+ * Register session refresh and terminal unauthorized handling for protected
+ * API requests. customFetch retries a 401 at most once after a successful
+ * refresh. Concurrent failures share one refresh and one terminal cleanup.
+ */
+export function setAuthRecoveryHandlers(handlers: AuthRecoveryHandlers | null): void {
+  _authRecoveryHandlers = handlers;
+  if (!handlers) {
+    _refreshInFlight.clear();
+    _unauthorizedInFlight.clear();
+  }
+}
+
+function refreshAuthSession(rejectedAccessToken: string, userId?: string): Promise<boolean> {
+  if (!_authRecoveryHandlers) return Promise.resolve(false);
+  const key = recoveryKey(rejectedAccessToken, userId);
+  if (_unauthorizedInFlight.has(key)) return Promise.resolve(false);
+  const existing = _refreshInFlight.get(key);
+  if (existing) return existing;
+
+  const handler = _authRecoveryHandlers;
+  let pending!: Promise<boolean>;
+  pending = Promise.resolve()
+      .then(() => handler.refreshSession(rejectedAccessToken, userId))
+      .catch(() => false)
+      .finally(() => {
+        if (_refreshInFlight.get(key) === pending) _refreshInFlight.delete(key);
+      });
+  _refreshInFlight.set(key, pending);
+  return pending;
+}
+
+function handleUnauthorized(rejectedAccessToken: string, userId?: string): Promise<void> {
+  if (!_authRecoveryHandlers) return Promise.resolve();
+  const key = recoveryKey(rejectedAccessToken, userId);
+  const existing = _unauthorizedInFlight.get(key);
+  if (existing) return existing;
+
+  const handler = _authRecoveryHandlers;
+  let pending!: Promise<void>;
+  pending = Promise.resolve()
+      .then(() => handler.onUnauthorized(rejectedAccessToken, userId))
+      .catch(() => undefined)
+      .finally(() => {
+        if (_unauthorizedInFlight.get(key) === pending) _unauthorizedInFlight.delete(key);
+      });
+  _unauthorizedInFlight.set(key, pending);
+  return pending;
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -351,8 +417,11 @@ export async function customFetch<T = unknown>(
 
   // Attach bearer token when an auth getter is configured and no
   // Authorization header has been explicitly provided.
+  let requestUserId: string | undefined;
   if (_authTokenGetter && !headers.has("authorization")) {
-    const token = await _authTokenGetter();
+    const authToken = await _authTokenGetter();
+    const token = typeof authToken === "string" ? authToken : authToken?.accessToken;
+    requestUserId = typeof authToken === "object" && authToken ? authToken.userId : undefined;
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
@@ -360,7 +429,42 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  const send = (requestHeaders: Headers) => fetch(
+    isRequest(input) ? input.clone() : input,
+    { ...init, method, headers: requestHeaders },
+  );
+
+  let response = await send(headers);
+  const rejectedAccessToken = headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+
+  if (response.status === 401 && rejectedAccessToken && _authRecoveryHandlers) {
+    const refreshed = await refreshAuthSession(rejectedAccessToken, requestUserId);
+    let retryToken: string | null = null;
+    let retryUserId: string | undefined;
+    if (refreshed && _authTokenGetter) {
+      try {
+        const authToken = await _authTokenGetter();
+        retryToken = typeof authToken === "string" ? authToken : authToken?.accessToken ?? null;
+        retryUserId = typeof authToken === "object" && authToken ? authToken.userId : undefined;
+      } catch {
+        retryToken = null;
+      }
+    }
+
+    const sameAccount = !requestUserId || retryUserId === requestUserId;
+    if (retryToken && sameAccount) {
+      const retryHeaders = new Headers(headers);
+      retryHeaders.set("authorization", `Bearer ${retryToken}`);
+      response = await send(retryHeaders);
+    }
+
+    if (!refreshed || !retryToken || !sameAccount || response.status === 401) {
+      await handleUnauthorized(
+        retryToken && sameAccount ? retryToken : rejectedAccessToken,
+        requestUserId,
+      );
+    }
+  }
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

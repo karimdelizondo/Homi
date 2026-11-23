@@ -5,6 +5,7 @@ import { LogOut } from 'lucide-react';
 import { useCreateHousehold, useJoinHousehold, getListHouseholdsQueryKey, type Household } from '@workspace/api-client-react';
 import { useAuth } from '@/lib/auth';
 import { useHousehold } from '@/lib/household';
+import { householdMembershipQueryKey } from '@/lib/household-selection-state';
 import { JOIN_KEY, captureJoinToken, errMsg, formatInviteCode, isValidInviteCode, normalizeInviteCode, isSetupError, usePageMeta } from '@/lib/util';
 import { Logo, ErrorPanel } from '@/components/homi';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ export default function Onboarding() {
 
   const done = (h: Household) => {
     sessionStorage.removeItem(JOIN_KEY);
-    qc.setQueryData(getListHouseholdsQueryKey(), (old: Household[] | undefined) => [...(old ?? []).filter((x) => x.id !== h.id), h]);
+    qc.setQueryData(householdMembershipQueryKey(session?.user.id), (old: Household[] | undefined) => [...(old ?? []).filter((x) => x.id !== h.id), h]);
     void qc.invalidateQueries({ queryKey: getListHouseholdsQueryKey() });
     select(h.id);
     nav('/dashboard');
