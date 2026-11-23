@@ -945,16 +945,13 @@ components:
           items: { $ref: "#/components/schemas/PurchasingAgentAutomationRun" }
     PurchasingAgentAutomationRun:
       type: object
-      required: [id, jobName, startedAt, finishedAt, status, householdsProcessed, itemsCreated, errorMessage]
+      required: [id, jobName, startedAt, finishedAt, status]
       properties:
         id: { type: string, format: uuid }
         jobName: { type: string, enum: [low-stock-scan, expire-stale, monthly-rollover] }
         startedAt: { type: string, format: date-time }
         finishedAt: { type: ["string", "null"], format: date-time }
         status: { type: string, enum: [success, partial, failed] }
-        householdsProcessed: { type: integer, minimum: 0 }
-        itemsCreated: { type: integer, minimum: 0 }
-        errorMessage: { type: ["string", "null"] }
     CronRunAccepted:
       type: object
       required: [accepted, alreadyRunning, jobName, runId]

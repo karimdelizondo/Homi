@@ -53,6 +53,22 @@ function checkAgentDb(error: { code?: string; message: string } | null): void {
   checkDb(error);
 }
 
+async function convertShelfSuggestion(
+  auth: AuthContext,
+  householdId: string,
+  shelfItemId: string,
+  requestId: string,
+): Promise<void> {
+  const { error } = await auth.db.rpc("homi_convert_shelf_suggestion", {
+    p_household_id: householdId,
+    p_shelf_item_id: shelfItemId,
+    p_request_id: requestId,
+  });
+  if (error && !["PGRST202", "PGRST203", "42883"].includes(error.code ?? "")) {
+    checkAgentDb(error);
+  }
+}
+
 const safeName = (value: unknown, fallback = "") => typeof value === "string" ? value : fallback;
 const money = (value: unknown) => Number(value ?? 0);
 
@@ -405,14 +421,10 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
   checkAgentDb(requestError);
   const requestRow = storedRequest?.request;
   if (!requestRow?.id) throw new HttpError(502, "Homi could not save the request. Try again.");
-  if (body.restockItemId) {
-    const { error: conversionError } = await auth.db.rpc("homi_convert_shelf_suggestion", {
-      p_household_id: householdId,
-      p_shelf_item_id: body.restockItemId,
-    });
-    if (conversionError && !["PGRST202", "PGRST203", "42883"].includes(conversionError.code ?? "")) {
-      checkAgentDb(conversionError);
-    }
+  if (body.restockItemId && (requestRow.items ?? []).some(
+    (item: any) => item.inventory_item_id === body.restockItemId,
+  )) {
+    await convertShelfSuggestion(auth, householdId, body.restockItemId, requestRow.id);
   }
 
   const priorProposalResult = await auth.db.from("homi_agent_proposals").select("id")
@@ -479,7 +491,9 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
   };
   const catalog = (catalogResult.data ?? []) as AgentSampleProduct[];
   const matchedSearches = new Map<string, { input: ReturnType<typeof validateSearchProductsInput>; products: AgentSampleProduct[] }>();
-  const structuredItems = new Map<string, { name: string; quantity: number; urgency: string }>();
+  const structuredItems = new Map<string, {
+    inventory_item_id: string; name: string; quantity: number; urgency: string;
+  }>();
   const searchResultsForResponse = new Map<string, AgentSampleProduct[]>();
   const toolActivity: Array<{ id: string; action: string; actorRole: "system"; createdAt: string; summary: string }> = [];
   let proposalRow: any = null;
@@ -618,6 +632,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
         matchedSearches.set(input.inventory_item_id, { input: searchInput, products: results });
         searchResultsForResponse.set(input.inventory_item_id, results);
         structuredItems.set(input.inventory_item_id, {
+          inventory_item_id: input.inventory_item_id,
           name: householdItem.name,
           quantity: restockSuggestion?.suggestedQuantity ?? input.quantity,
           urgency: input.urgency,
@@ -757,6 +772,11 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
     p_status: proposalRow ? "proposed" : "no_match",
   });
   checkAgentDb(parsedError);
+  if (body.restockItemId && parsedItems.some(
+    (item) => item.inventory_item_id === body.restockItemId,
+  )) {
+    await convertShelfSuggestion(auth, householdId, body.restockItemId, requestRow.id);
+  }
 
   const overview = await loadOverview(auth, householdId);
   const request = overview.requests.find((entry) => entry.id === requestRow.id);

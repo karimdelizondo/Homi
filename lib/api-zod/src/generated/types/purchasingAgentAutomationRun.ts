@@ -15,10 +15,4 @@ export interface PurchasingAgentAutomationRun {
   /** @nullable */
   finishedAt: Date | null;
   status: PurchasingAgentAutomationRunStatus;
-  /** @minimum 0 */
-  householdsProcessed: number;
-  /** @minimum 0 */
-  itemsCreated: number;
-  /** @nullable */
-  errorMessage: string | null;
 }

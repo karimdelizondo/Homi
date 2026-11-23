@@ -78,9 +78,13 @@ test("automation migration protects draft writes and retains purchase history", 
   assert.match(migration, /grant select,insert,update on public\.shelf_suggestions to service_role/i);
   assert.match(migration, /cron_authorization_expired/);
   assert.match(migration, /cron_proposal_expired/);
+  assert.match(migration, /requested_by=auth\.uid\(\)/);
+  assert.match(migration, /jsonb_array_elements\(v_request\.items\)/);
   assert.match(migration, /'pending_admin_authorization'[\s\S]*?created_at<=p_now-interval '7 days'/);
   assert.match(migration, /created_at>=clock_timestamp\(\)-interval '7 days'/);
   assert.match(migration, /default 'America\/Edmonton'/);
+  assert.doesNotMatch(migration, /create policy cron_runs_admin_read/i);
+  assert.match(migration, /not has_table_privilege\('authenticated','public\.cron_runs','SELECT'\)/);
   assert.match(migration, /delete from public\.shelf_suggestions where household_id=p_household_id/i);
   assert.doesNotMatch(migration, /insert into public\.(?:homi_agent_proposals|homi_agent_orders|purchase_proposals|mock_orders)/i);
   assert.doesNotMatch(migration, /homi_reserve_ai_request/i);

@@ -3,6 +3,8 @@
 This feature is prepared for Supabase Cron (`pg_cron` + `pg_net`). It does not
 run automatically when the app starts. The API endpoints accept only the
 `x-cron-secret` header and use a server-only Supabase service key.
+Cron run rows are service-role-only; the admin-checked status endpoint returns
+only job name, timestamps, and outcome—not cross-household counts or errors.
 
 ## Activation prerequisites
 

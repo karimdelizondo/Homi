@@ -744,22 +744,13 @@ export const GetPurchasingAgentAutomationParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })
 
-export const getPurchasingAgentAutomationResponseLastRunsItemHouseholdsProcessedMin = 0;
-
-export const getPurchasingAgentAutomationResponseLastRunsItemItemsCreatedMin = 0;
-
-
-
 export const GetPurchasingAgentAutomationResponse = zod.object({
   "lastRuns": zod.array(zod.object({
   "id": zod.string().uuid(),
   "jobName": zod.enum(['low-stock-scan', 'expire-stale', 'monthly-rollover']),
   "startedAt": zod.coerce.date(),
   "finishedAt": zod.coerce.date().nullable(),
-  "status": zod.enum(['success', 'partial', 'failed']),
-  "householdsProcessed": zod.number().int().min(getPurchasingAgentAutomationResponseLastRunsItemHouseholdsProcessedMin),
-  "itemsCreated": zod.number().int().min(getPurchasingAgentAutomationResponseLastRunsItemItemsCreatedMin),
-  "errorMessage": zod.string().nullable()
+  "status": zod.enum(['success', 'partial', 'failed'])
 }))
 })
 

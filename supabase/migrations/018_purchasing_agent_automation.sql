@@ -78,14 +78,7 @@ create table public.cron_runs (
 );
 create index cron_runs_job_recent on public.cron_runs(job_name,started_at desc);
 alter table public.cron_runs enable row level security;
-create policy cron_runs_admin_read on public.cron_runs
-  for select to authenticated
-  using (exists (
-    select 1 from public.household_members member
-    where member.user_id=auth.uid() and member.role='admin'
-  ));
 revoke all on public.cron_runs from public,anon,authenticated;
-grant select on public.cron_runs to authenticated;
 grant select,insert,update on public.cron_runs to service_role;
 
 create table public.shelf_suggestions (
@@ -131,12 +124,29 @@ alter table public.notifications
   check (target_path in ('/inventory','/purchases','/purchasing-agent'));
 
 create function public.homi_convert_shelf_suggestion(
-  p_household_id uuid,p_shelf_item_id uuid
+  p_household_id uuid,p_shelf_item_id uuid,p_request_id uuid
 )
 returns void language plpgsql security definer set search_path = pg_catalog as $$
-declare v_suggestion public.shelf_suggestions;
+declare
+  v_suggestion public.shelf_suggestions;
+  v_request public.homi_agent_requests;
 begin
   perform homi_private.require_member(p_household_id);
+  if p_shelf_item_id is null or p_request_id is null then
+    raise exception 'A shelf item and saved replenishment request are required.' using errcode='22023';
+  end if;
+  select * into v_request
+    from public.homi_agent_requests
+   where id=p_request_id
+     and household_id=p_household_id
+     and requested_by=auth.uid()
+   for share;
+  if not found or not exists (
+    select 1 from jsonb_array_elements(v_request.items) request_item(value)
+     where request_item.value->>'inventory_item_id'=p_shelf_item_id::text
+  ) then
+    raise exception 'The saved request does not include this shelf item.' using errcode='22023';
+  end if;
   update public.shelf_suggestions
      set status='converted'
    where household_id=p_household_id
@@ -147,17 +157,18 @@ begin
   perform homi_private.homi_agent_audit(
     p_household_id,'shelf_suggestion_converted',
     'A roommate sent an automated shelf suggestion as a replenishment request.',
-    null,null,jsonb_build_object(
+    p_request_id,null,jsonb_build_object(
       'shelf_suggestion_id',v_suggestion.id,
+      'request_id',p_request_id,
       'shelf_item_id',v_suggestion.shelf_item_id,
       'suggested_quantity',v_suggestion.suggested_quantity
     )
   );
 end;
 $$;
-revoke all on function public.homi_convert_shelf_suggestion(uuid,uuid)
+revoke all on function public.homi_convert_shelf_suggestion(uuid,uuid,uuid)
   from public,anon,authenticated,service_role;
-grant execute on function public.homi_convert_shelf_suggestion(uuid,uuid) to authenticated;
+grant execute on function public.homi_convert_shelf_suggestion(uuid,uuid,uuid) to authenticated;
 
 create function public.homi_cron_create_shelf_suggestions(
   p_household_id uuid,p_run_id uuid,p_local_day date,p_suggestions jsonb
@@ -622,9 +633,18 @@ select
     and not has_table_privilege('authenticated','public.shelf_suggestions','INSERT')
     and not has_table_privilege('authenticated','public.shelf_suggestions','UPDATE') as suggestions_client_write_blocked,
   has_table_privilege('service_role','public.shelf_suggestions','INSERT')
+    and has_table_privilege('service_role','public.cron_runs','SELECT')
     and has_table_privilege('service_role','public.cron_runs','UPDATE') as cron_server_privileges_ready,
+  not has_table_privilege('authenticated','public.cron_runs','SELECT')
+    and not has_table_privilege('anon','public.cron_runs','SELECT') as run_history_client_read_blocked,
   has_function_privilege('authenticated','public.homi_cron_expire_household(uuid,timestamptz)','EXECUTE') as authenticated_can_expire,
   has_function_privilege('service_role','public.homi_cron_expire_household(uuid,timestamptz)','EXECUTE') as service_role_can_expire,
+  has_function_privilege('authenticated','public.homi_convert_shelf_suggestion(uuid,uuid,uuid)','EXECUTE')
+    and not has_function_privilege('anon','public.homi_convert_shelf_suggestion(uuid,uuid,uuid)','EXECUTE') as member_conversion_rpc_ready,
+  has_function_privilege('service_role','public.homi_cron_create_shelf_suggestions(uuid,uuid,date,jsonb)','EXECUTE')
+    and not has_function_privilege('authenticated','public.homi_cron_create_shelf_suggestions(uuid,uuid,date,jsonb)','EXECUTE') as cron_draft_rpc_service_only,
+  has_function_privilege('service_role','public.homi_cron_monthly_rollover_household(uuid,date,timestamptz)','EXECUTE')
+    and not has_function_privilege('authenticated','public.homi_cron_monthly_rollover_household(uuid,date,timestamptz)','EXECUTE') as cron_rollover_rpc_service_only,
   exists (
     select 1 from pg_index
     where indexrelid='public.shelf_suggestions_one_open_per_item'::regclass

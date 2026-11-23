@@ -105,9 +105,7 @@ export default function HouseholdPage() {
                               </span>
                               <span className="block text-xs">
                                 {new Date(run.startedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}
-                                {jobName === 'low-stock-scan' ? ` · ${run.itemsCreated} draft${run.itemsCreated === 1 ? '' : 's'}` : ''}
                               </span>
-                              {run.errorMessage && <span className="block text-xs text-destructive">{run.errorMessage}</span>}
                             </>
                           )}
                         </dd>

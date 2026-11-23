@@ -142,8 +142,10 @@ router.get(
     const { householdId } = parse(GetPurchasingAgentAutomationParams, req.params);
     const auth = await authenticate(req);
     await requireMember(auth, householdId, true);
-    const { data, error } = await auth.db.from("cron_runs")
-      .select("id,job_name,started_at,finished_at,status,households_processed,items_created,error_message")
+    const serviceDb = createCronSupabaseClient();
+    if (!serviceDb) throw new HttpError(503, "Scheduled automation is not configured on this server.");
+    const { data, error } = await serviceDb.from("cron_runs")
+      .select("id,job_name,started_at,finished_at,status")
       .order("started_at", { ascending: false })
       .limit(30);
     checkDb(error);
@@ -155,9 +157,6 @@ router.get(
         startedAt: row.started_at,
         finishedAt: row.finished_at,
         status: row.status,
-        householdsProcessed: Number(row.households_processed),
-        itemsCreated: Number(row.items_created),
-        errorMessage: row.error_message,
       };
       if (!latest.has(run.jobName)) latest.set(run.jobName, run as PurchasingAgentAutomationRun);
     }
