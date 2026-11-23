@@ -290,6 +290,64 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PurchasingAgentOverview" }
+  /households/{householdId}/purchasing-agent/automation:
+    get:
+      operationId: getPurchasingAgentAutomation
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Most recent scheduled Purchasing Agent runs, for household admins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchasingAgentAutomationStatus" }
+        "403":
+          description: Only a household administrator can view automation history
+  /internal/cron/low-stock-scan:
+    post:
+      operationId: runPurchasingAgentLowStockScan
+      parameters:
+        - { $ref: "#/components/parameters/CronSecret" }
+      responses:
+        "202":
+          description: The secured background scan was accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronRunAccepted" }
+        "401":
+          description: The cron secret is missing or invalid
+        "503":
+          description: The server-side Supabase service key is not configured
+  /internal/cron/expire-stale:
+    post:
+      operationId: runPurchasingAgentExpireStale
+      parameters:
+        - { $ref: "#/components/parameters/CronSecret" }
+      responses:
+        "202":
+          description: The secured expiry job was accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronRunAccepted" }
+        "401":
+          description: The cron secret is missing or invalid
+        "503":
+          description: The server-side Supabase service key is not configured
+  /internal/cron/monthly-rollover:
+    post:
+      operationId: runPurchasingAgentMonthlyRollover
+      parameters:
+        - { $ref: "#/components/parameters/CronSecret" }
+      responses:
+        "202":
+          description: The secured monthly job was accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronRunAccepted" }
+        "401":
+          description: The cron secret is missing or invalid
+        "503":
+          description: The server-side Supabase service key is not configured
   /households/{householdId}/purchasing-agent/limits:
     patch:
       operationId: updatePurchasingAgentLimits
@@ -482,6 +540,12 @@ paths:
               schema: { $ref: "#/components/schemas/DemoHome" }
 components:
   parameters:
+    CronSecret:
+      name: x-cron-secret
+      in: header
+      required: true
+      description: Secret held in Replit Secrets; never include it in source code or logs
+      schema: { type: string, minLength: 1 }
     HouseholdId:
       name: householdId
       in: path
@@ -863,6 +927,7 @@ components:
       required: [inventoryItemId, itemName, category, currentQuantity, unit, lowThreshold, parLevel, suggestedQuantity, usualMonthlyConsumption]
       properties:
         inventoryItemId: { type: string, format: uuid }
+        shelfSuggestionId: { type: ["string", "null"], format: uuid }
         itemName: { type: string }
         category: { type: string }
         currentQuantity: { type: number, minimum: 0 }
@@ -871,6 +936,33 @@ components:
         parLevel: { type: number, minimum: 0 }
         suggestedQuantity: { type: number, minimum: 0 }
         usualMonthlyConsumption: { type: ["number", "null"], minimum: 0 }
+    PurchasingAgentAutomationStatus:
+      type: object
+      required: [lastRuns]
+      properties:
+        lastRuns:
+          type: array
+          items: { $ref: "#/components/schemas/PurchasingAgentAutomationRun" }
+    PurchasingAgentAutomationRun:
+      type: object
+      required: [id, jobName, startedAt, finishedAt, status, householdsProcessed, itemsCreated, errorMessage]
+      properties:
+        id: { type: string, format: uuid }
+        jobName: { type: string, enum: [low-stock-scan, expire-stale, monthly-rollover] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: ["string", "null"], format: date-time }
+        status: { type: string, enum: [success, partial, failed] }
+        householdsProcessed: { type: integer, minimum: 0 }
+        itemsCreated: { type: integer, minimum: 0 }
+        errorMessage: { type: ["string", "null"] }
+    CronRunAccepted:
+      type: object
+      required: [accepted, alreadyRunning, jobName, runId]
+      properties:
+        accepted: { type: boolean }
+        alreadyRunning: { type: boolean }
+        jobName: { type: string, enum: [low-stock-scan, expire-stale, monthly-rollover] }
+        runId: { type: string, format: uuid }
     AgentRequest:
       type: object
       required: [id, householdId, originalText, notes, items, status, createdByName, createdAt]

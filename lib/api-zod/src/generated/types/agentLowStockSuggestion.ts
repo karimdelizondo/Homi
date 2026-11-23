@@ -8,6 +8,8 @@
 
 export interface AgentLowStockSuggestion {
   inventoryItemId: string;
+  /** @nullable */
+  shelfSuggestionId?: string | null;
   itemName: string;
   category: string;
   /** @minimum 0 */

@@ -291,7 +291,7 @@ export default function PurchasingAgent() {
                       <section className="mb-5 rounded-2xl border border-accent/25 bg-accent/5 p-4" aria-labelledby="low-stock-suggestions-heading">
                         <div className="flex items-center gap-2">
                           <PackageCheck className="h-4 w-4 text-accent" aria-hidden="true" />
-                          <h3 id="low-stock-suggestions-heading" className="font-semibold">From your low-stock shelf</h3>
+                          <h3 id="low-stock-suggestions-heading" className="font-semibold">Suggested from your shelf</h3>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">Suggestions use current quantities and each item’s restock target. They create drafts only; the household admin still must authorize the exact proposal.</p>
                         <ul className="mt-3 space-y-2">

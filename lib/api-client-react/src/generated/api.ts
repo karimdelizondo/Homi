@@ -37,6 +37,7 @@ import type {
   CheckoutConfirmation,
   CheckoutSessionConfirmationInput,
   ConsumptionInput,
+  CronRunAccepted,
   DemoHome,
   HealthStatus,
   Household,
@@ -60,6 +61,7 @@ import type {
   PurchaseProposal,
   PurchaseProposalInput,
   Purchases,
+  PurchasingAgentAutomationStatus,
   PurchasingAgentOverview,
   SimulatedPurchase,
   SimulatedPurchaseInput,
@@ -1956,6 +1958,305 @@ export function useGetPurchasingAgentOverview<TData = Awaited<ReturnType<typeof 
 
 
 
+
+export const getGetPurchasingAgentAutomationUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/automation`
+}
+
+export const getPurchasingAgentAutomation = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<PurchasingAgentAutomationStatus> => {
+
+  return customFetch<PurchasingAgentAutomationStatus>(getGetPurchasingAgentAutomationUrl(householdId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPurchasingAgentAutomationQueryKey = (householdId: string,) => {
+    return [
+    `/api/households/${householdId}/purchasing-agent/automation`
+    ] as const;
+    }
+
+
+export const getGetPurchasingAgentAutomationQueryOptions = <TData = Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError = ErrorType<void>>(householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPurchasingAgentAutomationQueryKey(householdId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>> = ({ signal }) => getPurchasingAgentAutomation(householdId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: householdId !== null && householdId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPurchasingAgentAutomationQueryResult = NonNullable<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>>
+export type GetPurchasingAgentAutomationQueryError = ErrorType<void>
+
+
+export function useGetPurchasingAgentAutomation<TData = Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError = ErrorType<void>>(
+ householdId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasingAgentAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasingAgentAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPurchasingAgentAutomation<TData = Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasingAgentAutomation>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasingAgentAutomation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPurchasingAgentAutomation<TData = Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPurchasingAgentAutomation<TData = Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentAutomation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPurchasingAgentAutomationQueryOptions(householdId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRunPurchasingAgentLowStockScanUrl = () => {
+
+
+
+
+  return `/api/internal/cron/low-stock-scan`
+}
+
+export const runPurchasingAgentLowStockScan = async ( options?: Parameters<typeof customFetch>[1]): Promise<CronRunAccepted> => {
+
+  return customFetch<CronRunAccepted>(getRunPurchasingAgentLowStockScanUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunPurchasingAgentLowStockScanMutationKey = () => ['runPurchasingAgentLowStockScan'] as const;
+
+export const getRunPurchasingAgentLowStockScanMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>, TError,void, TContext> => {
+
+const mutationKey = getRunPurchasingAgentLowStockScanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>, void> = () => {
+
+
+          return  runPurchasingAgentLowStockScan(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunPurchasingAgentLowStockScanMutationResult = NonNullable<Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>>
+
+    export type RunPurchasingAgentLowStockScanMutationError = ErrorType<void>
+
+
+    export const useRunPurchasingAgentLowStockScan = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runPurchasingAgentLowStockScan>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunPurchasingAgentLowStockScanMutationOptions(options), queryClient);
+    }
+
+export const getRunPurchasingAgentExpireStaleUrl = () => {
+
+
+
+
+  return `/api/internal/cron/expire-stale`
+}
+
+export const runPurchasingAgentExpireStale = async ( options?: Parameters<typeof customFetch>[1]): Promise<CronRunAccepted> => {
+
+  return customFetch<CronRunAccepted>(getRunPurchasingAgentExpireStaleUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunPurchasingAgentExpireStaleMutationKey = () => ['runPurchasingAgentExpireStale'] as const;
+
+export const getRunPurchasingAgentExpireStaleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>, TError,void, TContext> => {
+
+const mutationKey = getRunPurchasingAgentExpireStaleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>, void> = () => {
+
+
+          return  runPurchasingAgentExpireStale(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunPurchasingAgentExpireStaleMutationResult = NonNullable<Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>>
+
+    export type RunPurchasingAgentExpireStaleMutationError = ErrorType<void>
+
+
+    export const useRunPurchasingAgentExpireStale = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runPurchasingAgentExpireStale>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunPurchasingAgentExpireStaleMutationOptions(options), queryClient);
+    }
+
+export const getRunPurchasingAgentMonthlyRolloverUrl = () => {
+
+
+
+
+  return `/api/internal/cron/monthly-rollover`
+}
+
+export const runPurchasingAgentMonthlyRollover = async ( options?: Parameters<typeof customFetch>[1]): Promise<CronRunAccepted> => {
+
+  return customFetch<CronRunAccepted>(getRunPurchasingAgentMonthlyRolloverUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunPurchasingAgentMonthlyRolloverMutationKey = () => ['runPurchasingAgentMonthlyRollover'] as const;
+
+export const getRunPurchasingAgentMonthlyRolloverMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>, TError,void, TContext> => {
+
+const mutationKey = getRunPurchasingAgentMonthlyRolloverMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>, void> = () => {
+
+
+          return  runPurchasingAgentMonthlyRollover(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunPurchasingAgentMonthlyRolloverMutationResult = NonNullable<Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>>
+
+    export type RunPurchasingAgentMonthlyRolloverMutationError = ErrorType<void>
+
+
+    export const useRunPurchasingAgentMonthlyRollover = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runPurchasingAgentMonthlyRollover>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunPurchasingAgentMonthlyRolloverMutationOptions(options), queryClient);
+    }
 
 export const getUpdatePurchasingAgentLimitsUrl = (householdId: string,) => {
 
