@@ -841,7 +841,7 @@ components:
           type: boolean
     PurchasingAgentOverview:
       type: object
-      required: [requests, proposals, orders, limits, preferences, activity, remainingRequestsToday, lowStockSuggestions]
+      required: [requests, proposals, orders, limits, preferences, remainingRequestsToday, lowStockSuggestions]
       properties:
         requests:
           type: array
@@ -854,9 +854,6 @@ components:
           items: { $ref: "#/components/schemas/AgentOrder" }
         limits: { $ref: "#/components/schemas/AgentLimits" }
         preferences: { $ref: "#/components/schemas/AgentPreferences" }
-        activity:
-          type: array
-          items: { $ref: "#/components/schemas/AgentActivity" }
         remainingRequestsToday: { type: integer, minimum: 0, maximum: 20 }
         lowStockSuggestions:
           type: array

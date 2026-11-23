@@ -805,23 +805,6 @@ export interface AgentPreferences {
   substitutionPolicy: AgentPreferencesSubstitutionPolicy;
 }
 
-export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];
-
-
-export const AgentActivityActorRole = {
-  admin: 'admin',
-  member: 'member',
-  system: 'system',
-} as const;
-
-export interface AgentActivity {
-  id: string;
-  action: string;
-  actorRole: AgentActivityActorRole;
-  createdAt: string;
-  summary: string;
-}
-
 export interface AgentLowStockSuggestion {
   inventoryItemId: string;
   itemName: string;
@@ -848,7 +831,6 @@ export interface PurchasingAgentOverview {
   orders: AgentOrder[];
   limits: AgentLimits;
   preferences: AgentPreferences;
-  activity: AgentActivity[];
   /**
      * @minimum 0
      * @maximum 20
@@ -905,6 +887,23 @@ export interface AgentLimitsInput {
      * @maximum 30000
      */
   monthlyLimitCents: number;
+}
+
+export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];
+
+
+export const AgentActivityActorRole = {
+  admin: 'admin',
+  member: 'member',
+  system: 'system',
+} as const;
+
+export interface AgentActivity {
+  id: string;
+  action: string;
+  actorRole: AgentActivityActorRole;
+  createdAt: string;
+  summary: string;
 }
 
 export interface AgentRequestInput {

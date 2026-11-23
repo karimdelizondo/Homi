@@ -724,13 +724,6 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "sizePreference": zod.string(),
   "substitutionPolicy": zod.enum(['allow', 'ask', 'never'])
 }),
-  "activity": zod.array(zod.object({
-  "id": zod.string().uuid(),
-  "action": zod.string(),
-  "actorRole": zod.enum(['admin', 'member', 'system']),
-  "createdAt": zod.coerce.date(),
-  "summary": zod.string()
-})),
   "remainingRequestsToday": zod.number().int().min(getPurchasingAgentOverviewResponseRemainingRequestsTodayMin).max(getPurchasingAgentOverviewResponseRemainingRequestsTodayMax),
   "lowStockSuggestions": zod.array(zod.object({
   "inventoryItemId": zod.string().uuid(),

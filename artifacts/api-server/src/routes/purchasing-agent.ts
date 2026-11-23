@@ -66,7 +66,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     ordersResult,
     limitsResult,
     preferencesResult,
-    activityResult,
     remainingResult,
     inventoryResult,
     consumptionResult,
@@ -79,8 +78,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(50),
     auth.db.from("homi_agent_limits").select("*").eq("household_id", householdId).maybeSingle(),
     auth.db.from("homi_agent_preferences").select("*").eq("household_id", householdId).maybeSingle(),
-    auth.db.from("homi_agent_audit").select("*")
-      .eq("household_id", householdId).order("created_at", { ascending: false }).limit(40),
     auth.db.rpc("homi_get_ai_requests_remaining", { p_household_id: householdId }),
     auth.db.from("inventory_items")
       .select("id,name,category,quantity,unit,low_threshold,par_level,running_low")
@@ -89,7 +86,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       .eq("household_id", householdId).eq("event_type", "consumed")
       .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(5000),
   ]);
-  for (const result of [requestsResult, proposalsResult, ordersResult, limitsResult, preferencesResult, activityResult]) {
+  for (const result of [requestsResult, proposalsResult, ordersResult, limitsResult, preferencesResult]) {
     checkAgentDb(result.error);
   }
   checkAgentDb(remainingResult.error);
@@ -299,13 +296,6 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       sizePreference: preferencesResult.data?.size_preference ?? "standard",
       substitutionPolicy: preferencesResult.data?.substitution_policy ?? "ask",
     },
-    activity: (activityResult.data ?? []).map((row: any) => ({
-      id: row.id,
-      action: row.action,
-      actorRole: row.actor_role,
-      createdAt: row.created_at,
-      summary: row.summary,
-    })),
     remainingRequestsToday: Math.max(0, Math.min(20, Number(remainingResult.data ?? 20))),
     lowStockSuggestions,
   });

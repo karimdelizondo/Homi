@@ -270,6 +270,24 @@ export default function Purchases() {
                 <ul className="space-y-4">
                   {purchases.data.proposals.map((proposal) => {
                     const isSample = proposal.productTitle.startsWith('[Homi sample] ');
+                    const ownAllocation = proposal.allocations.find((allocation) => allocation.userId === userId);
+                    const ownContribution = ownAllocation
+                      ? proposal.contributions.find((entry) => entry.userId === ownAllocation.userId)
+                      : undefined;
+                    const ownContributionStatus = ownContribution
+                      ? ownContribution.status === 'pending_test'
+                        ? 'Awaiting verified Stripe event'
+                        : ownContribution.status === 'paid_test'
+                          ? 'Paid · Test Mode'
+                          : ownContribution.status === 'failed_test'
+                            ? 'Failed · Test Mode'
+                            : 'Checkout expired · Test Mode'
+                      : 'Not started';
+                    const mayStartOwnContribution = purchases.data?.testCheckoutReady === true
+                      && proposal.status === 'approved'
+                      && !!ownAllocation
+                      && ownAllocation.amountCents >= 50
+                      && ownContribution?.status !== 'paid_test';
                     return (
                     <li key={proposal.id} data-testid={`purchase-proposal-${proposal.id}`} className="rounded-3xl border border-card-border bg-card p-5 md:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -312,25 +330,10 @@ export default function Purchases() {
                         {' '}when an admin records the simulated purchase.
                       </p>
 
-                      {proposal.allocations.length > 0 && (
-                        <div className="mt-4 rounded-2xl border border-border p-3">
-                          <p className="text-sm font-medium">Exact equal split of the estimate</p>
-                          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                            {proposal.allocations.map((allocation) => (
-                              <li key={allocation.userId} className="flex justify-between text-sm">
-                                <span>{allocation.displayName}</span>
-                                <span className="font-mono">{cad(allocation.amountCents)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                          <p className="mt-2 text-xs text-muted-foreground">Whole-cent remainder is assigned in household join order so the amounts sum exactly.</p>
-                        </div>
-                      )}
-
-                      {purchases.data?.contributionsEnabled && proposal.allocations.length > 0 && (
-                        <section className="mt-4 rounded-2xl border border-border p-3" aria-label="Test Mode contributions">
+                      {purchases.data?.contributionsEnabled && ownAllocation && (
+                        <section className="mt-4 rounded-2xl border border-border p-3" aria-label="Your Test Mode contribution">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h4 className="text-sm font-semibold">Roommate contributions</h4>
+                            <h4 className="text-sm font-semibold">Your Test Mode contribution</h4>
                             <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-accent">
                               TEST MODE
                             </span>
@@ -338,60 +341,37 @@ export default function Purchases() {
                           <p className="mt-1 text-xs text-muted-foreground">
                             Test payments are not pooled and cannot complete or fund this purchase.
                           </p>
-                          <ul className="mt-3 space-y-2">
-                            {proposal.allocations.map((allocation) => {
-                              const latest = proposal.contributions.find((entry) => entry.userId === allocation.userId);
-                              const isOwn = allocation.userId === userId;
-                              const statusText = latest
-                                ? latest.status === 'pending_test'
-                                  ? 'Awaiting verified Stripe event'
-                                  : latest.status === 'paid_test'
-                                    ? 'Paid · Test Mode'
-                                    : latest.status === 'failed_test'
-                                      ? 'Failed · Test Mode'
-                                      : 'Checkout expired · Test Mode'
-                                : 'Not started';
-                              const mayStart = purchases.data?.testCheckoutReady === true
-                                && isOwn
-                                && proposal.status === 'approved'
-                                && allocation.amountCents >= 50
-                                && latest?.status !== 'paid_test';
-                              return (
-                                <li key={allocation.userId} className="flex flex-wrap items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2">
-                                  <span className="min-w-[7rem] flex-1 text-sm">{allocation.displayName}</span>
-                                  <span className="font-mono text-sm">{cad(allocation.amountCents)}</span>
-                                  <span className="w-full text-xs text-muted-foreground sm:w-auto sm:min-w-48">{statusText}</span>
-                                  {mayStart && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="rounded-full"
-                                      disabled={contribution.isPending}
-                                      onClick={() => contribution.mutate({
-                                        householdId,
-                                        proposalId: proposal.id,
-                                        data: { idempotencyKey: crypto.randomUUID() },
-                                      })}
-                                    >
-                                      {latest?.status === 'pending_test'
-                                        ? 'Continue Test Checkout'
-                                        : latest
-                                          ? 'Try Test Checkout Again'
-                                          : 'Contribute in Test Mode'}
-                                    </Button>
-                                  )}
-                                  {isOwn && allocation.amountCents > 0 && allocation.amountCents < 50 && (
-                                    <span className="w-full text-xs text-muted-foreground">
-                                      Below Stripe’s CA$0.50 minimum; no checkout is available.
-                                    </span>
-                                  )}
-                                  {isOwn && allocation.amountCents === 0 && (
-                                    <span className="w-full text-xs text-muted-foreground">No contribution is due for this split.</span>
-                                  )}
-                                </li>
-                              );
-                            })}
-                          </ul>
+                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2">
+                            <span className="mr-auto text-sm">Your estimated amount: <span className="font-mono font-semibold">{cad(ownAllocation.amountCents)}</span></span>
+                            <span className="text-xs text-muted-foreground">{ownContributionStatus}</span>
+                            {mayStartOwnContribution && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="rounded-full"
+                                disabled={contribution.isPending}
+                                onClick={() => contribution.mutate({
+                                  householdId,
+                                  proposalId: proposal.id,
+                                  data: { idempotencyKey: crypto.randomUUID() },
+                                })}
+                              >
+                                {ownContribution?.status === 'pending_test'
+                                  ? 'Continue Test Checkout'
+                                  : ownContribution
+                                    ? 'Try Test Checkout Again'
+                                    : 'Contribute in Test Mode'}
+                              </Button>
+                            )}
+                            {ownAllocation.amountCents > 0 && ownAllocation.amountCents < 50 && (
+                              <span className="w-full text-xs text-muted-foreground">
+                                Below Stripe’s CA$0.50 minimum; no checkout is available.
+                              </span>
+                            )}
+                            {ownAllocation.amountCents === 0 && (
+                              <span className="w-full text-xs text-muted-foreground">No contribution is due.</span>
+                            )}
+                          </div>
                         </section>
                       )}
 
@@ -409,7 +389,7 @@ export default function Purchases() {
                             </Button>
                             <Button className="rounded-full" disabled={decision.isPending}
                               onClick={() => decision.mutate({ householdId, proposalId: proposal.id, data: { decision: 'approve' } })}>
-                              Approve split
+                              Approve proposal
                             </Button>
                           </>
                         )}
@@ -458,26 +438,21 @@ export default function Purchases() {
                       <p className="mt-3 rounded-xl bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
                         Simulated record only. No retailer order, payment, delivery claim, or inventory change.
                       </p>
-                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                        {entry.allocations.map((allocation) => (
-                          <li key={allocation.userId}>{allocation.displayName}: <span className="font-mono">{cad(allocation.amountCents)}</span></li>
-                        ))}
-                      </ul>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
 
-            {!!agentOverview.data?.orders.some((order) => order.allocations.length > 0) && (
+            {!!agentOverview.data?.orders.length && (
               <section className="mt-12" aria-labelledby="agent-expenses-heading">
                 <div className="mb-4 flex items-center gap-2">
                   <ReceiptText className="h-5 w-5 text-accent" aria-hidden="true" />
-                  <h2 id="agent-expenses-heading" className="font-display text-2xl font-semibold">Purchasing Agent expenses</h2>
+                  <h2 id="agent-expenses-heading" className="font-display text-2xl font-semibold">Purchasing Agent order records</h2>
                 </div>
-                <p className="mb-4 text-sm text-muted-foreground">These are the existing equal CAD expense splits, linked to simulated orders only after the admin-authorized order is recorded.</p>
+                <p className="mb-4 text-sm text-muted-foreground">These simulated order records appear after an admin-authorized proposal is submitted.</p>
                 <ul className="space-y-3">
-                  {agentOverview.data.orders.filter((order) => order.allocations.length > 0).map((order) => (
+                  {agentOverview.data.orders.map((order) => (
                     <li key={order.id} id={`agent-expense-${order.id}`} className="rounded-2xl border border-border bg-card p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -486,14 +461,6 @@ export default function Purchases() {
                         </div>
                         <span className="font-mono text-lg font-semibold">{cad(order.totalCents)}</span>
                       </div>
-                      <ul className="mt-3 grid gap-2 border-t border-border/70 pt-3 sm:grid-cols-2">
-                        {order.allocations.map((allocation) => (
-                          <li key={allocation.userId} className="flex justify-between gap-3 text-sm">
-                            <span>{allocation.displayName}</span>
-                            <span className="font-mono">{cad(allocation.amountCents)}</span>
-                          </li>
-                        ))}
-                      </ul>
                       <Link href={`/purchasing-agent#agent-proposal-${order.proposalId}`} className="mt-3 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline">
                         View proposal and order details
                       </Link>

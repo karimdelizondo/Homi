@@ -5,7 +5,6 @@ import {
   Check,
   Clock3,
   ExternalLink,
-  History,
   PackageCheck,
   ReceiptText,
   Send,
@@ -24,7 +23,6 @@ import {
   useUpdatePurchasingAgentLimits,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'wouter';
 import { useHousehold } from '@/lib/household';
 import { usePageMeta, errMsg } from '@/lib/util';
 import { Button } from '@/components/ui/button';
@@ -534,24 +532,6 @@ export default function PurchasingAgent() {
                           ))}
                         </ul>
                       </div>
-                      <div className="mt-4 rounded-2xl border border-border/80 bg-background/50 p-4">
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <h4 className="text-sm font-semibold">CAD split by roommate</h4>
-                          <span className="text-xs text-muted-foreground">
-                            {proposal.status === 'authorized' || proposal.status === 'submitted_simulated'
-                              ? 'Saved with admin approval'
-                              : 'Preview for current members; saved at approval'}
-                          </span>
-                        </div>
-                        <ul className="mt-2 divide-y divide-border/60">
-                          {proposal.allocations.map((allocation) => (
-                            <li key={allocation.userId} className="flex justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0">
-                              <span>{allocation.displayName}</span>
-                              <span className="font-mono">{cad(allocation.amountCents)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
                       {!!proposal.warnings.length && (
                         <ul className="mt-4 space-y-2 rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm" aria-label="Proposal warnings">
                           {proposal.warnings.map((warning, index) => <li key={`${index}-${warning}`} className="flex gap-2"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{warning}</li>)}
@@ -591,7 +571,7 @@ export default function PurchasingAgent() {
               )}
             </section>
 
-            <section className="mt-10 grid gap-9 lg:grid-cols-2">
+            <section className="mt-10">
               <div aria-labelledby="requests-heading">
                 <div className="mb-4 flex items-center gap-2">
                   <Clock3 className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -616,66 +596,6 @@ export default function PurchasingAgent() {
                   </ul>
                 )}
               </div>
-              <div aria-labelledby="orders-heading">
-                <div className="mb-4 flex items-center gap-2">
-                  <History className="h-4 w-4 text-accent" aria-hidden="true" />
-                  <h2 id="orders-heading" className="font-display text-2xl font-semibold">Simulated order history</h2>
-                </div>
-                {data.orders.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">No simulated orders have been recorded. An order appears only after an admin submits an authorized proposal.</p>
-                ) : (
-                  <ul className="space-y-3">
-                    {data.orders.map((order) => (
-                       <li key={order.id} id={`agent-order-${order.id}`} data-testid={`agent-order-${order.id}`} className="rounded-2xl border border-border bg-card p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold"><PackageCheck className="h-3 w-3" aria-hidden="true" />Simulated order</span>
-                            <p className="mt-2 text-sm">Requested by {order.requesterName}</p>
-                            <p className="text-xs text-muted-foreground">Authorized by {order.authorizedByName}</p>
-                          </div>
-                          <span className="font-mono text-lg font-semibold">{cad(order.totalCents)}</span>
-                        </div>
-                        <ul className="mt-3 space-y-1 border-t border-border/70 pt-3 text-sm">
-                          {order.lines.map((line) => <li key={line.id} className="flex justify-between gap-3"><span>{line.quantity} × {line.brand} {line.name}</span><span className="font-mono">{cad(line.totalCents)}</span></li>)}
-                        </ul>
-                        <p className="mt-3 text-xs text-muted-foreground">Recorded {dateTime(order.createdAt)} · estimated delivery {dateTime(order.estimatedDeliveryAt)}</p>
-                        <div className="mt-3 rounded-xl border border-border/70 bg-background/60 p-3">
-                          <p className="text-xs font-semibold">CAD expense split recorded with this simulated order</p>
-                          <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                            {order.allocations.map((allocation) => (
-                              <li key={allocation.userId}>{allocation.displayName}: <span className="font-mono">{cad(allocation.amountCents)}</span></li>
-                            ))}
-                          </ul>
-                          <Link href={`/purchases?agent_order_id=${encodeURIComponent(order.id)}`} className="mt-2 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline">
-                            View in Purchases <ArrowUpRight className="ml-1 h-3 w-3" aria-hidden="true" />
-                          </Link>
-                        </div>
-                        <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-xs">Simulation only. No real payment or retailer order was made.</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </section>
-
-            <section className="mt-10 rounded-[1.75rem] border border-border/80 bg-card p-5 sm:p-6" aria-labelledby="agent-activity-heading">
-              <div className="mb-4 flex items-center gap-2">
-                <History className="h-4 w-4 text-accent" aria-hidden="true" />
-                <h2 id="agent-activity-heading" className="font-display text-2xl font-semibold">Auditable agent activity</h2>
-              </div>
-              {!data.activity.length ? (
-                <p className="text-sm text-muted-foreground">No agent activity has been recorded yet.</p>
-              ) : (
-                <ol className="divide-y divide-border/70">
-                  {data.activity.map((entry) => (
-                    <li key={entry.id} data-testid={`agent-activity-${entry.id}`} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
-                      <time className="shrink-0 text-xs text-muted-foreground sm:w-40">{dateTime(entry.createdAt)}</time>
-                      <p className="min-w-0 flex-1 text-sm">{entry.summary}</p>
-                      <span className="w-fit rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide">{entry.actorRole}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
             </section>
           </>
         )}

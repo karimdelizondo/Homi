@@ -5,7 +5,6 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
-import type { AgentActivity } from './agentActivity';
 import type { AgentLimits } from './agentLimits';
 import type { AgentLowStockSuggestion } from './agentLowStockSuggestion';
 import type { AgentOrder } from './agentOrder';
@@ -19,7 +18,6 @@ export interface PurchasingAgentOverview {
   orders: AgentOrder[];
   limits: AgentLimits;
   preferences: AgentPreferences;
-  activity: AgentActivity[];
   /**
      * @minimum 0
      * @maximum 20
