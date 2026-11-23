@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, Redirect, useLocation } from 'wouter';
-import { Activity, Boxes, Gauge, Home as HomeIcon, LogOut, ShoppingCart } from 'lucide-react';
+import { Activity, Boxes, Gauge, Home as HomeIcon, LogOut, ShoppingCart, Sparkles } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useHousehold } from '@/lib/household';
 import { Logo, ErrorPanel } from '@/components/homi';
@@ -16,6 +16,7 @@ const NAV = [
   { href: '/activity', label: 'Activity', icon: Activity },
   { href: '/household', label: 'Household', icon: HomeIcon },
   { href: '/purchases', label: 'Purchases', icon: ShoppingCart },
+  { href: '/purchasing-agent', label: 'Agent', icon: Sparkles },
 ];
 
 function FullSkeleton() {
@@ -91,7 +92,7 @@ function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main key={current?.id} className="mx-auto max-w-6xl px-4 py-7 sm:px-6 md:px-8 md:py-10">{children}</main>
-      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(var(--primary)/.45)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-6 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(var(--primary)/.45)] backdrop-blur-xl md:hidden">
         {NAV.map((n) => {
           const active = loc === n.href;
           return (

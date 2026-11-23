@@ -6,6 +6,28 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './agentActivity';
+export * from './agentActivityActorRole';
+export * from './agentDecisionInput';
+export * from './agentDecisionInputDecision';
+export * from './agentLimits';
+export * from './agentOrder';
+export * from './agentOrderStatus';
+export * from './agentPreferences';
+export * from './agentPreferencesSubstitutionPolicy';
+export * from './agentProduct';
+export * from './agentProductStockStatus';
+export * from './agentProposal';
+export * from './agentProposalLine';
+export * from './agentProposalStatus';
+export * from './agentRecommendation';
+export * from './agentRequest';
+export * from './agentRequestedItem';
+export * from './agentRequestedItemUrgency';
+export * from './agentRequestInput';
+export * from './agentRequestResult';
+export * from './agentRequestStatus';
+export * from './agentSubmitInput';
 export * from './appConfig';
 export * from './checkoutConfirmation';
 export * from './checkoutConfirmationStatus';
@@ -67,6 +89,7 @@ export * from './purchaseProposalInputCurrencyCode';
 export * from './purchaseProposalInputEstimateBasis';
 export * from './purchaseProposalStatus';
 export * from './purchases';
+export * from './purchasingAgentOverview';
 export * from './simulatedPurchase';
 export * from './simulatedPurchaseInput';
 export * from './simulatedPurchaseStatus';

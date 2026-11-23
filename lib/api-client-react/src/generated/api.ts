@@ -25,6 +25,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentDecisionInput,
+  AgentOrder,
+  AgentProposal,
+  AgentRequestInput,
+  AgentRequestResult,
+  AgentSubmitInput,
   AppConfig,
   CheckoutConfirmation,
   CheckoutSessionConfirmationInput,
@@ -52,6 +58,7 @@ import type {
   PurchaseProposal,
   PurchaseProposalInput,
   Purchases,
+  PurchasingAgentOverview,
   SimulatedPurchase,
   SimulatedPurchaseInput,
   Summary
@@ -1852,6 +1859,354 @@ export function useListPurchases<TData = Awaited<ReturnType<typeof listPurchases
 
 
 
+
+export const getGetPurchasingAgentOverviewUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent`
+}
+
+export const getPurchasingAgentOverview = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<PurchasingAgentOverview> => {
+
+  return customFetch<PurchasingAgentOverview>(getGetPurchasingAgentOverviewUrl(householdId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPurchasingAgentOverviewQueryKey = (householdId: string,) => {
+    return [
+    `/api/households/${householdId}/purchasing-agent`
+    ] as const;
+    }
+
+
+export const getGetPurchasingAgentOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError = ErrorType<unknown>>(householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPurchasingAgentOverviewQueryKey(householdId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPurchasingAgentOverview>>> = ({ signal }) => getPurchasingAgentOverview(householdId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: householdId !== null && householdId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPurchasingAgentOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getPurchasingAgentOverview>>>
+export type GetPurchasingAgentOverviewQueryError = ErrorType<unknown>
+
+
+export function useGetPurchasingAgentOverview<TData = Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError = ErrorType<unknown>>(
+ householdId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasingAgentOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasingAgentOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPurchasingAgentOverview<TData = Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasingAgentOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasingAgentOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPurchasingAgentOverview<TData = Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetPurchasingAgentOverview<TData = Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPurchasingAgentOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPurchasingAgentOverviewQueryOptions(householdId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitPurchasingAgentRequestUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/requests`
+}
+
+export const submitPurchasingAgentRequest = async (householdId: string,
+    agentRequestInput: AgentRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentRequestResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentRequestResult>(getSubmitPurchasingAgentRequestUrl(householdId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentRequestInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitPurchasingAgentRequestMutationKey = () => ['submitPurchasingAgentRequest'] as const;
+
+export const getSubmitPurchasingAgentRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPurchasingAgentRequest>>, TError,SubmitPurchasingAgentRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitPurchasingAgentRequest>>, TError,SubmitPurchasingAgentRequestMutationVariables, TContext> => {
+
+const mutationKey = getSubmitPurchasingAgentRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitPurchasingAgentRequest>>, SubmitPurchasingAgentRequestMutationVariables> = (props) => {
+          const {householdId,data} = props ?? {};
+
+          return  submitPurchasingAgentRequest(householdId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitPurchasingAgentRequestMutationResult = NonNullable<Awaited<ReturnType<typeof submitPurchasingAgentRequest>>>
+    export type SubmitPurchasingAgentRequestMutationBody = BodyType<AgentRequestInput>
+    export type SubmitPurchasingAgentRequestMutationError = ErrorType<void>
+    export type SubmitPurchasingAgentRequestMutationVariables = {householdId: string;data: BodyType<AgentRequestInput>}
+
+    export const useSubmitPurchasingAgentRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPurchasingAgentRequest>>, TError,SubmitPurchasingAgentRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitPurchasingAgentRequest>>,
+        TError,
+        SubmitPurchasingAgentRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitPurchasingAgentRequestMutationOptions(options), queryClient);
+    }
+
+export const getDecidePurchasingAgentProposalUrl = (householdId: string,
+    proposalId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/proposals/${proposalId}/decision`
+}
+
+export const decidePurchasingAgentProposal = async (householdId: string,
+    proposalId: string,
+    agentDecisionInput: AgentDecisionInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentProposal> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentProposal>(getDecidePurchasingAgentProposalUrl(householdId,proposalId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentDecisionInput)
+  }
+);}
+
+
+
+
+
+export const getDecidePurchasingAgentProposalMutationKey = () => ['decidePurchasingAgentProposal'] as const;
+
+export const getDecidePurchasingAgentProposalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decidePurchasingAgentProposal>>, TError,DecidePurchasingAgentProposalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decidePurchasingAgentProposal>>, TError,DecidePurchasingAgentProposalMutationVariables, TContext> => {
+
+const mutationKey = getDecidePurchasingAgentProposalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decidePurchasingAgentProposal>>, DecidePurchasingAgentProposalMutationVariables> = (props) => {
+          const {householdId,proposalId,data} = props ?? {};
+
+          return  decidePurchasingAgentProposal(householdId,proposalId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecidePurchasingAgentProposalMutationResult = NonNullable<Awaited<ReturnType<typeof decidePurchasingAgentProposal>>>
+    export type DecidePurchasingAgentProposalMutationBody = BodyType<AgentDecisionInput>
+    export type DecidePurchasingAgentProposalMutationError = ErrorType<void>
+    export type DecidePurchasingAgentProposalMutationVariables = {householdId: string;proposalId: string;data: BodyType<AgentDecisionInput>}
+
+    export const useDecidePurchasingAgentProposal = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decidePurchasingAgentProposal>>, TError,DecidePurchasingAgentProposalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decidePurchasingAgentProposal>>,
+        TError,
+        DecidePurchasingAgentProposalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecidePurchasingAgentProposalMutationOptions(options), queryClient);
+    }
+
+export const getSubmitAuthorizedAgentProposalUrl = (householdId: string,
+    proposalId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/proposals/${proposalId}/submit`
+}
+
+export const submitAuthorizedAgentProposal = async (householdId: string,
+    proposalId: string,
+    agentSubmitInput: AgentSubmitInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentOrder> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentOrder>(getSubmitAuthorizedAgentProposalUrl(householdId,proposalId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentSubmitInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitAuthorizedAgentProposalMutationKey = () => ['submitAuthorizedAgentProposal'] as const;
+
+export const getSubmitAuthorizedAgentProposalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>, TError,SubmitAuthorizedAgentProposalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>, TError,SubmitAuthorizedAgentProposalMutationVariables, TContext> => {
+
+const mutationKey = getSubmitAuthorizedAgentProposalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>, SubmitAuthorizedAgentProposalMutationVariables> = (props) => {
+          const {householdId,proposalId,data} = props ?? {};
+
+          return  submitAuthorizedAgentProposal(householdId,proposalId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitAuthorizedAgentProposalMutationResult = NonNullable<Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>>
+    export type SubmitAuthorizedAgentProposalMutationBody = BodyType<AgentSubmitInput>
+    export type SubmitAuthorizedAgentProposalMutationError = ErrorType<void>
+    export type SubmitAuthorizedAgentProposalMutationVariables = {householdId: string;proposalId: string;data: BodyType<AgentSubmitInput>}
+
+    export const useSubmitAuthorizedAgentProposal = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>, TError,SubmitAuthorizedAgentProposalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitAuthorizedAgentProposal>>,
+        TError,
+        SubmitAuthorizedAgentProposalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitAuthorizedAgentProposalMutationOptions(options), queryClient);
+    }
 
 export const getCreatePurchaseProposalUrl = (householdId: string,) => {
 

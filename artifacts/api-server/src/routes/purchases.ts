@@ -75,7 +75,16 @@ async function loadPurchases(req: Request, householdId: string) {
   checkDb(proposals.error);
   checkDb(allocations.error);
   checkDb(orders.error);
-  const proposalIds = (proposals.data ?? []).map((row) => row.id);
+  const agentLines = await auth.db.from("homi_agent_proposal_lines")
+    .select("purchase_proposal_id").eq("household_id", householdId);
+  if (agentLines.error && !["PGRST205", "42P01"].includes(agentLines.error.code ?? "")) {
+    checkDb(agentLines.error);
+  }
+  const agentProposalIds = new Set((agentLines.data ?? []).map((row: any) => row.purchase_proposal_id));
+  const proposalRows = (proposals.data ?? []).filter((row) => !agentProposalIds.has(row.id));
+  const allocationRows = (allocations.data ?? []).filter((row) => !agentProposalIds.has(row.proposal_id));
+  const orderRows = (orders.data ?? []).filter((row) => !agentProposalIds.has(row.proposal_id));
+  const proposalIds = proposalRows.map((row) => row.id);
   const contributionsQuery = auth.db.from("purchase_contributions").select(
     "id,proposal_id,user_id,amount_cents,currency_code,status,created_at,updated_at",
   );
@@ -93,7 +102,7 @@ async function loadPurchases(req: Request, householdId: string) {
   const byProposal = new Map<string, Array<{
     userId: string; displayName: string; amountCents: number;
   }>>();
-  for (const row of allocations.data ?? []) {
+  for (const row of allocationRows) {
     const list = byProposal.get(row.proposal_id) ?? [];
     list.push({
       userId: row.user_id,
@@ -102,7 +111,6 @@ async function loadPurchases(req: Request, householdId: string) {
     });
     byProposal.set(row.proposal_id, list);
   }
-  const proposalRows = proposals.data ?? [];
   const proposalById = new Map(proposalRows.map((row) => [row.id, row]));
   const contributionsByProposal = new Map<string, Array<{
     id: string;
@@ -117,7 +125,7 @@ async function loadPurchases(req: Request, householdId: string) {
   }>>();
   const allocationNames = new Map<string, string>();
   const latestContributionKeys = new Set<string>();
-  for (const allocation of allocations.data ?? []) {
+  for (const allocation of allocationRows) {
     allocationNames.set(`${allocation.proposal_id}:${allocation.user_id}`, allocation.display_name);
   }
   for (const row of contributionResult.data ?? []) {
@@ -174,7 +182,7 @@ async function loadPurchases(req: Request, householdId: string) {
     contributions: contributionsByProposal.get(row.id) ?? [],
   });
 
-  const history = (orders.data ?? []).flatMap((order: any) => {
+  const history = orderRows.flatMap((order: any) => {
     const proposal = proposalById.get(order.proposal_id);
     if (!proposal) return [];
     return [{

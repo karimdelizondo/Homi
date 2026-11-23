@@ -18,6 +18,7 @@ import ActivityPage from '@/pages/activity';
 import HouseholdPage from '@/pages/household';
 import Demo from '@/pages/demo';
 import Purchases from '@/pages/purchases';
+import PurchasingAgent from '@/pages/purchasing-agent';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (n, e) => n < 1 && (e as { status?: number })?.status !== 401 && (e as { status?: number })?.status !== 403, refetchOnWindowFocus: true } },
@@ -37,6 +38,7 @@ function Router() {
         <Route path="/activity">{() => <RequireAuth><ActivityPage /></RequireAuth>}</Route>
         <Route path="/household">{() => <RequireAuth><HouseholdPage /></RequireAuth>}</Route>
         <Route path="/purchases">{() => <RequireAuth><Purchases /></RequireAuth>}</Route>
+        <Route path="/purchasing-agent">{() => <RequireAuth><PurchasingAgent /></RequireAuth>}</Route>
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

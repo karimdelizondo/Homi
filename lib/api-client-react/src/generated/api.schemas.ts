@@ -639,6 +639,263 @@ export interface Purchases {
   testCheckoutReady: boolean;
 }
 
+export type AgentRequestedItemUrgency = typeof AgentRequestedItemUrgency[keyof typeof AgentRequestedItemUrgency];
+
+
+export const AgentRequestedItemUrgency = {
+  low: 'low',
+  normal: 'normal',
+  urgent: 'urgent',
+} as const;
+
+export interface AgentRequestedItem {
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  quantity: number;
+  urgency: AgentRequestedItemUrgency;
+}
+
+export type AgentRequestStatus = typeof AgentRequestStatus[keyof typeof AgentRequestStatus];
+
+
+export const AgentRequestStatus = {
+  submitted: 'submitted',
+  proposed: 'proposed',
+  no_match: 'no_match',
+} as const;
+
+export interface AgentRequest {
+  id: string;
+  householdId: string;
+  originalText: string;
+  /** @nullable */
+  notes: string | null;
+  items: AgentRequestedItem[];
+  status: AgentRequestStatus;
+  createdByName: string;
+  createdAt: string;
+}
+
+export type AgentProposalStatus = typeof AgentProposalStatus[keyof typeof AgentProposalStatus];
+
+
+export const AgentProposalStatus = {
+  pending_admin_authorization: 'pending_admin_authorization',
+  authorized: 'authorized',
+  rejected: 'rejected',
+  expired: 'expired',
+  invalidated: 'invalidated',
+  submitted_simulated: 'submitted_simulated',
+} as const;
+
+export interface AgentProposalLine {
+  id: string;
+  purchaseProposalId: string;
+  sku: string;
+  name: string;
+  brand: string;
+  category: string;
+  size: string;
+  /** @minimum 1 */
+  quantity: number;
+  /** @minimum 1 */
+  unitPriceCents: number;
+  /** @minimum 0 */
+  taxCents: number;
+  /** @minimum 1 */
+  totalCents: number;
+  inventoryItemId: string;
+  inventoryUnit: string;
+  /** @minimum 1 */
+  unitsPerPackage: number;
+  rationale: string;
+  retailer: string;
+  productUrl: string;
+}
+
+export interface AgentProposal {
+  id: string;
+  requestId: string;
+  householdId: string;
+  status: AgentProposalStatus;
+  /** @minimum 0 */
+  subtotalCents: number;
+  /** @minimum 0 */
+  taxCents: number;
+  /** @minimum 0 */
+  shippingCents: number;
+  /** @minimum 1 */
+  totalCents: number;
+  remainingMonthlyCents: number;
+  warnings: string[];
+  lines: AgentProposalLine[];
+  allocations: PurchaseAllocation[];
+  createdByName: string;
+  createdAt: string;
+  /** @nullable */
+  authorizationExpiresAt: string | null;
+  /** @nullable */
+  authorizedByName: string | null;
+  /** @nullable */
+  decisionComment: string | null;
+}
+
+export type AgentOrderStatus = typeof AgentOrderStatus[keyof typeof AgentOrderStatus];
+
+
+export const AgentOrderStatus = {
+  simulated_confirmed: 'simulated_confirmed',
+} as const;
+
+export interface AgentOrder {
+  id: string;
+  proposalId: string;
+  status: AgentOrderStatus;
+  /** @minimum 1 */
+  totalCents: number;
+  createdAt: string;
+  estimatedDeliveryAt: string;
+  authorizedByName: string;
+  requesterName: string;
+  lines: AgentProposalLine[];
+}
+
+export interface AgentLimits {
+  /** @minimum 1 */
+  perOrderCents: number;
+  /** @minimum 1 */
+  monthlyLimitCents: number;
+  /** @minimum 0 */
+  monthlySpentCents: number;
+  /** @minimum 1 */
+  perItemCents: number;
+  categoriesRequiringApproval: string[];
+}
+
+export type AgentPreferencesSubstitutionPolicy = typeof AgentPreferencesSubstitutionPolicy[keyof typeof AgentPreferencesSubstitutionPolicy];
+
+
+export const AgentPreferencesSubstitutionPolicy = {
+  allow: 'allow',
+  ask: 'ask',
+  never: 'never',
+} as const;
+
+export interface AgentPreferences {
+  preferredBrands: string[];
+  avoidedBrands: string[];
+  restrictions: string[];
+  ecoFriendly: boolean;
+  sizePreference: string;
+  substitutionPolicy: AgentPreferencesSubstitutionPolicy;
+}
+
+export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];
+
+
+export const AgentActivityActorRole = {
+  admin: 'admin',
+  member: 'member',
+  system: 'system',
+} as const;
+
+export interface AgentActivity {
+  id: string;
+  action: string;
+  actorRole: AgentActivityActorRole;
+  createdAt: string;
+  summary: string;
+}
+
+export interface PurchasingAgentOverview {
+  requests: AgentRequest[];
+  proposals: AgentProposal[];
+  orders: AgentOrder[];
+  limits: AgentLimits;
+  preferences: AgentPreferences;
+  activity: AgentActivity[];
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  remainingRequestsToday: number;
+}
+
+export type AgentProductStockStatus = typeof AgentProductStockStatus[keyof typeof AgentProductStockStatus];
+
+
+export const AgentProductStockStatus = {
+  in_stock: 'in_stock',
+  out_of_stock: 'out_of_stock',
+} as const;
+
+export interface AgentProduct {
+  sku: string;
+  name: string;
+  brand: string;
+  category: string;
+  size: string;
+  /** @minimum 1 */
+  unitPriceCents: number;
+  stockStatus: AgentProductStockStatus;
+  retailer: string;
+  productUrl: string;
+  tags: string[];
+}
+
+export interface AgentRecommendation {
+  requestedItem: string;
+  inventoryItemId: string;
+  topPick: AgentProduct;
+  /** @maxItems 2 */
+  alternatives: AgentProduct[];
+}
+
+export interface AgentRequestInput {
+  /**
+     * @minLength 3
+     * @maxLength 1200
+     */
+  message: string;
+  idempotencyKey: string;
+}
+
+export type AgentDecisionInputDecision = typeof AgentDecisionInputDecision[keyof typeof AgentDecisionInputDecision];
+
+
+export const AgentDecisionInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface AgentDecisionInput {
+  decision: AgentDecisionInputDecision;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  comment?: string | null;
+}
+
+export interface AgentSubmitInput {
+  idempotencyKey: string;
+}
+
+export interface AgentRequestResult {
+  request: AgentRequest;
+  recommendations: AgentRecommendation[];
+  proposal: AgentProposal | null;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  remainingRequestsToday: number;
+  activity: AgentActivity[];
+}
+
 /**
  * @nullable
  */

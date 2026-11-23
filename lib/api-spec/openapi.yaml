@@ -279,6 +279,73 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Purchases" }
+  /households/{householdId}/purchasing-agent:
+    get:
+      operationId: getPurchasingAgentOverview
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Household requests, proposals, limits, simulated orders, and audit activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchasingAgentOverview" }
+  /households/{householdId}/purchasing-agent/requests:
+    post:
+      operationId: submitPurchasingAgentRequest
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentRequestInput" }
+      responses:
+        "201":
+          description: Request analyzed and, when suitable, sent for admin authorization
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentRequestResult" }
+        "429":
+          description: Shared daily AI limit reached
+  /households/{householdId}/purchasing-agent/proposals/{proposalId}/decision:
+    post:
+      operationId: decidePurchasingAgentProposal
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentDecisionInput" }
+      responses:
+        "200":
+          description: Admin decision bound to the complete proposal snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentProposal" }
+        "403":
+          description: Only a household administrator may decide
+  /households/{householdId}/purchasing-agent/proposals/{proposalId}/submit:
+    post:
+      operationId: submitAuthorizedAgentProposal
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentSubmitInput" }
+      responses:
+        "201":
+          description: Admin-authorized simulated order and existing inventory receipts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentOrder" }
+        "409":
+          description: Authorization is missing, expired, invalidated, used, or over budget
   /households/{householdId}/purchase-proposals:
     post:
       operationId: createPurchaseProposal
@@ -751,6 +818,202 @@ components:
           type: boolean
         testCheckoutReady:
           type: boolean
+    PurchasingAgentOverview:
+      type: object
+      required: [requests, proposals, orders, limits, preferences, activity, remainingRequestsToday]
+      properties:
+        requests:
+          type: array
+          items: { $ref: "#/components/schemas/AgentRequest" }
+        proposals:
+          type: array
+          items: { $ref: "#/components/schemas/AgentProposal" }
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/AgentOrder" }
+        limits: { $ref: "#/components/schemas/AgentLimits" }
+        preferences: { $ref: "#/components/schemas/AgentPreferences" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/AgentActivity" }
+        remainingRequestsToday: { type: integer, minimum: 0, maximum: 20 }
+    AgentRequest:
+      type: object
+      required: [id, householdId, originalText, notes, items, status, createdByName, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        originalText: { type: string }
+        notes: { type: ["string", "null"] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AgentRequestedItem" }
+        status: { type: string, enum: [submitted, proposed, no_match] }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+    AgentRequestedItem:
+      type: object
+      required: [name, quantity, urgency]
+      properties:
+        name: { type: string }
+        quantity: { type: integer, minimum: 1, maximum: 100 }
+        urgency: { type: string, enum: [low, normal, urgent] }
+    AgentProduct:
+      type: object
+      required: [sku, name, brand, category, size, unitPriceCents, stockStatus, retailer, productUrl, tags]
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        size: { type: string }
+        unitPriceCents: { type: integer, minimum: 1 }
+        stockStatus: { type: string, enum: [in_stock, out_of_stock] }
+        retailer: { type: string }
+        productUrl: { type: string, format: uri }
+        tags:
+          type: array
+          items: { type: string }
+    AgentRecommendation:
+      type: object
+      required: [requestedItem, inventoryItemId, topPick, alternatives]
+      properties:
+        requestedItem: { type: string }
+        inventoryItemId: { type: string, format: uuid }
+        topPick: { $ref: "#/components/schemas/AgentProduct" }
+        alternatives:
+          type: array
+          maxItems: 2
+          items: { $ref: "#/components/schemas/AgentProduct" }
+    AgentProposalLine:
+      type: object
+      required: [id, purchaseProposalId, sku, name, brand, category, size, quantity, unitPriceCents, taxCents, totalCents, inventoryItemId, inventoryUnit, unitsPerPackage, rationale, retailer, productUrl]
+      properties:
+        id: { type: string, format: uuid }
+        purchaseProposalId: { type: string, format: uuid }
+        sku: { type: string }
+        name: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        size: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unitPriceCents: { type: integer, minimum: 1 }
+        taxCents: { type: integer, minimum: 0 }
+        totalCents: { type: integer, minimum: 1 }
+        inventoryItemId: { type: string, format: uuid }
+        inventoryUnit: { type: string }
+        unitsPerPackage: { type: integer, minimum: 1 }
+        rationale: { type: string }
+        retailer: { type: string }
+        productUrl: { type: string, format: uri }
+    AgentProposal:
+      type: object
+      required: [id, requestId, householdId, status, subtotalCents, taxCents, shippingCents, totalCents, remainingMonthlyCents, warnings, lines, allocations, createdByName, createdAt, authorizationExpiresAt, authorizedByName, decisionComment]
+      properties:
+        id: { type: string, format: uuid }
+        requestId: { type: string, format: uuid }
+        householdId: { type: string, format: uuid }
+        status: { type: string, enum: [pending_admin_authorization, authorized, rejected, expired, invalidated, submitted_simulated] }
+        subtotalCents: { type: integer, minimum: 0 }
+        taxCents: { type: integer, minimum: 0 }
+        shippingCents: { type: integer, minimum: 0 }
+        totalCents: { type: integer, minimum: 1 }
+        remainingMonthlyCents: { type: integer }
+        warnings:
+          type: array
+          items: { type: string }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/AgentProposalLine" }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseAllocation" }
+        createdByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        authorizationExpiresAt: { type: ["string", "null"], format: date-time }
+        authorizedByName: { type: ["string", "null"] }
+        decisionComment: { type: ["string", "null"] }
+    AgentLimits:
+      type: object
+      required: [perOrderCents, monthlyLimitCents, monthlySpentCents, perItemCents, categoriesRequiringApproval]
+      properties:
+        perOrderCents: { type: integer, minimum: 1 }
+        monthlyLimitCents: { type: integer, minimum: 1 }
+        monthlySpentCents: { type: integer, minimum: 0 }
+        perItemCents: { type: integer, minimum: 1 }
+        categoriesRequiringApproval:
+          type: array
+          items: { type: string }
+    AgentPreferences:
+      type: object
+      required: [preferredBrands, avoidedBrands, restrictions, ecoFriendly, sizePreference, substitutionPolicy]
+      properties:
+        preferredBrands:
+          type: array
+          items: { type: string }
+        avoidedBrands:
+          type: array
+          items: { type: string }
+        restrictions:
+          type: array
+          items: { type: string }
+        ecoFriendly: { type: boolean }
+        sizePreference: { type: string }
+        substitutionPolicy: { type: string, enum: [allow, ask, never] }
+    AgentOrder:
+      type: object
+      required: [id, proposalId, status, totalCents, createdAt, estimatedDeliveryAt, authorizedByName, requesterName, lines]
+      properties:
+        id: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        status: { type: string, enum: [simulated_confirmed] }
+        totalCents: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        estimatedDeliveryAt: { type: string, format: date-time }
+        authorizedByName: { type: string }
+        requesterName: { type: string }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/AgentProposalLine" }
+    AgentActivity:
+      type: object
+      required: [id, action, actorRole, createdAt, summary]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        actorRole: { type: string, enum: [admin, member, system] }
+        createdAt: { type: string, format: date-time }
+        summary: { type: string }
+    AgentRequestInput:
+      type: object
+      required: [message, idempotencyKey]
+      properties:
+        message: { type: string, minLength: 3, maxLength: 1200 }
+        idempotencyKey: { type: string, format: uuid }
+    AgentDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        comment: { type: ["string", "null"], maxLength: 500 }
+    AgentSubmitInput:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey: { type: string, format: uuid }
+    AgentRequestResult:
+      type: object
+      required: [request, recommendations, proposal, remainingRequestsToday, activity]
+      properties:
+        request: { $ref: "#/components/schemas/AgentRequest" }
+        recommendations:
+          type: array
+          items: { $ref: "#/components/schemas/AgentRecommendation" }
+        proposal: { oneOf: [{ $ref: "#/components/schemas/AgentProposal" }, { type: "null" }] }
+        remainingRequestsToday: { type: integer, minimum: 0, maximum: 20 }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/AgentActivity" }
     PurchaseProposalInput:
       type: object
       required: [itemId, itemName, productTitle, retailer, productUrl, estimatedTotalCents, estimateBasis, idempotencyKey]

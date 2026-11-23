@@ -555,6 +555,413 @@ export const ListPurchasesResponse = zod.object({
 })
 
 
+export const GetPurchasingAgentOverviewParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax = 100;
+
+export const getPurchasingAgentOverviewResponseProposalsItemSubtotalCentsMin = 0;
+
+export const getPurchasingAgentOverviewResponseProposalsItemTaxCentsMin = 0;
+
+export const getPurchasingAgentOverviewResponseProposalsItemShippingCentsMin = 0;
+
+
+
+
+export const getPurchasingAgentOverviewResponseProposalsItemLinesItemTaxCentsMin = 0;
+
+
+
+export const getPurchasingAgentOverviewResponseProposalsItemAllocationsItemAmountCentsMin = 0;
+
+
+
+
+export const getPurchasingAgentOverviewResponseOrdersItemLinesItemTaxCentsMin = 0;
+
+
+
+
+
+export const getPurchasingAgentOverviewResponseLimitsMonthlySpentCentsMin = 0;
+
+
+export const getPurchasingAgentOverviewResponseRemainingRequestsTodayMin = 0;
+export const getPurchasingAgentOverviewResponseRemainingRequestsTodayMax = 20;
+
+
+
+export const GetPurchasingAgentOverviewResponse = zod.object({
+  "requests": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "originalText": zod.string(),
+  "notes": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.number().int().min(1).max(getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax),
+  "urgency": zod.enum(['low', 'normal', 'urgent'])
+})),
+  "status": zod.enum(['submitted', 'proposed', 'no_match']),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "proposals": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "status": zod.enum(['pending_admin_authorization', 'authorized', 'rejected', 'expired', 'invalidated', 'submitted_simulated']),
+  "subtotalCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemSubtotalCentsMin),
+  "taxCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemTaxCentsMin),
+  "shippingCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemShippingCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "remainingMonthlyCents": zod.number().int(),
+  "warnings": zod.array(zod.string()),
+  "lines": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "purchaseProposalId": zod.string().uuid(),
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "quantity": zod.number().int().min(1),
+  "unitPriceCents": zod.number().int().min(1),
+  "taxCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemLinesItemTaxCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "inventoryItemId": zod.string().uuid(),
+  "inventoryUnit": zod.string(),
+  "unitsPerPackage": zod.number().int().min(1),
+  "rationale": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url()
+})),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemAllocationsItemAmountCentsMin)
+})),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorizationExpiresAt": zod.coerce.date().nullable(),
+  "authorizedByName": zod.string().nullable(),
+  "decisionComment": zod.string().nullable()
+})),
+  "orders": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "status": zod.enum(['simulated_confirmed']),
+  "totalCents": zod.number().int().min(1),
+  "createdAt": zod.coerce.date(),
+  "estimatedDeliveryAt": zod.coerce.date(),
+  "authorizedByName": zod.string(),
+  "requesterName": zod.string(),
+  "lines": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "purchaseProposalId": zod.string().uuid(),
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "quantity": zod.number().int().min(1),
+  "unitPriceCents": zod.number().int().min(1),
+  "taxCents": zod.number().int().min(getPurchasingAgentOverviewResponseOrdersItemLinesItemTaxCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "inventoryItemId": zod.string().uuid(),
+  "inventoryUnit": zod.string(),
+  "unitsPerPackage": zod.number().int().min(1),
+  "rationale": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url()
+}))
+})),
+  "limits": zod.object({
+  "perOrderCents": zod.number().int().min(1),
+  "monthlyLimitCents": zod.number().int().min(1),
+  "monthlySpentCents": zod.number().int().min(getPurchasingAgentOverviewResponseLimitsMonthlySpentCentsMin),
+  "perItemCents": zod.number().int().min(1),
+  "categoriesRequiringApproval": zod.array(zod.string())
+}),
+  "preferences": zod.object({
+  "preferredBrands": zod.array(zod.string()),
+  "avoidedBrands": zod.array(zod.string()),
+  "restrictions": zod.array(zod.string()),
+  "ecoFriendly": zod.boolean(),
+  "sizePreference": zod.string(),
+  "substitutionPolicy": zod.enum(['allow', 'ask', 'never'])
+}),
+  "activity": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorRole": zod.enum(['admin', 'member', 'system']),
+  "createdAt": zod.coerce.date(),
+  "summary": zod.string()
+})),
+  "remainingRequestsToday": zod.number().int().min(getPurchasingAgentOverviewResponseRemainingRequestsTodayMin).max(getPurchasingAgentOverviewResponseRemainingRequestsTodayMax)
+})
+
+
+export const SubmitPurchasingAgentRequestParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const submitPurchasingAgentRequestBodyMessageMin = 3;
+export const submitPurchasingAgentRequestBodyMessageMax = 1200;
+
+
+
+export const SubmitPurchasingAgentRequestBody = zod.object({
+  "message": zod.string().min(submitPurchasingAgentRequestBodyMessageMin).max(submitPurchasingAgentRequestBodyMessageMax),
+  "idempotencyKey": zod.string().uuid()
+})
+
+export const submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax = 100;
+
+
+
+export const submitPurchasingAgentRequestResponseRecommendationsItemAlternativesMax = 2;
+
+export const submitPurchasingAgentRequestResponseProposalOneSubtotalCentsMin = 0;
+
+export const submitPurchasingAgentRequestResponseProposalOneTaxCentsMin = 0;
+
+export const submitPurchasingAgentRequestResponseProposalOneShippingCentsMin = 0;
+
+
+
+
+export const submitPurchasingAgentRequestResponseProposalOneLinesItemTaxCentsMin = 0;
+
+
+
+export const submitPurchasingAgentRequestResponseProposalOneAllocationsItemAmountCentsMin = 0;
+
+export const submitPurchasingAgentRequestResponseRemainingRequestsTodayMin = 0;
+export const submitPurchasingAgentRequestResponseRemainingRequestsTodayMax = 20;
+
+
+
+export const SubmitPurchasingAgentRequestResponse = zod.object({
+  "request": zod.object({
+  "id": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "originalText": zod.string(),
+  "notes": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.number().int().min(1).max(submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax),
+  "urgency": zod.enum(['low', 'normal', 'urgent'])
+})),
+  "status": zod.enum(['submitted', 'proposed', 'no_match']),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date()
+}),
+  "recommendations": zod.array(zod.object({
+  "requestedItem": zod.string(),
+  "inventoryItemId": zod.string().uuid(),
+  "topPick": zod.object({
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "unitPriceCents": zod.number().int().min(1),
+  "stockStatus": zod.enum(['in_stock', 'out_of_stock']),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "tags": zod.array(zod.string())
+}),
+  "alternatives": zod.array(zod.object({
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "unitPriceCents": zod.number().int().min(1),
+  "stockStatus": zod.enum(['in_stock', 'out_of_stock']),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url(),
+  "tags": zod.array(zod.string())
+})).max(submitPurchasingAgentRequestResponseRecommendationsItemAlternativesMax)
+})),
+  "proposal": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "status": zod.enum(['pending_admin_authorization', 'authorized', 'rejected', 'expired', 'invalidated', 'submitted_simulated']),
+  "subtotalCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneSubtotalCentsMin),
+  "taxCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneTaxCentsMin),
+  "shippingCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneShippingCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "remainingMonthlyCents": zod.number().int(),
+  "warnings": zod.array(zod.string()),
+  "lines": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "purchaseProposalId": zod.string().uuid(),
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "quantity": zod.number().int().min(1),
+  "unitPriceCents": zod.number().int().min(1),
+  "taxCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneLinesItemTaxCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "inventoryItemId": zod.string().uuid(),
+  "inventoryUnit": zod.string(),
+  "unitsPerPackage": zod.number().int().min(1),
+  "rationale": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url()
+})),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneAllocationsItemAmountCentsMin)
+})),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorizationExpiresAt": zod.coerce.date().nullable(),
+  "authorizedByName": zod.string().nullable(),
+  "decisionComment": zod.string().nullable()
+}),zod.null()]),
+  "remainingRequestsToday": zod.number().int().min(submitPurchasingAgentRequestResponseRemainingRequestsTodayMin).max(submitPurchasingAgentRequestResponseRemainingRequestsTodayMax),
+  "activity": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorRole": zod.enum(['admin', 'member', 'system']),
+  "createdAt": zod.coerce.date(),
+  "summary": zod.string()
+}))
+})
+
+
+export const DecidePurchasingAgentProposalParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const decidePurchasingAgentProposalBodyCommentMax = 500;
+
+
+
+export const DecidePurchasingAgentProposalBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "comment": zod.string().max(decidePurchasingAgentProposalBodyCommentMax).nullish()
+})
+
+export const decidePurchasingAgentProposalResponseSubtotalCentsMin = 0;
+
+export const decidePurchasingAgentProposalResponseTaxCentsMin = 0;
+
+export const decidePurchasingAgentProposalResponseShippingCentsMin = 0;
+
+
+
+
+export const decidePurchasingAgentProposalResponseLinesItemTaxCentsMin = 0;
+
+
+
+export const decidePurchasingAgentProposalResponseAllocationsItemAmountCentsMin = 0;
+
+
+
+export const DecidePurchasingAgentProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "householdId": zod.string().uuid(),
+  "status": zod.enum(['pending_admin_authorization', 'authorized', 'rejected', 'expired', 'invalidated', 'submitted_simulated']),
+  "subtotalCents": zod.number().int().min(decidePurchasingAgentProposalResponseSubtotalCentsMin),
+  "taxCents": zod.number().int().min(decidePurchasingAgentProposalResponseTaxCentsMin),
+  "shippingCents": zod.number().int().min(decidePurchasingAgentProposalResponseShippingCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "remainingMonthlyCents": zod.number().int(),
+  "warnings": zod.array(zod.string()),
+  "lines": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "purchaseProposalId": zod.string().uuid(),
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "quantity": zod.number().int().min(1),
+  "unitPriceCents": zod.number().int().min(1),
+  "taxCents": zod.number().int().min(decidePurchasingAgentProposalResponseLinesItemTaxCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "inventoryItemId": zod.string().uuid(),
+  "inventoryUnit": zod.string(),
+  "unitsPerPackage": zod.number().int().min(1),
+  "rationale": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url()
+})),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(decidePurchasingAgentProposalResponseAllocationsItemAmountCentsMin)
+})),
+  "createdByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "authorizationExpiresAt": zod.coerce.date().nullable(),
+  "authorizedByName": zod.string().nullable(),
+  "decisionComment": zod.string().nullable()
+})
+
+
+export const SubmitAuthorizedAgentProposalParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const SubmitAuthorizedAgentProposalBody = zod.object({
+  "idempotencyKey": zod.string().uuid()
+})
+
+
+
+
+export const submitAuthorizedAgentProposalResponseLinesItemTaxCentsMin = 0;
+
+
+
+
+
+export const SubmitAuthorizedAgentProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "status": zod.enum(['simulated_confirmed']),
+  "totalCents": zod.number().int().min(1),
+  "createdAt": zod.coerce.date(),
+  "estimatedDeliveryAt": zod.coerce.date(),
+  "authorizedByName": zod.string(),
+  "requesterName": zod.string(),
+  "lines": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "purchaseProposalId": zod.string().uuid(),
+  "sku": zod.string(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "category": zod.string(),
+  "size": zod.string(),
+  "quantity": zod.number().int().min(1),
+  "unitPriceCents": zod.number().int().min(1),
+  "taxCents": zod.number().int().min(submitAuthorizedAgentProposalResponseLinesItemTaxCentsMin),
+  "totalCents": zod.number().int().min(1),
+  "inventoryItemId": zod.string().uuid(),
+  "inventoryUnit": zod.string(),
+  "unitsPerPackage": zod.number().int().min(1),
+  "rationale": zod.string(),
+  "retailer": zod.string(),
+  "productUrl": zod.string().url()
+}))
+})
+
+
 export const CreatePurchaseProposalParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

@@ -3,3 +3,5 @@
 - [Replit ingress rate limits](replit-ingress-rate-limits.md) — trust exactly one Replit proxy hop so Express can safely use forwarded client IPs.
 - [Stripe delivery verification](stripe-delivery-verification.md) — local signed replays cannot establish Stripe reachability or the endpoint secret pairing.
 - [Simulated purchase inventory updates](simulated-purchase-inventory.md) — stock increases only when an admin records a simulation, never from Test Mode contributions alone.
+- [Household deletion allowlist](household-delete-allowlist.md) — new household tables must be included in the guarded deletion RPC’s descendant, RLS, and scoped-delete checks.
+- [Grouped purchase authorization](grouped-purchase-authorization.md) — grouped proposals must guard existing per-item decision and receipt RPCs against authorization bypass.

@@ -107,6 +107,12 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "The saved allocation changed; this request cannot be reused.",
       "Stripe returned an invalid test Checkout link.",
       "A different Checkout session is already attached.",
+      "The proposed total exceeds the household per-order spending limit.",
+      "The proposed total exceeds the remaining household monthly spending limit.",
+      "The proposal exceeds the remaining household monthly spending limit.",
+      "This proposal is no longer awaiting an administrator decision.",
+      "Household spending limits are unavailable.",
+      "A proposal detail changed; review the refreshed proposal before authorizing.",
     ];
     throw new HttpError(400, safe.includes(error.message) ? error.message : "Some item details are invalid. Check your entries.");
   }
