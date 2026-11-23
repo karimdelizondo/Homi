@@ -61,7 +61,7 @@ begin
       ('public.homi_agent_sample_products','sku'),
       ('public.homi_agent_sample_products','name'),
       ('public.homi_agent_sample_products','size'),
-      ('public.homi_agent_sample_products','units_per_package'),
+      ('public.homi_agent_sample_products','units_per_package')
     ) expected(table_name,column_name)
     where not exists (
       select 1

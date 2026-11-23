@@ -7,8 +7,9 @@ The original SQL migration is at `supabase/migrations/017_purchasing_agent.sql`.
 A user-provided read-only audit shows it was **partly installed** in the queried
 Supabase project: all nine Agent tables and their RLS policies exist, and the
 sample catalog contains 42 rows. The audit also found missing par-level and
-expense-link columns, helper functions, and new inventory RPC overloads. The
-user confirmed that this audit came from the Original Homi Supabase project.
+expense-link columns, three sample-catalog metadata columns, helper functions,
+and new inventory RPC overloads. The user confirmed that this audit came from
+the Original Homi Supabase project.
 
 Do not rerun migration 017: it creates tables without `IF NOT EXISTS` and will
 stop on an existing table. An additive recovery script is prepared at
@@ -85,9 +86,10 @@ membership. It adds a `par_level` column and backfills only that new field from
 each item's low-stock threshold; it also seeds illustrative sample catalog
 data, adds an order link to existing expense allocations, and updates guarded
 purchase RPCs. The read-only audit confirms the database is in a partial state,
-so the original migration must not be rerun. The separate repair script fills
-the missing pieces without dropping tables or deleting household records; it
-still requires review before manual installation in the same Supabase project.
+so the original migration must not be rerun. The separate repair script adds
+the missing sample-catalog metadata and Agent schema without dropping tables
+or deleting household records; it still requires review before manual
+installation in Original Homi.
 
 ## Checks actually run
 
