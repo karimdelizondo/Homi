@@ -58,10 +58,10 @@ begin
   if exists (
     select 1
     from (values
+      ('public.homi_agent_sample_products','sku'),
+      ('public.homi_agent_sample_products','name'),
+      ('public.homi_agent_sample_products','size'),
       ('public.homi_agent_sample_products','units_per_package'),
-      ('public.homi_agent_sample_products','product_type'),
-      ('public.homi_agent_sample_products','measure_amount'),
-      ('public.homi_agent_sample_products','measure_unit')
     ) expected(table_name,column_name)
     where not exists (
       select 1
@@ -76,6 +76,12 @@ begin
   end if;
 end;
 $preflight$;
+
+-- The existing 42-row sample catalog predates these metadata columns.
+alter table public.homi_agent_sample_products
+  add column if not exists product_type text,
+  add column if not exists measure_amount numeric(12,3),
+  add column if not exists measure_unit text;
 
 -- Add the optional replenishment target. Existing stock quantities are never
 -- changed; only this new field is initialized from the item's reorder threshold.
@@ -526,6 +532,22 @@ select
        and tgenabled='O'
        and not tgisinternal
   ) as par_level_default_trigger_enabled,
+  exists (
+    select 1 from pg_attribute
+     where attrelid='public.homi_agent_sample_products'::regclass
+       and attname='product_type' and attnotnull
+       and attnum>0 and not attisdropped
+  ) as sample_product_type_ready,
+  exists (
+    select 1 from pg_attribute
+     where attrelid='public.homi_agent_sample_products'::regclass
+       and attname='measure_amount' and attnum>0 and not attisdropped
+  ) as sample_measure_amount_ready,
+  exists (
+    select 1 from pg_attribute
+     where attrelid='public.homi_agent_sample_products'::regclass
+       and attname='measure_unit' and attnum>0 and not attisdropped
+  ) as sample_measure_unit_ready,
   (select count(*)=42 from public.homi_agent_sample_products) as sample_catalog_still_has_42_rows,
   not has_table_privilege('authenticated','public.homi_agent_requests','INSERT')
     and not has_table_privilege('authenticated','public.homi_agent_proposals','INSERT')
