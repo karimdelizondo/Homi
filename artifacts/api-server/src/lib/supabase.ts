@@ -142,6 +142,7 @@ export function mapItem(row: any) {
   return {
     id: row.id, householdId: row.household_id, name: row.name, category: row.category,
     quantity: Number(row.quantity), unit: row.unit, lowThreshold: Number(row.low_threshold),
+    parLevel: Number(row.par_level ?? Math.min(100000, Math.max(Number(row.low_threshold) * 2, Number(row.low_threshold) + 1))),
     runningLow: row.running_low, updatedAt: row.updated_at, source: row.source, version: row.version,
   };
 }

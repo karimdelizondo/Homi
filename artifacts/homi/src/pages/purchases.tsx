@@ -11,8 +11,11 @@ import {
   useReconcilePendingPurchaseContributions,
   useRecordSimulatedPurchase,
   useStartPurchaseContribution,
+  getGetPurchasingAgentOverviewQueryKey,
+  useGetPurchasingAgentOverview,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
 import { useHousehold } from '@/lib/household';
 import { useAuth } from '@/lib/auth';
 import { usePageMeta, errMsg } from '@/lib/util';
@@ -23,6 +26,10 @@ import { useToast } from '@/hooks/use-toast';
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
 }).format(cents / 100);
+const dateForPurchase = (value: string) => new Intl.DateTimeFormat('en-CA', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+}).format(new Date(value));
 
 const proposalState: Record<string, string> = {
   awaiting_approval: 'Awaiting admin approval',
@@ -59,6 +66,13 @@ export default function Purchases() {
       enabled: !!householdId,
       queryKey: getListPurchasesQueryKey(householdId),
       refetchInterval: 20000,
+      refetchOnWindowFocus: true,
+    },
+  });
+  const agentOverview = useGetPurchasingAgentOverview(householdId, {
+    query: {
+      enabled: !!householdId,
+      queryKey: getGetPurchasingAgentOverviewQueryKey(householdId),
       refetchOnWindowFocus: true,
     },
   });
@@ -113,6 +127,14 @@ export default function Purchases() {
 
   const confirmContribution = useConfirmPurchaseContribution();
   const reconcileContributions = useReconcilePendingPurchaseContributions();
+
+  useEffect(() => {
+    const orderId = new URLSearchParams(window.location.search).get('agent_order_id');
+    if (!orderId || !agentOverview.data) return;
+    window.requestAnimationFrame(() => {
+      document.getElementById(`agent-expense-${orderId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [agentOverview.data]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -446,6 +468,40 @@ export default function Purchases() {
                 </ul>
               )}
             </section>
+
+            {!!agentOverview.data?.orders.some((order) => order.allocations.length > 0) && (
+              <section className="mt-12" aria-labelledby="agent-expenses-heading">
+                <div className="mb-4 flex items-center gap-2">
+                  <ReceiptText className="h-5 w-5 text-accent" aria-hidden="true" />
+                  <h2 id="agent-expenses-heading" className="font-display text-2xl font-semibold">Purchasing Agent expenses</h2>
+                </div>
+                <p className="mb-4 text-sm text-muted-foreground">These are the existing equal CAD expense splits, linked to simulated orders only after the admin-authorized order is recorded.</p>
+                <ul className="space-y-3">
+                  {agentOverview.data.orders.filter((order) => order.allocations.length > 0).map((order) => (
+                    <li key={order.id} id={`agent-expense-${order.id}`} className="rounded-2xl border border-border bg-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-semibold">Simulated order · {dateForPurchase(order.createdAt)}</p>
+                          <p className="text-xs text-muted-foreground">Authorized by {order.authorizedByName} · requested by {order.requesterName}</p>
+                        </div>
+                        <span className="font-mono text-lg font-semibold">{cad(order.totalCents)}</span>
+                      </div>
+                      <ul className="mt-3 grid gap-2 border-t border-border/70 pt-3 sm:grid-cols-2">
+                        {order.allocations.map((allocation) => (
+                          <li key={allocation.userId} className="flex justify-between gap-3 text-sm">
+                            <span>{allocation.displayName}</span>
+                            <span className="font-mono">{cad(allocation.amountCents)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Link href={`/purchasing-agent#agent-proposal-${order.proposalId}`} className="mt-3 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline">
+                        View proposal and order details
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </>
         )}
     </div>

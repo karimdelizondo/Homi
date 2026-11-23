@@ -42,6 +42,124 @@ begin
 end;
 $preflight$;
 
+-- Restock targets are separate from current quantities. Existing rows are
+-- initialized from their current stock and reorder threshold only.
+alter table public.inventory_items
+  add column if not exists par_level numeric(12,3);
+update public.inventory_items
+   set par_level=least(100000,greatest(low_threshold*2,low_threshold+1))
+ where par_level is null;
+alter table public.inventory_items
+  alter column par_level set not null;
+alter table public.inventory_items
+  add constraint inventory_items_par_level_range
+  check (par_level between 0 and 100000);
+
+create function homi_private.homi_inventory_par_level_default()
+returns trigger language plpgsql set search_path = pg_catalog as $$
+begin
+  if new.par_level is null then
+    new.par_level:=least(100000,greatest(new.low_threshold*2,new.low_threshold+1));
+  end if;
+  return new;
+end;
+$$;
+create trigger inventory_items_par_level_default
+before insert or update
+on public.inventory_items
+for each row execute function homi_private.homi_inventory_par_level_default();
+
+create function public.homi_create_item(
+  p_household_id uuid,p_name text,p_category text,p_quantity numeric,
+  p_unit text,p_low_threshold numeric,p_running_low boolean,
+  p_idempotency_key uuid,p_par_level numeric
+)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  v_item public.inventory_items;
+  v_event public.inventory_events;
+  v_result jsonb;
+  v_saved_par_level numeric;
+begin
+  perform homi_private.require_member(p_household_id);
+  perform homi_private.validate_item(p_name,p_category,p_quantity,p_unit,p_low_threshold);
+  if p_idempotency_key is null or p_par_level is null or p_par_level<0 or p_par_level>100000 then
+    raise exception 'A valid request key and restock target are required.' using errcode='22023';
+  end if;
+  if round(p_par_level,3)<>p_par_level then
+    raise exception 'Use no more than three decimal places.' using errcode='22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text||p_idempotency_key::text,0));
+  select * into v_event from public.inventory_events
+   where actor_id=auth.uid() and idempotency_key=p_idempotency_key;
+  if found then
+    v_saved_par_level:=coalesce(
+      (v_event.result_snapshot->>'par_level')::numeric,
+      least(100000,greatest(
+        (v_event.result_snapshot->>'low_threshold')::numeric*2,
+        (v_event.result_snapshot->>'low_threshold')::numeric+1
+      ))
+    );
+    if v_event.event_type<>'created' or v_event.household_id<>p_household_id
+      or v_event.result_snapshot is null
+      or v_event.result_snapshot->>'name' is distinct from btrim(p_name)
+      or v_event.result_snapshot->>'category' is distinct from p_category
+      or (v_event.result_snapshot->>'quantity')::numeric is distinct from p_quantity
+      or v_event.result_snapshot->>'unit' is distinct from btrim(p_unit)
+      or (v_event.result_snapshot->>'low_threshold')::numeric is distinct from p_low_threshold
+      or (v_event.result_snapshot->>'running_low')::boolean is distinct from coalesce(p_running_low,false)
+      or v_saved_par_level is distinct from p_par_level
+    then
+      raise exception 'This request key was already used for a different action.' using errcode='22023';
+    end if;
+    return v_event.result_snapshot;
+  end if;
+  perform 1 from public.households where id=p_household_id for update;
+  if (select count(*) from public.inventory_items where household_id=p_household_id)>=200 then
+    raise exception 'A household can contain at most 200 inventory items.' using errcode='22023';
+  end if;
+  insert into public.inventory_items(
+    name,household_id,category,quantity,unit,low_threshold,par_level,running_low
+  ) values (
+    btrim(p_name),p_household_id,p_category,p_quantity,btrim(p_unit),p_low_threshold,
+    p_par_level,coalesce(p_running_low,false)
+  ) returning * into v_item;
+  v_result:=to_jsonb(v_item);
+  perform homi_private.log_event(v_item,'created',v_item.quantity,p_idempotency_key,v_result);
+  return v_result;
+end;
+$$;
+
+create function public.homi_update_item(
+  p_household_id uuid,p_item_id uuid,p_name text,p_category text,
+  p_quantity numeric,p_unit text,p_low_threshold numeric,p_running_low boolean,
+  p_version integer,p_par_level numeric
+)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare v_old public.inventory_items; v_item public.inventory_items;
+begin
+  perform homi_private.require_member(p_household_id);
+  perform homi_private.validate_item(p_name,p_category,p_quantity,p_unit,p_low_threshold);
+  if p_par_level is null or p_par_level<0 or p_par_level>100000
+    or round(p_par_level,3)<>p_par_level then
+    raise exception 'Enter a valid restock target with no more than three decimal places.' using errcode='22023';
+  end if;
+  select * into v_old from public.inventory_items
+   where id=p_item_id and household_id=p_household_id for update;
+  if not found then raise exception 'Not found' using errcode='P0002'; end if;
+  if p_version is null or v_old.version<>p_version then
+    raise exception 'Concurrent edit' using errcode='40001';
+  end if;
+  update public.inventory_items set
+    name=btrim(p_name),category=p_category,quantity=p_quantity,unit=btrim(p_unit),
+    low_threshold=p_low_threshold,par_level=p_par_level,
+    running_low=coalesce(p_running_low,false),version=version+1,updated_at=now()
+   where id=p_item_id and household_id=p_household_id returning * into v_item;
+  perform homi_private.log_event(v_item,'updated',v_item.quantity-v_old.quantity);
+  return to_jsonb(v_item);
+end;
+$$;
+
 -- pgcrypto is used only to compute a SHA-256 snapshot of exact proposal data.
 -- Do not relocate an extension that already exists in another schema.
 do $crypto$
@@ -106,13 +224,92 @@ create table public.homi_agent_sample_products (
   category text not null check (category in
     ('cleaning','pantry','personal_care','paper_goods','pet','baby')),
   size text not null check (length(btrim(size)) between 1 and 80),
+  product_type text,
   unit_price_cents integer not null check (unit_price_cents between 1 and 500000),
   stock_status text not null check (stock_status in ('in_stock','out_of_stock')),
   units_per_package integer not null default 1 check (units_per_package between 1 and 1000),
+  measure_amount numeric(12,3),
+  measure_unit text,
   retailer text not null check (retailer in ('Walmart Canada','Costco Canada','Amazon.ca')),
   product_url text not null check (product_url ~ '^https://[^[:space:]]+$'),
   tags text[] not null default '{}'
 );
+
+create function homi_private.homi_agent_product_type(p_name text)
+returns text language sql immutable set search_path = pg_catalog as $$
+  select case
+    when lower(p_name) ~ '(toilet[[:space:]-]*(paper|tissue|rolls?)|bathroom[[:space:]-]*tissue)' then 'toilet-paper'
+    when lower(p_name) ~ 'paper[[:space:]-]*towels?' then 'paper-towel'
+    when lower(p_name) ~ '(dish[[:space:]-]*soap|dishwashing[[:space:]-]*liquid|dish[[:space:]-]*detergent)' then 'dish-soap'
+    when lower(p_name) like '%baby laundry detergent%' then 'baby-laundry-detergent'
+    when lower(p_name) ~ '(laundry[[:space:]-]*detergent|washing[[:space:]-]*detergent)' then 'laundry-detergent'
+    when lower(p_name) ~ '(hand[[:space:]-]*(soap|wash))' then 'hand-soap'
+    when lower(p_name) ~ '(facial|face)[[:space:]-]*tissues?' then 'facial-tissue'
+    when lower(p_name) like '%rice%' then 'rice'
+    when lower(p_name) like '%pasta%' then 'pasta'
+    when lower(p_name) like '%oats%' then 'oats'
+    when lower(p_name) like '%chickpea%' then 'chickpeas'
+    when lower(p_name) like '%passata%' then 'tomato-passata'
+    when lower(p_name) like '%peanut butter%' then 'peanut-butter'
+    when lower(p_name) like '%broth%' then 'broth'
+    when lower(p_name) like '%baby shampoo%' then 'baby-shampoo'
+    when lower(p_name) like '%shampoo%' then 'shampoo'
+    when lower(p_name) like '%toothpaste%' then 'toothpaste'
+    when lower(p_name) like '%dental floss%' then 'dental-floss'
+    when lower(p_name) like '%body wash%' then 'body-wash'
+    when lower(p_name) like '%cotton swab%' then 'cotton-swabs'
+    when lower(p_name) like '%sanitizer%' then 'hand-sanitizer'
+    when lower(p_name) like '%dog food%' then 'dog-food'
+    when lower(p_name) like '%cat food%' then 'cat-food'
+    when lower(p_name) like '%cat litter%' then 'cat-litter'
+    when lower(p_name) like '%waste bag%' then 'dog-waste-bags'
+    when lower(p_name) like '%floor cleaner%' then 'pet-floor-cleaner'
+    when lower(p_name) like '%cat treat%' then 'cat-treats'
+    when lower(p_name) like '%dog%treat%' then 'dog-treats'
+    when lower(p_name) like '%baby wipe%' then 'baby-wipes'
+    when lower(p_name) like '%diaper%' and lower(p_name) not like '%cream%' then 'diapers'
+    when lower(p_name) like '%baby wash%' then 'baby-wash'
+    when lower(p_name) like '%diaper cream%' then 'diaper-cream'
+    when lower(p_name) like '%baby tissue%' then 'baby-tissue'
+    when lower(p_name) like '%baby shampoo%' then 'baby-shampoo'
+    when lower(p_name) like '%all-purpose cleaner%' then 'all-purpose-cleaner'
+    when lower(p_name) like '%bathroom cleaner%' then 'bathroom-cleaner'
+    when lower(p_name) like '%cleaning cloth%' then 'cleaning-cloth'
+    when lower(p_name) like '%napkin%' then 'napkins'
+    else regexp_replace(trim(lower(p_name)),'[^a-z0-9]+','-','g')
+  end
+$$;
+
+create function homi_private.homi_agent_package_units(
+  p_measure_amount numeric,p_measure_unit text,p_inventory_unit text,p_fallback integer
+)
+returns integer language plpgsql immutable set search_path = pg_catalog as $$
+declare
+  v_measure text:=lower(coalesce(p_measure_unit,''));
+  v_unit text:=regexp_replace(lower(btrim(coalesce(p_inventory_unit,''))),'[[:space:]]','','g');
+  v_amount numeric:=p_measure_amount;
+begin
+  if v_amount is null or v_amount<=0 then return greatest(1,p_fallback); end if;
+  if v_measure='ml' and v_unit in ('ml','milliliter','milliliters','millilitre','millilitres') then null;
+  elsif v_measure='ml' and v_unit in ('l','liter','liters','litre','litres') then v_amount:=v_amount/1000;
+  elsif v_measure='g' and v_unit in ('g','gram','grams') then null;
+  elsif v_measure='g' and v_unit in ('kg','kilogram','kilograms') then v_amount:=v_amount/1000;
+  elsif v_measure='roll' and v_unit in ('roll','rolls') then null;
+  elsif v_measure='count' and v_unit in ('count','unit','units','each','item','items') then null;
+  elsif v_measure='cloth' and v_unit in ('cloth','cloths') then null;
+  elsif v_measure='bag' and v_unit in ('bag','bags') then null;
+  elsif v_measure='box' and v_unit in ('box','boxes') then null;
+  elsif v_measure='wipe' and v_unit in ('wipe','wipes') then null;
+  elsif v_measure='m' and v_unit in ('m','meter','meters','metre','metres') then null;
+  elsif v_measure='unit' and v_unit in ('unit','units','each','item','items') then null;
+  else return greatest(1,p_fallback);
+  end if;
+  if v_amount<>trunc(v_amount) or v_amount<1 or v_amount>1000 then
+    return greatest(1,p_fallback);
+  end if;
+  return v_amount::integer;
+end;
+$$;
 
 insert into public.homi_agent_sample_products
   (sku,name,brand,category,size,unit_price_cents,stock_status,retailer,product_url,tags)
@@ -179,13 +376,53 @@ update public.homi_agent_sample_products
    'BAB-001','BAB-002','BAB-006'
  );
 
+update public.homi_agent_sample_products
+   set product_type=homi_private.homi_agent_product_type(name)
+ where product_type is null;
+alter table public.homi_agent_sample_products
+  alter column product_type set not null;
+
+with parsed as (
+  select sku, regexp_match(size,'^([0-9]+([.][0-9]+)?)[[:space:]]*([[:alpha:]]+)$') as parts
+    from public.homi_agent_sample_products
+)
+update public.homi_agent_sample_products product
+   set measure_amount=case lower(parsed.parts[3])
+         when 'l' then parsed.parts[1]::numeric*1000
+         when 'kg' then parsed.parts[1]::numeric*1000
+         else parsed.parts[1]::numeric
+       end,
+        measure_unit=case lower(parsed.parts[3])
+         when 'ml' then 'mL'
+         when 'l' then 'mL'
+         when 'g' then 'g'
+         when 'kg' then 'g'
+         when 'roll' then 'roll'
+         when 'rolls' then 'roll'
+         when 'cloth' then 'cloth'
+         when 'cloths' then 'cloth'
+         when 'count' then 'count'
+         when 'bag' then 'bag'
+         when 'bags' then 'bag'
+         when 'box' then 'box'
+         when 'boxes' then 'box'
+         when 'wipe' then 'wipe'
+         when 'wipes' then 'wipe'
+         when 'm' then 'm'
+         when 'unit' then 'unit'
+         when 'units' then 'unit'
+         else null
+       end
+  from parsed
+ where product.sku=parsed.sku and parsed.parts is not null;
+
 create table public.homi_agent_limits (
   household_id uuid primary key references public.households(id) on delete cascade,
-  per_order_cents integer not null default 10000 check (per_order_cents between 1 and 10000000),
-  monthly_limit_cents integer not null default 30000 check (monthly_limit_cents between 1 and 100000000),
+  per_order_cents integer not null default 10000 check (per_order_cents between 5000 and 10000),
+  monthly_limit_cents integer not null default 30000 check (monthly_limit_cents between 5000 and 30000 and monthly_limit_cents%500=0),
   monthly_spent_cents integer not null default 0 check (monthly_spent_cents between 0 and 100000000),
   month_start date not null default date_trunc('month', now() at time zone 'UTC')::date,
-  per_item_cents integer not null default 5000 check (per_item_cents between 1 and 10000000),
+  per_item_cents integer not null default 2500 check (per_item_cents=2500),
   categories_requiring_approval text[] not null default '{}',
   updated_at timestamptz not null default now()
 );
@@ -292,6 +529,13 @@ create table public.homi_agent_orders (
 create index homi_agent_orders_household_recent
   on public.homi_agent_orders(household_id,created_at desc);
 
+-- Existing split rows become a recorded Agent expense only when linked to a
+-- successfully submitted simulated order.
+alter table public.expense_allocations
+  add column agent_order_id uuid references public.homi_agent_orders(id) on delete cascade;
+create index expense_allocations_agent_order
+  on public.expense_allocations(agent_order_id) where agent_order_id is not null;
+
 create table public.homi_agent_audit (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id) on delete cascade,
@@ -300,7 +544,7 @@ create table public.homi_agent_audit (
   action text not null check (action in (
     'request_created','request_parsed','proposal_created','authorization_requested',
     'admin_approved','admin_rejected','proposal_invalidated','submission_refused',
-    'simulated_order_created'
+    'simulated_order_created','monthly_limit_updated'
   )),
   request_id uuid,
   proposal_id uuid,
@@ -930,8 +1174,8 @@ begin
      where jsonb_typeof(value)<>'object'
        or coalesce(length(btrim(value->>'name')),0) not between 1 and 80
         or case
-             when coalesce(value->>'quantity','') ~ '^[0-9]{1,3}$'
-             then (value->>'quantity')::integer not between 1 and 100
+             when coalesce(value->>'quantity','') ~ '^[0-9]{1,6}([.][0-9]{1,3})?$'
+             then (value->>'quantity')::numeric not between 0.001 and 100000
              else true
            end
        or coalesce(value->>'urgency','normal') not in ('low','normal','urgent')
@@ -979,7 +1223,11 @@ declare
   v_name text;
   v_child public.purchase_proposals;
   v_line_id uuid;
+  v_best_sku text;
+  v_product_type text;
+  v_warnings text[];
 begin
+  v_warnings:=coalesce(p_warnings,'{}'::text[]);
   perform homi_private.require_member(p_household_id);
   if jsonb_typeof(p_lines)<>'array' then
     raise exception 'The proposed order needs 1 to 10 valid products.' using errcode='22023';
@@ -1051,10 +1299,90 @@ begin
     ) then
       raise exception 'A selected sample product conflicts with household preferences.' using errcode='22023';
     end if;
-    if v_product.unit_price_cents>v_limits.per_item_cents then
-      raise exception 'A product exceeds the household per-item spending limit.' using errcode='22023';
+    if v_product.unit_price_cents>least(v_limits.per_item_cents,2500) then
+      raise exception 'A product exceeds the fixed CA$25 per-item cap.' using errcode='22023';
     end if;
-    v_units_per_package := v_product.units_per_package;
+    if v_preferences.substitution_policy='never'
+      and cardinality(v_preferences.preferred_brands)>0
+      and not exists (
+        select 1 from unnest(v_preferences.preferred_brands) preferred(brand)
+         where lower(preferred.brand)=lower(v_product.brand)
+      ) then
+      raise exception 'The selected sample product is not an allowed exact-brand match under the no-substitution preference.' using errcode='22023';
+    end if;
+    v_product_type:=homi_private.homi_agent_product_type(v_item.name);
+    if v_product.product_type is distinct from v_product_type then
+      raise exception 'The selected sample product is not a match for this inventory item.' using errcode='22023';
+    end if;
+    if (v_product_type='toilet-paper' and (v_product.name||' '||array_to_string(v_product.tags,' ')) ~* '\m(empty|holder|dispenser|cardboard|craft|tube|core|storage)\M')
+      or (v_product_type='paper-towel' and (v_product.name||' '||array_to_string(v_product.tags,' ')) ~* '\m(holder|dispenser|empty|cardboard|craft|tube|core)\M') then
+      raise exception 'A holder, empty roll, tube, or accessory cannot be proposed as a paper product.' using errcode='22023';
+    end if;
+    select candidate.sku into v_best_sku
+      from public.homi_agent_sample_products candidate
+     where candidate.product_type=v_product_type
+       and candidate.stock_status='in_stock'
+       and candidate.unit_price_cents<=2500
+        and not (
+          (v_product_type='toilet-paper' and (candidate.name||' '||array_to_string(candidate.tags,' ')) ~* '\m(empty|holder|dispenser|cardboard|craft|tube|core|storage)\M')
+          or (v_product_type='paper-towel' and (candidate.name||' '||array_to_string(candidate.tags,' ')) ~* '\m(holder|dispenser|empty|cardboard|craft|tube|core)\M')
+        )
+        and (
+          v_preferences.substitution_policy<>'never'
+          or cardinality(v_preferences.preferred_brands)=0
+          or exists (
+            select 1 from unnest(v_preferences.preferred_brands) preferred(brand)
+             where lower(preferred.brand)=lower(candidate.brand)
+          )
+        )
+       and not exists (
+         select 1 from unnest(v_preferences.avoided_brands) avoided(brand)
+          where lower(avoided.brand)=lower(candidate.brand)
+       )
+       and not exists (
+         select 1 from unnest(v_preferences.restrictions) restriction(value)
+         join unnest(candidate.tags) tag(value)
+           on lower(tag.value)=lower(restriction.value)
+       )
+     order by
+        case when candidate.measure_amount>0
+                   and candidate.measure_unit is not distinct from v_product.measure_unit
+          then (
+            candidate.unit_price_cents
+            + round(candidate.unit_price_cents*0.05)::integer
+            + v_shipping_per_package
+          )::numeric/candidate.measure_amount
+          else (
+            candidate.unit_price_cents
+            + round(candidate.unit_price_cents*0.05)::integer
+            + v_shipping_per_package
+          )::numeric
+       end,
+       case when exists (
+         select 1 from unnest(v_preferences.preferred_brands) preferred(brand)
+          where lower(preferred.brand)=lower(candidate.brand)
+       ) then 0 else 1 end,
+       case when v_preferences.size_preference in ('value','large')
+                   and (candidate.size||' '||array_to_string(candidate.tags,' ')) ~* '(value|bulk|large|family)'
+         then 0 else 1 end,
+       candidate.sku
+     limit 1;
+    if v_best_sku is distinct from v_sku then
+      raise exception 'Use the lowest-cost compliant product returned for this inventory item.' using errcode='22023';
+    end if;
+    if v_preferences.substitution_policy='ask'
+      and cardinality(v_preferences.preferred_brands)>0
+      and not exists (
+        select 1 from unnest(v_preferences.preferred_brands) preferred(brand)
+         where lower(preferred.brand)=lower(v_product.brand)
+      )
+      and not ('Substitute: the preferred brand is unavailable in the sample catalog; administrator review is required.'=any(v_warnings))
+    then
+      v_warnings:=array_append(v_warnings,'Substitute: the preferred brand is unavailable in the sample catalog; administrator review is required.');
+    end if;
+    v_units_per_package := homi_private.homi_agent_package_units(
+      v_product.measure_amount,v_product.measure_unit,v_item.unit,v_product.units_per_package
+    );
     v_tax_per_package := round(v_product.unit_price_cents * 0.05)::integer;
     v_line_total := (v_product.unit_price_cents + v_tax_per_package + v_shipping_per_package) * v_quantity;
     v_subtotal := v_subtotal + v_product.unit_price_cents * v_quantity;
@@ -1080,7 +1408,7 @@ begin
     p_household_id,p_request_id,auth.uid(),coalesce(v_name,'Roommate'),
      'pending_admin_authorization',v_subtotal,v_tax,v_shipping,v_total,
      greatest(0,v_remaining-v_total),
-    btrim(p_rationale),coalesce(p_warnings,'{}')
+     btrim(p_rationale),v_warnings
   ) returning * into v_proposal;
 
   for v_line in select value from jsonb_array_elements(p_lines) loop
@@ -1092,7 +1420,9 @@ begin
      where sku=v_sku and stock_status='in_stock';
     select * into v_item from public.inventory_items
      where id=v_item_id and household_id=p_household_id;
-    v_units_per_package := v_product.units_per_package;
+    v_units_per_package := homi_private.homi_agent_package_units(
+      v_product.measure_amount,v_product.measure_unit,v_item.unit,v_product.units_per_package
+    );
     v_tax_per_package := round(v_product.unit_price_cents * 0.05)::integer;
     v_line_total := (v_product.unit_price_cents + v_tax_per_package + v_shipping_per_package) * v_quantity;
     insert into public.purchase_proposals(
@@ -1241,6 +1571,7 @@ declare
   v_existing public.homi_agent_orders;
   v_failure_reason text;
   v_failure_state text;
+  v_expense_total bigint;
 begin
   perform homi_private.require_member(p_household_id);
   select * into v_proposal from public.homi_agent_proposals
@@ -1350,6 +1681,34 @@ begin
     );
     return jsonb_build_object('refused',true,'reason','The order would exceed the household monthly spending limit.');
   end if;
+  if exists (
+    select 1 from public.homi_agent_proposal_lines line
+    join public.homi_agent_sample_products product on product.sku=line.sku
+    where line.proposal_id=p_proposal_id
+      and product.unit_price_cents>least(v_limits.per_item_cents,2500)
+  ) then
+    perform homi_private.homi_agent_audit(
+      p_household_id,'submission_refused','Submission was refused because an item exceeds the CA$25 per-item cap.',
+      v_proposal.request_id,p_proposal_id
+    );
+    return jsonb_build_object('refused',true,'reason','A product exceeds the fixed CA$25 per-item cap.');
+  end if;
+  select coalesce(sum(allocation.amount_cents),0)::bigint into v_expense_total
+    from public.expense_allocations allocation
+   where allocation.household_id=p_household_id
+     and allocation.proposal_id in (
+       select line.purchase_proposal_id
+         from public.homi_agent_proposal_lines line
+        where line.proposal_id=p_proposal_id
+     );
+  if v_expense_total<>v_proposal.total_cents then
+    perform homi_private.homi_agent_audit(
+      p_household_id,'submission_refused','Submission was refused because the approved expense split is incomplete.',
+      v_proposal.request_id,p_proposal_id,
+      jsonb_build_object('expected_total_cents',v_proposal.total_cents,'allocated_total_cents',v_expense_total)
+    );
+    return jsonb_build_object('refused',true,'reason','The saved CAD split is incomplete. An administrator must review the proposal again.');
+  end if;
   select display_name into v_name from public.profiles where id=auth.uid();
 
   begin
@@ -1383,6 +1742,14 @@ begin
       v_proposal.total_cents,v_proposal.created_by_name,v_auth.admin_user_id,
       v_auth.admin_name,clock_timestamp()+interval '3 days'
     ) returning * into v_order;
+    update public.expense_allocations set agent_order_id=v_order.id
+     where household_id=p_household_id
+       and proposal_id in (
+         select line.purchase_proposal_id
+           from public.homi_agent_proposal_lines line
+          where line.proposal_id=p_proposal_id
+       )
+       and agent_order_id is null;
     update public.homi_agent_authorizations set used_at=clock_timestamp()
      where id=v_auth.id;
     update public.homi_agent_proposals set status='submitted_simulated'
@@ -1413,6 +1780,97 @@ begin
 end;
 $$;
 
+create function public.homi_agent_update_monthly_limit(
+  p_household_id uuid,p_monthly_limit_cents integer
+)
+returns jsonb language plpgsql security definer set search_path = pg_catalog as $$
+declare
+  v_limits public.homi_agent_limits;
+  v_proposal public.homi_agent_proposals;
+  v_old_limit integer;
+  v_spent integer;
+  v_per_order integer;
+  v_over_limit boolean;
+  v_warnings text[];
+  v_hash text;
+begin
+  perform homi_private.require_member(p_household_id,true);
+  if p_monthly_limit_cents is null or p_monthly_limit_cents<5000
+    or p_monthly_limit_cents>30000 or p_monthly_limit_cents%500<>0 then
+    raise exception 'The monthly limit must be CA$50 to CA$300 in CA$5 increments.' using errcode='22023';
+  end if;
+  insert into public.homi_agent_limits(household_id) values(p_household_id)
+    on conflict(household_id) do nothing;
+  select * into v_limits from public.homi_agent_limits
+   where household_id=p_household_id for update;
+  v_old_limit:=v_limits.monthly_limit_cents;
+  v_per_order:=least(10000,p_monthly_limit_cents);
+  if v_limits.month_start<>date_trunc('month',clock_timestamp() at time zone 'UTC')::date then
+    v_limits.monthly_spent_cents:=0;
+  end if;
+  v_spent:=v_limits.monthly_spent_cents;
+  update public.homi_agent_limits set
+    monthly_limit_cents=p_monthly_limit_cents,
+    per_order_cents=v_per_order,
+    per_item_cents=2500,
+    monthly_spent_cents=v_spent,
+    month_start=date_trunc('month',clock_timestamp() at time zone 'UTC')::date,
+    updated_at=clock_timestamp()
+   where household_id=p_household_id;
+
+  for v_proposal in
+    select * from public.homi_agent_proposals
+     where household_id=p_household_id
+       and status in ('pending_admin_authorization','authorized')
+     order by created_at for update
+  loop
+    v_over_limit:=v_proposal.total_cents>v_per_order
+      or v_proposal.total_cents>greatest(0,p_monthly_limit_cents-v_spent);
+    if v_over_limit and v_proposal.status='authorized' then
+      perform homi_private.homi_agent_invalidate_proposal(v_proposal.id);
+      select * into v_proposal from public.homi_agent_proposals
+       where id=v_proposal.id for update;
+    end if;
+    select coalesce(array_agg(warning order by position),'{}'::text[])
+      into v_warnings
+      from unnest(coalesce(v_proposal.warnings,'{}'::text[]))
+        with ordinality existing(warning,position)
+     where warning not like 'Current limit check:%';
+    if v_over_limit then
+      v_warnings:=array_append(v_warnings,
+        'Current limit check: this proposal exceeds the household''s current order or remaining monthly limit; it cannot be submitted.');
+    end if;
+    update public.homi_agent_proposals set
+      warnings=v_warnings,
+      remaining_monthly_cents=greatest(0,p_monthly_limit_cents-v_spent-v_proposal.total_cents)
+     where id=v_proposal.id;
+    v_hash:=homi_private.homi_agent_proposal_hash(v_proposal.id);
+    update public.homi_agent_proposals set proposal_hash=v_hash
+     where id=v_proposal.id;
+  end loop;
+
+  if v_old_limit is distinct from p_monthly_limit_cents then
+    perform homi_private.homi_agent_audit(
+      p_household_id,'monthly_limit_updated',
+      'A household administrator changed the monthly simulated purchasing limit.',
+      null,null,jsonb_build_object(
+        'old_monthly_limit_cents',v_old_limit,
+        'new_monthly_limit_cents',p_monthly_limit_cents,
+        'effective_per_order_cents',v_per_order,
+        'monthly_spent_cents',v_spent
+      )
+    );
+  end if;
+  return jsonb_build_object(
+    'per_order_cents',v_per_order,
+    'monthly_limit_cents',p_monthly_limit_cents,
+    'monthly_spent_cents',v_spent,
+    'per_item_cents',2500,
+    'categories_requiring_approval',v_limits.categories_requiring_approval
+  );
+end;
+$$;
+
 revoke all on function public.homi_agent_record_request(uuid,text,uuid) from public,anon,authenticated;
 grant execute on function public.homi_agent_record_request(uuid,text,uuid) to authenticated;
 revoke all on function public.homi_agent_set_request_items(uuid,uuid,jsonb,text,text) from public,anon,authenticated;
@@ -1423,6 +1881,16 @@ revoke all on function public.homi_agent_decide_proposal(uuid,uuid,text,text) fr
 grant execute on function public.homi_agent_decide_proposal(uuid,uuid,text,text) to authenticated;
 revoke all on function public.homi_agent_submit_mock_order(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.homi_agent_submit_mock_order(uuid,uuid,uuid) to authenticated;
+revoke all on function public.homi_agent_update_monthly_limit(uuid,integer) from public,anon,authenticated;
+grant execute on function public.homi_agent_update_monthly_limit(uuid,integer) to authenticated;
+revoke all on function public.homi_create_item(uuid,text,text,numeric,text,numeric,boolean,uuid,numeric)
+  from public,anon,authenticated;
+grant execute on function public.homi_create_item(uuid,text,text,numeric,text,numeric,boolean,uuid,numeric)
+  to authenticated;
+revoke all on function public.homi_update_item(uuid,uuid,text,text,numeric,text,numeric,boolean,integer,numeric)
+  from public,anon,authenticated;
+grant execute on function public.homi_update_item(uuid,uuid,text,text,numeric,text,numeric,boolean,integer,numeric)
+  to authenticated;
 revoke all on function homi_private.homi_agent_sha256(text),
   homi_private.homi_agent_proposal_snapshot(uuid),
   homi_private.homi_agent_proposal_hash(uuid),
@@ -1430,7 +1898,10 @@ revoke all on function homi_private.homi_agent_sha256(text),
   homi_private.homi_agent_invalidate_proposal(uuid),
   homi_private.homi_agent_line_prepare_update(),
   homi_private.homi_agent_line_invalidation_trigger(),
-  homi_private.homi_agent_purchase_row_guard()
+  homi_private.homi_agent_purchase_row_guard(),
+  homi_private.homi_agent_product_type(text),
+  homi_private.homi_agent_package_units(numeric,text,text,integer),
+  homi_private.homi_inventory_par_level_default()
   from public,anon,authenticated;
 
 -- Extend the existing household-deletion allowlist before any new household
@@ -1543,6 +2014,11 @@ begin
     left join public.purchase_proposals proposal on proposal.id=allocation.proposal_id
     where (allocation.household_id=p_household_id or proposal.household_id=p_household_id)
       and allocation.household_id is distinct from proposal.household_id
+  ) or exists (
+    select 1 from public.expense_allocations allocation
+    join public.homi_agent_orders agent_order on agent_order.id=allocation.agent_order_id
+    where (allocation.household_id=p_household_id or agent_order.household_id=p_household_id)
+      and allocation.household_id is distinct from agent_order.household_id
   ) or exists (
     select 1 from public.mock_orders order_row
     left join public.purchase_proposals proposal on proposal.id=order_row.proposal_id

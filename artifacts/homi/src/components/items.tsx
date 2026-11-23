@@ -84,11 +84,12 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
   );
 }
 
-type Draft = { name: string; category: ItemInputCategory; quantity: string; unit: string; lowThreshold: string; runningLow: boolean };
-const blank: Draft = { name: '', category: 'Kitchen', quantity: '1', unit: 'units', lowThreshold: '1', runningLow: false };
+type Draft = { name: string; category: ItemInputCategory; quantity: string; unit: string; lowThreshold: string; parLevel: string; runningLow: boolean };
+const blank: Draft = { name: '', category: 'Kitchen', quantity: '1', unit: 'units', lowThreshold: '1', parLevel: '2', runningLow: false };
 
 export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; open: boolean; onOpenChange: (o: boolean) => void; item?: InventoryItem | null }) {
   const [d, setD] = useState<Draft>(blank);
+  const [parTouched, setParTouched] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const create = useCreateItem();
   const creationRequest = useRef<{ payload: string; key: string } | null>(null);
@@ -98,18 +99,19 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
   useEffect(() => {
     if (!open) return;
     setErr(null);
-    setD(item ? { name: item.name, category: (CATEGORIES as readonly string[]).includes(item.category) ? (item.category as ItemInputCategory) : 'Other', quantity: String(item.quantity), unit: item.unit, lowThreshold: String(item.lowThreshold), runningLow: item.runningLow } : blank);
+    setParTouched(Boolean(item));
+    setD(item ? { name: item.name, category: (CATEGORIES as readonly string[]).includes(item.category) ? (item.category as ItemInputCategory) : 'Other', quantity: String(item.quantity), unit: item.unit, lowThreshold: String(item.lowThreshold), parLevel: String(item.parLevel), runningLow: item.runningLow } : blank);
   }, [open, item]);
 
-  const q = Number(d.quantity), t = Number(d.lowThreshold);
-  const valid = d.name.trim().length > 0 && d.name.length <= 80 && d.unit.trim().length > 0 && d.unit.length <= 24 && d.quantity !== '' && q >= 0 && q <= 100000 && d.lowThreshold !== '' && t >= 0 && t <= 100000;
+  const q = Number(d.quantity), t = Number(d.lowThreshold), p = Number(d.parLevel);
+  const valid = d.name.trim().length > 0 && d.name.length <= 80 && d.unit.trim().length > 0 && d.unit.length <= 24 && d.quantity !== '' && q >= 0 && q <= 100000 && d.lowThreshold !== '' && t >= 0 && t <= 100000 && d.parLevel !== '' && p >= 0 && p <= 100000;
   const pending = create.isPending || update.isPending;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid || pending) return;
     setErr(null);
-    const base = { name: d.name.trim(), category: d.category, quantity: q, unit: d.unit.trim(), lowThreshold: t, runningLow: d.runningLow };
+    const base = { name: d.name.trim(), category: d.category, quantity: q, unit: d.unit.trim(), lowThreshold: t, parLevel: p, runningLow: d.runningLow };
     const done = { onSuccess: () => { invalidate(); onOpenChange(false); toast({ title: item ? 'Saved' : `${base.name} is on the shelf` }); }, onError: (e: unknown) => { if (isConflict(e)) invalidate(); setErr(isConflict(e) ? 'A roommate changed this item a moment ago. We refreshed it. Review and save again.' : errMsg(e)); } };
     if (item) update.mutate({ householdId: hid, itemId: item.id, data: { ...base, version: item.version } }, done);
     else {
@@ -141,11 +143,23 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="space-y-1.5"><Label>Quantity</Label><Input data-testid="input-item-quantity" type="number" min={0} step="any" value={d.quantity} onChange={(e) => setD({ ...d, quantity: e.target.value })} /></div>
             <div className="space-y-1.5"><Label>Unit</Label><Input data-testid="input-item-unit" value={d.unit} maxLength={24} onChange={(e) => setD({ ...d, unit: e.target.value })} /></div>
-            <div className="space-y-1.5"><Label>Low at</Label><Input data-testid="input-item-threshold" type="number" min={0} step="any" value={d.lowThreshold} onChange={(e) => setD({ ...d, lowThreshold: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Low at</Label><Input data-testid="input-item-threshold" type="number" min={0} step="any" value={d.lowThreshold} onChange={(e) => {
+              const lowThreshold = e.target.value;
+              setD((current) => ({
+                ...current,
+                lowThreshold,
+                ...(parTouched ? {} : { parLevel: String(Math.min(100000, Math.max(Number(lowThreshold) * 2, Number(lowThreshold) + 1))) }),
+              }));
+            }} /></div>
+            <div className="space-y-1.5"><Label>Restock to</Label><Input data-testid="input-item-par-level" type="number" min={0} step="any" value={d.parLevel} onChange={(e) => {
+              setParTouched(true);
+              setD({ ...d, parLevel: e.target.value });
+            }} /></div>
           </div>
+          <p className="-mt-2 text-xs text-muted-foreground">Default target is twice the low-stock threshold. You can adjust it for this item.</p>
           <label className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-3 text-sm">
             Flag as running low now
             <Switch data-testid="switch-item-low" checked={d.runningLow} onCheckedChange={(v) => setD({ ...d, runningLow: v })} />

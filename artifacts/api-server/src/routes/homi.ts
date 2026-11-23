@@ -48,15 +48,19 @@ function parse<T>(schema: { safeParse(v: unknown): { success: boolean; data?: T 
   if (!result.success) throw new HttpError(400, "Invalid request. Check your entries and try again.");
   return result.data as T;
 }
-function cleanItem<T extends { name: string; unit: string; quantity: number; lowThreshold: number }>(input: T): T {
+function cleanItem<T extends { name: string; unit: string; quantity: number; lowThreshold: number; parLevel?: number }>(
+  input: T,
+): T & { parLevel: number } {
   const name = input.name.trim(), unit = input.unit.trim();
   if (!name || !unit) throw new HttpError(400, "Name and unit cannot be blank.");
-  for (const n of [input.quantity, input.lowThreshold]) {
+  const parLevel = input.parLevel ?? Math.min(100000, Math.max(input.lowThreshold * 2, input.lowThreshold + 1));
+  for (const n of [input.quantity, input.lowThreshold, parLevel]) {
     if (!Number.isFinite(n) || Math.abs(n * 1000 - Math.round(n * 1000)) > 0.00001) {
       throw new HttpError(400, "Use no more than three decimal places.");
     }
   }
-  return { ...input, name, unit };
+  if (parLevel < 0 || parLevel > 100000) throw new HttpError(400, "Restock target must be between 0 and 100000.");
+  return { ...input, name, unit, parLevel };
 }
 function isMissingPhotoColumn(error: { code?: string } | null): boolean {
   return error?.code === "42703" || error?.code === "PGRST204";
@@ -287,7 +291,7 @@ router.post("/households/:householdId/inventory", async (req, res): Promise<void
   const b = cleanItem(parse(CreateItemBody, req.body));
   const row = await rpc(req, "homi_create_item", { p_household_id: householdId, p_name: b.name,
     p_category: b.category, p_quantity: b.quantity, p_unit: b.unit, p_low_threshold: b.lowThreshold,
-    p_running_low: b.runningLow ?? false, p_idempotency_key: b.idempotencyKey });
+    p_running_low: b.runningLow ?? false, p_idempotency_key: b.idempotencyKey, p_par_level: b.parLevel });
   res.status(201).json(CreateItemResponse.parse(mapItem(row)));
 });
 router.patch("/households/:householdId/inventory/:itemId", async (req, res): Promise<void> => {
@@ -295,7 +299,7 @@ router.patch("/households/:householdId/inventory/:itemId", async (req, res): Pro
   const b = cleanItem(parse(UpdateItemBody, req.body));
   const row = await rpc(req, "homi_update_item", { p_household_id: householdId, p_item_id: itemId,
     p_name: b.name, p_category: b.category, p_quantity: b.quantity, p_unit: b.unit,
-    p_low_threshold: b.lowThreshold, p_running_low: b.runningLow, p_version: b.version });
+    p_low_threshold: b.lowThreshold, p_running_low: b.runningLow, p_version: b.version, p_par_level: b.parLevel });
   res.json(UpdateItemResponse.parse(mapItem(row)));
 });
 router.delete("/households/:householdId/inventory/:itemId", async (req, res): Promise<void> => {

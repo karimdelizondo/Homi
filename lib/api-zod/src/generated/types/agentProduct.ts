@@ -15,6 +15,18 @@ export interface AgentProduct {
   size: string;
   /** @minimum 1 */
   unitPriceCents: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  measureAmount: number | null;
+  /** @nullable */
+  measureUnit: string | null;
   stockStatus: AgentProductStockStatus;
   retailer: string;
   productUrl: string;

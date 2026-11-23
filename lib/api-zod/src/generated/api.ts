@@ -173,6 +173,7 @@ export const ListInventoryResponseItem = zod.object({
   "quantity": zod.number(),
   "unit": zod.string(),
   "lowThreshold": zod.number(),
+  "parLevel": zod.number(),
   "runningLow": zod.boolean(),
   "updatedAt": zod.string(),
   "source": zod.string(),
@@ -195,6 +196,9 @@ export const createItemBodyOneUnitMax = 24;
 export const createItemBodyOneLowThresholdMin = 0;
 export const createItemBodyOneLowThresholdMax = 100000;
 
+export const createItemBodyOneParLevelMin = 0;
+export const createItemBodyOneParLevelMax = 100000;
+
 
 
 export const CreateItemBody = zod.object({
@@ -203,6 +207,7 @@ export const CreateItemBody = zod.object({
   "quantity": zod.number().min(createItemBodyOneQuantityMin).max(createItemBodyOneQuantityMax),
   "unit": zod.string().min(1).max(createItemBodyOneUnitMax),
   "lowThreshold": zod.number().min(createItemBodyOneLowThresholdMin).max(createItemBodyOneLowThresholdMax),
+  "parLevel": zod.number().min(createItemBodyOneParLevelMin).max(createItemBodyOneParLevelMax).optional(),
   "runningLow": zod.boolean().optional()
 }).and(zod.object({
   "idempotencyKey": zod.string().uuid()
@@ -216,6 +221,7 @@ export const CreateItemResponse = zod.object({
   "quantity": zod.number(),
   "unit": zod.string(),
   "lowThreshold": zod.number(),
+  "parLevel": zod.number(),
   "runningLow": zod.boolean(),
   "updatedAt": zod.string(),
   "source": zod.string(),
@@ -238,6 +244,9 @@ export const updateItemBodyUnitMax = 24;
 export const updateItemBodyLowThresholdMin = 0;
 export const updateItemBodyLowThresholdMax = 100000;
 
+export const updateItemBodyParLevelMin = 0;
+export const updateItemBodyParLevelMax = 100000;
+
 
 
 
@@ -247,6 +256,7 @@ export const UpdateItemBody = zod.object({
   "quantity": zod.number().min(updateItemBodyQuantityMin).max(updateItemBodyQuantityMax),
   "unit": zod.string().min(1).max(updateItemBodyUnitMax),
   "lowThreshold": zod.number().min(updateItemBodyLowThresholdMin).max(updateItemBodyLowThresholdMax),
+  "parLevel": zod.number().min(updateItemBodyParLevelMin).max(updateItemBodyParLevelMax).optional(),
   "runningLow": zod.boolean(),
   "version": zod.number().int().min(1)
 })
@@ -259,6 +269,7 @@ export const UpdateItemResponse = zod.object({
   "quantity": zod.number(),
   "unit": zod.string(),
   "lowThreshold": zod.number(),
+  "parLevel": zod.number(),
   "runningLow": zod.boolean(),
   "updatedAt": zod.string(),
   "source": zod.string(),
@@ -297,6 +308,7 @@ export const ConsumeItemResponse = zod.object({
   "quantity": zod.number(),
   "unit": zod.string(),
   "lowThreshold": zod.number(),
+  "parLevel": zod.number(),
   "runningLow": zod.boolean(),
   "updatedAt": zod.string(),
   "source": zod.string(),
@@ -559,7 +571,9 @@ export const GetPurchasingAgentOverviewParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })
 
-export const getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax = 100;
+export const getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMin = 0.001;
+export const getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax = 100000;
+export const getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMultipleOf = 0.001;
 
 export const getPurchasingAgentOverviewResponseProposalsItemSubtotalCentsMin = 0;
 
@@ -583,6 +597,8 @@ export const getPurchasingAgentOverviewResponseOrdersItemLinesItemTaxCentsMin = 
 
 
 
+export const getPurchasingAgentOverviewResponseOrdersItemAllocationsItemAmountCentsMin = 0;
+
 
 
 export const getPurchasingAgentOverviewResponseLimitsMonthlySpentCentsMin = 0;
@@ -590,6 +606,16 @@ export const getPurchasingAgentOverviewResponseLimitsMonthlySpentCentsMin = 0;
 
 export const getPurchasingAgentOverviewResponseRemainingRequestsTodayMin = 0;
 export const getPurchasingAgentOverviewResponseRemainingRequestsTodayMax = 20;
+
+export const getPurchasingAgentOverviewResponseLowStockSuggestionsItemCurrentQuantityMin = 0;
+
+export const getPurchasingAgentOverviewResponseLowStockSuggestionsItemLowThresholdMin = 0;
+
+export const getPurchasingAgentOverviewResponseLowStockSuggestionsItemParLevelMin = 0;
+
+export const getPurchasingAgentOverviewResponseLowStockSuggestionsItemSuggestedQuantityMin = 0;
+
+export const getPurchasingAgentOverviewResponseLowStockSuggestionsItemUsualMonthlyConsumptionMin = 0;
 
 
 
@@ -601,7 +627,7 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "notes": zod.string().nullable(),
   "items": zod.array(zod.object({
   "name": zod.string(),
-  "quantity": zod.number().int().min(1).max(getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax),
+  "quantity": zod.number().min(getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMin).max(getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMax).multipleOf(getPurchasingAgentOverviewResponseRequestsItemItemsItemQuantityMultipleOf),
   "urgency": zod.enum(['low', 'normal', 'urgent'])
 })),
   "status": zod.enum(['submitted', 'proposed', 'no_match']),
@@ -676,6 +702,11 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "rationale": zod.string(),
   "retailer": zod.string(),
   "productUrl": zod.string().url()
+})),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseOrdersItemAllocationsItemAmountCentsMin)
 }))
 })),
   "limits": zod.object({
@@ -700,7 +731,48 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "summary": zod.string()
 })),
-  "remainingRequestsToday": zod.number().int().min(getPurchasingAgentOverviewResponseRemainingRequestsTodayMin).max(getPurchasingAgentOverviewResponseRemainingRequestsTodayMax)
+  "remainingRequestsToday": zod.number().int().min(getPurchasingAgentOverviewResponseRemainingRequestsTodayMin).max(getPurchasingAgentOverviewResponseRemainingRequestsTodayMax),
+  "lowStockSuggestions": zod.array(zod.object({
+  "inventoryItemId": zod.string().uuid(),
+  "itemName": zod.string(),
+  "category": zod.string(),
+  "currentQuantity": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemCurrentQuantityMin),
+  "unit": zod.string(),
+  "lowThreshold": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemLowThresholdMin),
+  "parLevel": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemParLevelMin),
+  "suggestedQuantity": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemSuggestedQuantityMin),
+  "usualMonthlyConsumption": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemUsualMonthlyConsumptionMin).nullable()
+}))
+})
+
+
+export const UpdatePurchasingAgentLimitsParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const updatePurchasingAgentLimitsBodyMonthlyLimitCentsMin = 5000;
+export const updatePurchasingAgentLimitsBodyMonthlyLimitCentsMax = 30000;
+export const updatePurchasingAgentLimitsBodyMonthlyLimitCentsMultipleOf = 500;
+
+
+
+export const UpdatePurchasingAgentLimitsBody = zod.object({
+  "monthlyLimitCents": zod.number().int().min(updatePurchasingAgentLimitsBodyMonthlyLimitCentsMin).max(updatePurchasingAgentLimitsBodyMonthlyLimitCentsMax).multipleOf(updatePurchasingAgentLimitsBodyMonthlyLimitCentsMultipleOf)
+})
+
+
+
+export const updatePurchasingAgentLimitsResponseMonthlySpentCentsMin = 0;
+
+
+
+
+export const UpdatePurchasingAgentLimitsResponse = zod.object({
+  "perOrderCents": zod.number().int().min(1),
+  "monthlyLimitCents": zod.number().int().min(1),
+  "monthlySpentCents": zod.number().int().min(updatePurchasingAgentLimitsResponseMonthlySpentCentsMin),
+  "perItemCents": zod.number().int().min(1),
+  "categoriesRequiringApproval": zod.array(zod.string())
 })
 
 
@@ -715,12 +787,23 @@ export const submitPurchasingAgentRequestBodyMessageMax = 1200;
 
 export const SubmitPurchasingAgentRequestBody = zod.object({
   "message": zod.string().min(submitPurchasingAgentRequestBodyMessageMin).max(submitPurchasingAgentRequestBodyMessageMax),
-  "idempotencyKey": zod.string().uuid()
+  "idempotencyKey": zod.string().uuid(),
+  "restockItemId": zod.string().uuid().optional()
 })
 
-export const submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax = 100;
+export const submitPurchasingAgentRequestResponseRequestItemsItemQuantityMin = 0.001;
+export const submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax = 100000;
+export const submitPurchasingAgentRequestResponseRequestItemsItemQuantityMultipleOf = 0.001;
 
 
+export const submitPurchasingAgentRequestResponseRecommendationsItemTopPickUnitsPerPackageMax = 1000;
+
+export const submitPurchasingAgentRequestResponseRecommendationsItemTopPickMeasureAmountMin = 0;
+
+
+export const submitPurchasingAgentRequestResponseRecommendationsItemAlternativesItemUnitsPerPackageMax = 1000;
+
+export const submitPurchasingAgentRequestResponseRecommendationsItemAlternativesItemMeasureAmountMin = 0;
 
 export const submitPurchasingAgentRequestResponseRecommendationsItemAlternativesMax = 2;
 
@@ -752,7 +835,7 @@ export const SubmitPurchasingAgentRequestResponse = zod.object({
   "notes": zod.string().nullable(),
   "items": zod.array(zod.object({
   "name": zod.string(),
-  "quantity": zod.number().int().min(1).max(submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax),
+  "quantity": zod.number().min(submitPurchasingAgentRequestResponseRequestItemsItemQuantityMin).max(submitPurchasingAgentRequestResponseRequestItemsItemQuantityMax).multipleOf(submitPurchasingAgentRequestResponseRequestItemsItemQuantityMultipleOf),
   "urgency": zod.enum(['low', 'normal', 'urgent'])
 })),
   "status": zod.enum(['submitted', 'proposed', 'no_match']),
@@ -769,6 +852,9 @@ export const SubmitPurchasingAgentRequestResponse = zod.object({
   "category": zod.string(),
   "size": zod.string(),
   "unitPriceCents": zod.number().int().min(1),
+  "unitsPerPackage": zod.number().int().min(1).max(submitPurchasingAgentRequestResponseRecommendationsItemTopPickUnitsPerPackageMax),
+  "measureAmount": zod.number().min(submitPurchasingAgentRequestResponseRecommendationsItemTopPickMeasureAmountMin).nullable(),
+  "measureUnit": zod.string().nullable(),
   "stockStatus": zod.enum(['in_stock', 'out_of_stock']),
   "retailer": zod.string(),
   "productUrl": zod.string().url(),
@@ -781,6 +867,9 @@ export const SubmitPurchasingAgentRequestResponse = zod.object({
   "category": zod.string(),
   "size": zod.string(),
   "unitPriceCents": zod.number().int().min(1),
+  "unitsPerPackage": zod.number().int().min(1).max(submitPurchasingAgentRequestResponseRecommendationsItemAlternativesItemUnitsPerPackageMax),
+  "measureAmount": zod.number().min(submitPurchasingAgentRequestResponseRecommendationsItemAlternativesItemMeasureAmountMin).nullable(),
+  "measureUnit": zod.string().nullable(),
   "stockStatus": zod.enum(['in_stock', 'out_of_stock']),
   "retailer": zod.string(),
   "productUrl": zod.string().url(),
@@ -929,6 +1018,8 @@ export const submitAuthorizedAgentProposalResponseLinesItemTaxCentsMin = 0;
 
 
 
+export const submitAuthorizedAgentProposalResponseAllocationsItemAmountCentsMin = 0;
+
 
 
 export const SubmitAuthorizedAgentProposalResponse = zod.object({
@@ -958,6 +1049,11 @@ export const SubmitAuthorizedAgentProposalResponse = zod.object({
   "rationale": zod.string(),
   "retailer": zod.string(),
   "productUrl": zod.string().url()
+})),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitAuthorizedAgentProposalResponseAllocationsItemAmountCentsMin)
 }))
 })
 
@@ -1242,6 +1338,7 @@ export const GetDemoResponse = zod.object({
   "quantity": zod.number(),
   "unit": zod.string(),
   "lowThreshold": zod.number(),
+  "parLevel": zod.number(),
   "runningLow": zod.boolean(),
   "updatedAt": zod.string(),
   "source": zod.string(),

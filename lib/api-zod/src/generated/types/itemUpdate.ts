@@ -29,6 +29,11 @@ export interface ItemUpdate {
      * @maximum 100000
      */
   lowThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  parLevel?: number;
   runningLow: boolean;
   /** @minimum 1 */
   version: number;

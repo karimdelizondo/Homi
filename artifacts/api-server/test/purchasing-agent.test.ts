@@ -4,6 +4,11 @@ import {
   purchaseAgentSystemInstruction,
   purchasingAgentToolDeclarations,
   rankAgentProducts,
+  packageUnitsPerInventoryUnit,
+  AGENT_PER_ITEM_CAP_CENTS,
+  isValidMonthlyLimitCents,
+  buildLowStockSuggestions,
+  estimatedPackageTotalCents,
   validateCreateProposalInput,
   validateSearchProductsInput,
   type AgentPreferences,
@@ -16,7 +21,11 @@ const baseProduct = (overrides: Partial<AgentSampleProduct> = {}): AgentSamplePr
   brand: "Sample",
   category: "paper_goods",
   size: "12 rolls",
+  product_type: "toilet-paper",
   unit_price_cents: 1299,
+  units_per_package: 12,
+  measure_amount: 12,
+  measure_unit: "roll",
   stock_status: "in_stock",
   retailer: "Walmart Canada",
   product_url: "https://retailer.example/search?q=tissue",
@@ -56,6 +65,12 @@ test("search validation accepts bounded input and defaults urgency", () => {
   assert.equal(validateSearchProductsInput({
     query: "toilet paper",
     inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    max_price_cents: AGENT_PER_ITEM_CAP_CENTS + 1,
+  }), null);
+  assert.equal(validateSearchProductsInput({
+    query: "toilet paper",
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
     quantity: 101,
   }), null);
 });
@@ -65,7 +80,7 @@ test("sample product ranking excludes stock, price, avoided brand, and allergy c
     baseProduct({ sku: "PAP-001", brand: "Preferred" }),
     baseProduct({ sku: "PAP-002", brand: "Avoided", unit_price_cents: 100 }),
     baseProduct({ sku: "PAP-003", brand: "Out", stock_status: "out_of_stock" }),
-    baseProduct({ sku: "PAP-004", name: "Paper towels", tags: ["paper", "contains peanuts"] }),
+    baseProduct({ sku: "PAP-004", name: "Paper towels", product_type: "paper-towel", tags: ["paper", "contains peanuts"] }),
     baseProduct({ sku: "PAP-005", name: "Toilet tissue, premium", unit_price_cents: 2500 }),
   ];
   const ranked = rankAgentProducts(
@@ -86,6 +101,83 @@ test("sample product ranking excludes stock, price, avoided brand, and allergy c
   assert.deepEqual(ranked.map((product) => product.sku), ["PAP-001"]);
 });
 
+test("monthly limits are CAD50–CAD300 in CAD5 steps", () => {
+  assert.equal(isValidMonthlyLimitCents(5000), true);
+  assert.equal(isValidMonthlyLimitCents(30000), true);
+  assert.equal(isValidMonthlyLimitCents(5250), false);
+  assert.equal(isValidMonthlyLimitCents(4999), false);
+  assert.equal(isValidMonthlyLimitCents(30500), false);
+  assert.equal(isValidMonthlyLimitCents("5000"), false);
+});
+
+test("low-stock suggestions target par, include recent use, and skip active or non-actionable items", () => {
+  const suggestions = buildLowStockSuggestions([
+    { id: "item-a", name: "Dish soap", category: "Kitchen", quantity: 1, unit: "bottles", low_threshold: 2, par_level: 4, running_low: false },
+    { id: "item-b", name: "Paper towels", category: "Kitchen", quantity: 2, unit: "rolls", low_threshold: 1, par_level: 4, running_low: true },
+    { id: "item-c", name: "Hand soap", category: "Bath", quantity: 1, unit: "bottles", low_threshold: 1, par_level: 1, running_low: true },
+    { id: "item-d", name: "Laundry detergent", category: "Laundry", quantity: 1, unit: "bottles", low_threshold: 2, par_level: 5, running_low: false },
+  ], [
+    { item_id: "item-a", delta: -1 },
+    { item_id: "item-a", delta: -0.5 },
+  ], new Set(["item-b"]));
+  assert.deepEqual(suggestions.map((item) => [item.inventoryItemId, item.suggestedQuantity, item.usualMonthlyConsumption]), [
+    ["item-a", 3, 1.5],
+    ["item-d", 4, null],
+  ]);
+});
+
+test("search hard-caps package price, filters similar-but-wrong items, and ranks by unit cost before preferences", () => {
+  const ranked = rankAgentProducts([
+    baseProduct({ sku: "PREFERRED", brand: "Preferred" }),
+    baseProduct({ sku: "BEST-UNIT", brand: "Other", size: "24 rolls", unit_price_cents: 2199, units_per_package: 24, measure_amount: 24 }),
+    baseProduct({ sku: "OVER-CAP", unit_price_cents: 2501, measure_amount: 48 }),
+    baseProduct({ sku: "PAPER-TOWELS", name: "Paper towels", product_type: "paper-towel", size: "6 rolls", measure_amount: 6 }),
+    baseProduct({ sku: "EMPTY-ROLL", name: "Empty toilet paper rolls", product_type: "toilet-paper", size: "12 count", measure_amount: 12, measure_unit: "count" }),
+    baseProduct({ sku: "HOLDER", name: "Toilet paper holder", product_type: "toilet-paper", unit_price_cents: 999 }),
+  ], {
+    query: "toilet tissue 12 pack",
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    urgency: "normal",
+    max_price_cents: 250000,
+  }, preferences({ preferred_brands: ["Preferred"] }), 3);
+
+  assert.deepEqual(ranked.map((product) => product.sku), ["BEST-UNIT", "PREFERRED"]);
+  assert.ok(ranked.slice(1).every((product) =>
+    estimatedPackageTotalCents(product) / Number(product.measure_amount)
+      >= estimatedPackageTotalCents(ranked[0]) / Number(ranked[0].measure_amount),
+  ));
+});
+
+test("dish soap cannot match hand soap; package units respect compatible inventory units", () => {
+  const ranked = rankAgentProducts([
+    baseProduct({ sku: "DISH-001", name: "Dish soap, lemon", product_type: "dish-soap", category: "cleaning", size: "650 mL", measure_amount: 650, measure_unit: "mL", units_per_package: 1 }),
+    baseProduct({ sku: "HAND-001", name: "Hand soap, unscented", product_type: "hand-soap", category: "personal_care" }),
+  ], {
+    query: "dish soap",
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    urgency: "normal",
+  }, preferences());
+  assert.deepEqual(ranked.map((product) => product.sku), ["DISH-001"]);
+  assert.equal(packageUnitsPerInventoryUnit(ranked[0], "mL"), 650);
+  assert.equal(packageUnitsPerInventoryUnit(ranked[0], "bottles"), 1);
+});
+
+test("never-substitute preferences exclude other brands and toilet-paper accessories", () => {
+  const ranked = rankAgentProducts([
+    baseProduct({ sku: "PREF", brand: "Preferred" }),
+    baseProduct({ sku: "OTHER", brand: "Other", unit_price_cents: 899 }),
+    baseProduct({ sku: "HOLDER", name: "Toilet paper holder", product_type: "toilet-paper", brand: "Preferred" }),
+  ], {
+    query: "toilet paper",
+    inventory_item_id: "02468ace-1357-4bdf-8024-68ace13579bd",
+    quantity: 1,
+    urgency: "normal",
+  }, preferences({ preferred_brands: ["Preferred"], substitution_policy: "never" }));
+  assert.deepEqual(ranked.map((product) => product.sku), ["PREF"]);
+});
+
 test("proposal validation rejects duplicate inventory items and invented SKU formats", () => {
   assert.equal(validateCreateProposalInput({ line_items: [] }), null);
   assert.equal(validateCreateProposalInput({
@@ -103,11 +195,14 @@ test("proposal validation rejects duplicate inventory items and invented SKU for
 
 test("agent tools contain no authorization, payment, or retailer-order capability", () => {
   assert.deepEqual(purchasingAgentToolDeclarations.map((tool) => tool.name), [
+    "get_low_stock_items",
     "search_products",
     "create_order_proposal",
   ]);
   const instruction = purchaseAgentSystemInstruction().toLowerCase();
   assert.match(instruction, /cannot approve/);
+  assert.match(instruction, /first product returned/);
+  assert.match(instruction, /lowest estimated normalized cost/);
   assert.match(instruction, /sample data/);
   assert.match(instruction, /no real payment/);
 });

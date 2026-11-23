@@ -7,6 +7,7 @@
  */
 import type { AgentOrderStatus } from './agentOrderStatus';
 import type { AgentProposalLine } from './agentProposalLine';
+import type { PurchaseAllocation } from './purchaseAllocation';
 
 export interface AgentOrder {
   id: string;
@@ -19,4 +20,5 @@ export interface AgentOrder {
   authorizedByName: string;
   requesterName: string;
   lines: AgentProposalLine[];
+  allocations: PurchaseAllocation[];
 }

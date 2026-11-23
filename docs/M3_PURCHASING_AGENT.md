@@ -21,6 +21,23 @@ implementation.
 - Household preference checks filter avoided brands and matching restrictions.
   Defaults are created per household. A preference-editing interface is not
   included in this implementation.
+- Product matching uses explicit household-item types, rejects related products,
+  applies the CA$25 package cap, and ranks estimated normalized cost including
+  sample tax and shipping before preferred-brand and size tiebreakers. Results are a sample catalog—not
+  verified retailer offers. The AI explains server-ranked results and cannot
+  choose a more expensive alternative over the first pick. The `never`
+  substitution policy restricts results to preferred brands when configured;
+  `ask` flags nonpreferred-brand choices for admin review.
+- Monthly household limits are configurable by an administrator from CA$50 to
+  CA$300 in CA$5 increments (default CA$300). The per-order limit is capped at
+  CA$100 and cannot exceed the monthly limit. The per-item cap is fixed at
+  CA$25. Limit changes are audited; authorized proposals exceeding the changed
+  limit are invalidated and pending proposals are flagged.
+- Shelf items have a configurable restock target (par level), defaulting to
+  twice the low-stock threshold. The low-stock suggestion card uses actual
+  shelf quantities, recent consumption when recorded, and the restock target.
+  It creates a normal draft request only after the user clicks; it does not
+  order automatically and still requires administrator authorization.
 - A grouped proposal is represented in the existing per-item purchase proposal
   tables, so the current administrator approval and exact integer-cent split
   logic is reused. The Agent page previews the current-member split and displays
@@ -37,6 +54,10 @@ implementation.
   function. It does not call Stripe, Crossmint, a retailer, or a payment
   service. Inventory changes only after an administrator records that
   simulated order.
+- Successful Agent submissions link the existing CAD expense allocations to
+  the resulting simulated order in the same database transaction. The
+  Purchases page shows the roommate splits and links back to the Agent order.
+  No separate expense ledger or schema was added.
 - New tables are household-isolated with RLS; authenticated clients have no
   direct write grants. Legacy single-item decision and simulation RPCs reject
   Agent child proposals.
@@ -51,25 +72,29 @@ without bypassing the parent authorization. It also replaces the existing
 purchase-decision, simulated-inventory-update, and household-deletion function
 definitions to add those guards and deletion allowlist entries.
 
-The migration does not backfill or update existing household, profile,
-inventory, purchase, contribution, notification, or photo records. It seeds
-sample catalog rows only. It must be reviewed before manual installation in
-the Supabase project Homi is currently configured to use (Original Homi). Do
-not run it in Homi Development or Production without confirming the intended
-target.
+The migration does not delete or alter current inventory quantities, purchases,
+contributions, notifications, photos, profiles, or household membership. It
+adds a `par_level` column to inventory and backfills only that new field from
+each item's low-stock threshold; it also seeds/annotates illustrative sample
+catalog data, adds an order link to existing expense allocations, and updates
+the guarded purchase RPCs. It must be reviewed before manual installation in
+the intended Supabase project. It has not been run.
 
 ## Checks actually run
 
-- Purchasing Agent helper tests: **4 passed**. These cover input bounds,
-  excluded/avoided/restricted product filtering, duplicate or malformed
-  proposal lines, and the absence of authorization/payment tools.
+- Purchasing Agent helper tests: **9 passed**. These cover input bounds,
+  price/stock/type/preference filters, normalized price ranking, package-to-
+  inventory units, monthly-limit validation, low-stock draft suppression and
+  calculations, duplicate/malformed proposal lines, and the absence of
+  authorization/payment tools.
 - Existing simulated-purchase inventory tests: **3 passed**, including
   package-quantity behavior and duplicate inventory-increment protection.
 - API server, Homi frontend, and shared API-library TypeScript checks: passed.
 - OpenAPI client/Zod code generation: passed.
 - `git diff --check`: passed.
 - No live Gemini request, Supabase query, migration execution, authenticated
-  browser test, or simulated order was performed.
+  browser test, proposal approval, expense link, or simulated order was
+  performed.
 
 ## Acceptance status still unverified
 
@@ -89,20 +114,29 @@ data—not the household's real purchases:
 7. Expired and already-used authorization cannot create another order or
    inventory increment.
 8. Prompt-injection text claiming approval cannot authorize or submit anything.
-9. Per-item, per-order, and monthly limits prevent over-limit submission.
-10. Avoided brands and restriction-matching catalog entries are not
+9. CA$25 item, effective per-order, and monthly limits prevent over-limit
+   approvals and submission; reducing limits flags or invalidates proposals
+   without changing existing spend.
+10. The cheapest compliant normalized-unit product is first; all alternatives
+    are equal or more expensive, and wrong-type accessories are excluded.
+11. Avoided brands and restriction-matching catalog entries are not
     recommended.
-11. Household members can read only their own household's Agent data, while
+12. Household members can read only their own household's Agent data, while
     outsiders cannot read it; direct authenticated writes remain blocked.
-12. Repeated submission returns the existing simulated order without a second
+13. Repeated submission returns the existing simulated order without a second
     inventory change.
+14. Low-stock suggestions use the configured par level, skip pending/recently
+    ordered items, and create a draft only after a click. The draft still needs
+    the normal administrator authorization.
+15. A successfully submitted Agent order links the existing CAD expense splits
+    exactly once; refusals and unapproved proposals create no order expense.
 
 These checks are not marked passed until run against the installed schema with
 authenticated member/admin accounts.
 
 ## Next manual action
 
-Review `supabase/migrations/017_purchasing_agent.sql`. If you approve its schema
-and function changes, run it manually in the SQL Editor for **Original Homi**,
-then share the read-only result row. The app can then run the isolated
-authenticated acceptance checks above.
+Review `supabase/migrations/017_purchasing_agent.sql` before any installation.
+It remains local and has not been applied. Once approved and manually installed
+in the intended project, run the isolated authenticated acceptance checks
+above. No Supabase changes were made during this implementation.

@@ -13,4 +13,5 @@ export interface AgentRequestInput {
      */
   message: string;
   idempotencyKey: string;
+  restockItemId?: string;
 }

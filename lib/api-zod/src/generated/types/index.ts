@@ -11,6 +11,8 @@ export * from './agentActivityActorRole';
 export * from './agentDecisionInput';
 export * from './agentDecisionInputDecision';
 export * from './agentLimits';
+export * from './agentLimitsInput';
+export * from './agentLowStockSuggestion';
 export * from './agentOrder';
 export * from './agentOrderStatus';
 export * from './agentPreferences';

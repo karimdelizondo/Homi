@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -21,8 +21,10 @@ import {
   useSubmitAuthorizedAgentProposal,
   type AgentRecommendation,
   type AgentRequestResult,
+  useUpdatePurchasingAgentLimits,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
 import { useHousehold } from '@/lib/household';
 import { usePageMeta, errMsg } from '@/lib/util';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,16 @@ const dateTime = (value: string) => new Intl.DateTimeFormat('en-CA', {
   dateStyle: 'medium',
   timeStyle: 'short',
 }).format(new Date(value));
+
+function unitPriceLabel(product: AgentRecommendation['topPick']) {
+  const estimatedPackageTotal = product.unitPriceCents
+    + Math.round(product.unitPriceCents * 0.05)
+    + 150;
+  if (product.measureAmount && product.measureUnit) {
+    return `estimated ${cad(estimatedPackageTotal / product.measureAmount)} per ${product.measureUnit}, including sample tax and shipping`;
+  }
+  return `${cad(estimatedPackageTotal)} per package including sample tax and shipping · no comparable unit measure`;
+}
 
 const statusLabel: Record<string, string> = {
   pending_admin_authorization: 'Waiting for an admin',
@@ -83,7 +95,7 @@ function Recommendations({ recommendations }: { recommendations: AgentRecommenda
                   {recommendation.topPick.brand} · {recommendation.topPick.size} · {recommendation.topPick.retailer}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sample estimate: {cad(recommendation.topPick.unitPriceCents)} per package · sample catalog status: {recommendation.topPick.stockStatus.replaceAll('_', ' ')}
+                  Sample estimate: {cad(recommendation.topPick.unitPriceCents)} per package · {unitPriceLabel(recommendation.topPick)} · sample catalog status: {recommendation.topPick.stockStatus.replaceAll('_', ' ')}
                 </p>
               </div>
               <a
@@ -103,7 +115,7 @@ function Recommendations({ recommendations }: { recommendations: AgentRecommenda
                     <li key={alternative.sku}>
                       <a href={alternative.productUrl} target="_blank" rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary">
-                        {alternative.brand} · {alternative.name} · {cad(alternative.unitPriceCents)} sample
+                         {alternative.brand} · {alternative.name} · {cad(alternative.unitPriceCents)} sample ({unitPriceLabel(alternative)})
                         <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                       </a>
                     </li>
@@ -126,6 +138,7 @@ export default function PurchasingAgent() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [message, setMessage] = useState('');
+  const [monthlyLimitInput, setMonthlyLimitInput] = useState('300');
   const [latestResult, setLatestResult] = useState<AgentRequestResult | null>(null);
   const [comments, setComments] = useState<Record<string, string>>({});
   const requestKey = useRef<{ message: string; key: string } | null>(null);
@@ -144,28 +157,64 @@ export default function PurchasingAgent() {
   const requestMutation = useSubmitPurchasingAgentRequest();
   const decisionMutation = useDecidePurchasingAgentProposal();
   const submitMutation = useSubmitAuthorizedAgentProposal();
+  const limitsMutation = useUpdatePurchasingAgentLimits();
 
-  const onSubmitRequest = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const cleanMessage = message.trim();
+  useEffect(() => {
+    if (overview.data) setMonthlyLimitInput(String(overview.data.limits.monthlyLimitCents / 100));
+  }, [overview.data?.limits.monthlyLimitCents, householdId]);
+
+  const sendRequest = (rawMessage: string, restockItemId?: string) => {
+    const cleanMessage = rawMessage.trim();
     if (!cleanMessage || !householdId || requestMutation.isPending) return;
-    if (!requestKey.current || requestKey.current.message !== cleanMessage) {
-      requestKey.current = { message: cleanMessage, key: crypto.randomUUID() };
+    const requestIdentity = `${restockItemId ?? ''}\n${cleanMessage}`;
+    if (!requestKey.current || requestKey.current.message !== requestIdentity) {
+      requestKey.current = { message: requestIdentity, key: crypto.randomUUID() };
     }
     requestMutation.mutate(
-      { householdId, data: { message: cleanMessage, idempotencyKey: requestKey.current.key } },
+      {
+        householdId,
+        data: {
+          message: cleanMessage,
+          idempotencyKey: requestKey.current.key,
+          ...(restockItemId ? { restockItemId } : {}),
+        },
+      },
       {
         onSuccess: async (result) => {
           requestKey.current = null;
           setLatestResult(result);
           setMessage('');
           await refreshOverview();
-          toast({ title: 'Request sent', description: 'Homi returned the recommendations and proposal shown below.' });
+          toast({ title: 'Request sent', description: 'Homi prepared a draft for household review. Nothing was ordered.' });
         },
         onError: (error) => toast({ title: 'Request could not be sent', description: errMsg(error), variant: 'destructive' }),
       },
     );
   };
+
+  const onSubmitRequest = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    sendRequest(message);
+  };
+
+  const updateMonthlyLimit = () => {
+    const dollars = Number(monthlyLimitInput);
+    if (!Number.isInteger(dollars) || dollars < 50 || dollars > 300 || dollars % 5 !== 0 || !householdId) return;
+    limitsMutation.mutate(
+      { householdId, data: { monthlyLimitCents: dollars * 100 } },
+      {
+        onSuccess: async () => {
+          await refreshOverview();
+          toast({ title: 'Household limit updated', description: 'Existing proposals were checked against the new limit.' });
+        },
+        onError: (error) => toast({ title: 'Limit could not be saved', description: errMsg(error), variant: 'destructive' }),
+      },
+    );
+  };
+  const monthlyLimitIsValid = Number.isInteger(Number(monthlyLimitInput))
+    && Number(monthlyLimitInput) >= 50
+    && Number(monthlyLimitInput) <= 300
+    && Number(monthlyLimitInput) % 5 === 0;
 
   const decide = (proposalId: string, decision: 'approve' | 'reject') => {
     decisionMutation.mutate(
@@ -240,6 +289,46 @@ export default function PurchasingAgent() {
                     </div>
                   </div>
                   <form className="mt-5" onSubmit={onSubmitRequest}>
+                    {!!data.lowStockSuggestions.length && (
+                      <section className="mb-5 rounded-2xl border border-accent/25 bg-accent/5 p-4" aria-labelledby="low-stock-suggestions-heading">
+                        <div className="flex items-center gap-2">
+                          <PackageCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                          <h3 id="low-stock-suggestions-heading" className="font-semibold">From your low-stock shelf</h3>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">Suggestions use current quantities and each item’s restock target. They create drafts only; the household admin still must authorize the exact proposal.</p>
+                        <ul className="mt-3 space-y-2">
+                          {data.lowStockSuggestions.map((suggestion) => (
+                            <li key={suggestion.inventoryItemId} className="flex flex-col gap-2 rounded-xl bg-background/80 p-3 sm:flex-row sm:items-center">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-medium">{suggestion.itemName}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  On hand {suggestion.currentQuantity} {suggestion.unit} · low at {suggestion.lowThreshold} · target {suggestion.parLevel}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Suggest {suggestion.suggestedQuantity} {suggestion.unit} to reach target
+                                  {suggestion.usualMonthlyConsumption === null
+                                    ? ' · no recent use recorded'
+                                    : ` · ${suggestion.usualMonthlyConsumption} ${suggestion.unit} used in 30 days`}
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="rounded-full"
+                                disabled={requestMutation.isPending || data.remainingRequestsToday === 0 || suggestion.suggestedQuantity <= 0}
+                                onClick={() => sendRequest(
+                                  `Restock ${suggestion.itemName} to its household target.`,
+                                  suggestion.inventoryItemId,
+                                )}
+                              >
+                                {requestMutation.isPending ? 'Preparing…' : 'Create draft'}
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
                     <label htmlFor="purchasing-request" className="sr-only">Describe the household essentials to replenish</label>
                     <textarea
                       id="purchasing-request"
@@ -256,7 +345,7 @@ export default function PurchasingAgent() {
                       <p className="mr-auto text-xs text-muted-foreground">
                         {data.remainingRequestsToday} requests remaining today
                       </p>
-                      <Button type="submit" className="rounded-full" disabled={requestMutation.isPending || message.trim().length < 3}>
+                      <Button type="submit" className="rounded-full" disabled={requestMutation.isPending || data.remainingRequestsToday === 0 || message.trim().length < 3}>
                         <Send className="mr-2 h-4 w-4" aria-hidden="true" />
                         {requestMutation.isPending ? 'Preparing request…' : 'Send request'}
                       </Button>
@@ -333,6 +422,46 @@ export default function PurchasingAgent() {
                     <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Per-item cap</dt><dd className="font-mono">{cad(data.limits.perItemCents)}</dd></div>
                     <div><dt className="text-muted-foreground">Categories requiring approval</dt><dd className="mt-1">{data.limits.categoriesRequiringApproval.length ? data.limits.categoriesRequiringApproval.join(', ') : 'None listed'}</dd></div>
                   </dl>
+                  {isAdmin ? (
+                    <div className="mt-4 border-t border-border/70 pt-4">
+                      <label htmlFor="monthly-purchase-limit" className="text-sm font-medium">Set monthly household limit</label>
+                      <div className="mt-2 flex gap-2">
+                        <div className="relative min-w-0 flex-1">
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">CA$</span>
+                          <input
+                            id="monthly-purchase-limit"
+                            data-testid="input-monthly-agent-limit"
+                            type="number"
+                            min={50}
+                            max={300}
+                            step={5}
+                            value={monthlyLimitInput}
+                            onChange={(event) => setMonthlyLimitInput(event.target.value)}
+                            className="w-full rounded-xl border border-input bg-background py-2 pl-12 pr-3 text-sm"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full"
+                          disabled={limitsMutation.isPending || !monthlyLimitIsValid || Number(monthlyLimitInput) === data.limits.monthlyLimitCents / 100}
+                          onClick={updateMonthlyLimit}
+                        >
+                          {limitsMutation.isPending ? 'Saving…' : 'Save'}
+                        </Button>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">CA$50–CA$300, in CA$5 increments. The per-order cap is the lower of CA$100 or this limit.</p>
+                      {!monthlyLimitIsValid && <p className="mt-1 text-xs text-destructive" role="alert">Enter a whole-dollar amount from CA$50 to CA$300 in CA$5 increments.</p>}
+                    </div>
+                  ) : (
+                    <p className="mt-4 border-t border-border/70 pt-4 text-xs text-muted-foreground">Only a household admin can change the monthly limit.</p>
+                  )}
+                  {data.limits.monthlySpentCents >= data.limits.monthlyLimitCents && (
+                    <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive" role="status">
+                      The monthly limit is reached. New orders are blocked until the monthly reset or an admin changes the limit.
+                    </p>
+                  )}
                 </section>
                 <section className="rounded-[2rem] border border-border/80 bg-secondary/40 p-5 sm:p-6" aria-labelledby="preferences-heading">
                   <h2 id="preferences-heading" className="font-display text-xl font-semibold">Household preferences</h2>
@@ -363,7 +492,7 @@ export default function PurchasingAgent() {
               ) : (
                 <ul className="space-y-4">
                   {data.proposals.map((proposal) => (
-                    <li key={proposal.id} data-testid={`agent-proposal-${proposal.id}`} className="rounded-[1.75rem] border border-card-border bg-card p-5 shadow-sm sm:p-6">
+                    <li key={proposal.id} id={`agent-proposal-${proposal.id}`} data-testid={`agent-proposal-${proposal.id}`} className="rounded-[1.75rem] border border-card-border bg-card p-5 shadow-sm sm:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <p className="text-xs text-muted-foreground">Requested by {proposal.createdByName} · {dateTime(proposal.createdAt)}</p>
@@ -441,7 +570,7 @@ export default function PurchasingAgent() {
                               maxLength={500} rows={2} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
                             <div className="mt-3 flex flex-wrap justify-end gap-2">
                               <Button variant="outline" className="rounded-full" disabled={decisionMutation.isPending} onClick={() => decide(proposal.id, 'reject')}>Reject proposal</Button>
-                              <Button className="rounded-full" disabled={decisionMutation.isPending} onClick={() => decide(proposal.id, 'approve')}><Check className="mr-2 h-4 w-4" aria-hidden="true" />Approve proposal</Button>
+                          <Button className="rounded-full" disabled={decisionMutation.isPending || proposal.warnings.some((warning) => warning.startsWith('Current limit check:'))} onClick={() => decide(proposal.id, 'approve')}><Check className="mr-2 h-4 w-4" aria-hidden="true" />Approve proposal</Button>
                             </div>
                           </div>
                         ) : (
@@ -497,7 +626,7 @@ export default function PurchasingAgent() {
                 ) : (
                   <ul className="space-y-3">
                     {data.orders.map((order) => (
-                      <li key={order.id} data-testid={`agent-order-${order.id}`} className="rounded-2xl border border-border bg-card p-4">
+                       <li key={order.id} id={`agent-order-${order.id}`} data-testid={`agent-order-${order.id}`} className="rounded-2xl border border-border bg-card p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold"><PackageCheck className="h-3 w-3" aria-hidden="true" />Simulated order</span>
@@ -510,6 +639,17 @@ export default function PurchasingAgent() {
                           {order.lines.map((line) => <li key={line.id} className="flex justify-between gap-3"><span>{line.quantity} × {line.brand} {line.name}</span><span className="font-mono">{cad(line.totalCents)}</span></li>)}
                         </ul>
                         <p className="mt-3 text-xs text-muted-foreground">Recorded {dateTime(order.createdAt)} · estimated delivery {dateTime(order.estimatedDeliveryAt)}</p>
+                        <div className="mt-3 rounded-xl border border-border/70 bg-background/60 p-3">
+                          <p className="text-xs font-semibold">CAD expense split recorded with this simulated order</p>
+                          <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                            {order.allocations.map((allocation) => (
+                              <li key={allocation.userId}>{allocation.displayName}: <span className="font-mono">{cad(allocation.amountCents)}</span></li>
+                            ))}
+                          </ul>
+                          <Link href={`/purchases?agent_order_id=${encodeURIComponent(order.id)}`} className="mt-2 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline">
+                            View in Purchases <ArrowUpRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                          </Link>
+                        </div>
                         <p className="mt-3 rounded-xl bg-accent/10 px-3 py-2 text-xs">Simulation only. No real payment or retailer order was made.</p>
                       </li>
                     ))}

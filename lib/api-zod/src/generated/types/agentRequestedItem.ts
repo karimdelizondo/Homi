@@ -10,8 +10,8 @@ import type { AgentRequestedItemUrgency } from './agentRequestedItemUrgency';
 export interface AgentRequestedItem {
   name: string;
   /**
-     * @minimum 1
-     * @maximum 100
+     * @minimum 0.001
+     * @maximum 100000
      */
   quantity: number;
   urgency: AgentRequestedItemUrgency;

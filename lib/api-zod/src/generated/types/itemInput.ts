@@ -29,5 +29,10 @@ export interface ItemInput {
      * @maximum 100000
      */
   lowThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  parLevel?: number;
   runningLow?: boolean;
 }

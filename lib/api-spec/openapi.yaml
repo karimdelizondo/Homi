@@ -290,6 +290,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PurchasingAgentOverview" }
+  /households/{householdId}/purchasing-agent/limits:
+    patch:
+      operationId: updatePurchasingAgentLimits
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentLimitsInput" }
+      responses:
+        "200":
+          description: Updated household monthly limit and effective caps
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentLimits" }
+        "403":
+          description: Only a household administrator may change the limit
   /households/{householdId}/purchasing-agent/requests:
     post:
       operationId: submitPurchasingAgentRequest
@@ -544,6 +562,7 @@ components:
         quantity: { type: number, minimum: 0, maximum: 100000 }
         unit: { type: string, minLength: 1, maxLength: 24 }
         lowThreshold: { type: number, minimum: 0, maximum: 100000 }
+        parLevel: { type: number, minimum: 0, maximum: 100000 }
         runningLow: { type: boolean }
     ItemCreationInput:
       allOf:
@@ -561,11 +580,12 @@ components:
         quantity: { type: number, minimum: 0, maximum: 100000 }
         unit: { type: string, minLength: 1, maxLength: 24 }
         lowThreshold: { type: number, minimum: 0, maximum: 100000 }
+        parLevel: { type: number, minimum: 0, maximum: 100000 }
         runningLow: { type: boolean }
         version: { type: integer, minimum: 1 }
     InventoryItem:
       type: object
-      required: [id, householdId, name, category, quantity, unit, lowThreshold, runningLow, updatedAt, source, version]
+      required: [id, householdId, name, category, quantity, unit, lowThreshold, parLevel, runningLow, updatedAt, source, version]
       properties:
         id: { type: string }
         householdId: { type: string }
@@ -574,6 +594,7 @@ components:
         quantity: { type: number }
         unit: { type: string }
         lowThreshold: { type: number }
+        parLevel: { type: number }
         runningLow: { type: boolean }
         updatedAt: { type: string }
         source: { type: string }
@@ -820,7 +841,7 @@ components:
           type: boolean
     PurchasingAgentOverview:
       type: object
-      required: [requests, proposals, orders, limits, preferences, activity, remainingRequestsToday]
+      required: [requests, proposals, orders, limits, preferences, activity, remainingRequestsToday, lowStockSuggestions]
       properties:
         requests:
           type: array
@@ -837,6 +858,22 @@ components:
           type: array
           items: { $ref: "#/components/schemas/AgentActivity" }
         remainingRequestsToday: { type: integer, minimum: 0, maximum: 20 }
+        lowStockSuggestions:
+          type: array
+          items: { $ref: "#/components/schemas/AgentLowStockSuggestion" }
+    AgentLowStockSuggestion:
+      type: object
+      required: [inventoryItemId, itemName, category, currentQuantity, unit, lowThreshold, parLevel, suggestedQuantity, usualMonthlyConsumption]
+      properties:
+        inventoryItemId: { type: string, format: uuid }
+        itemName: { type: string }
+        category: { type: string }
+        currentQuantity: { type: number, minimum: 0 }
+        unit: { type: string }
+        lowThreshold: { type: number, minimum: 0 }
+        parLevel: { type: number, minimum: 0 }
+        suggestedQuantity: { type: number, minimum: 0 }
+        usualMonthlyConsumption: { type: ["number", "null"], minimum: 0 }
     AgentRequest:
       type: object
       required: [id, householdId, originalText, notes, items, status, createdByName, createdAt]
@@ -856,11 +893,11 @@ components:
       required: [name, quantity, urgency]
       properties:
         name: { type: string }
-        quantity: { type: integer, minimum: 1, maximum: 100 }
+        quantity: { type: number, minimum: 0.001, maximum: 100000, multipleOf: 0.001 }
         urgency: { type: string, enum: [low, normal, urgent] }
     AgentProduct:
       type: object
-      required: [sku, name, brand, category, size, unitPriceCents, stockStatus, retailer, productUrl, tags]
+      required: [sku, name, brand, category, size, unitPriceCents, unitsPerPackage, measureAmount, measureUnit, stockStatus, retailer, productUrl, tags]
       properties:
         sku: { type: string }
         name: { type: string }
@@ -868,6 +905,9 @@ components:
         category: { type: string }
         size: { type: string }
         unitPriceCents: { type: integer, minimum: 1 }
+        unitsPerPackage: { type: integer, minimum: 1, maximum: 1000 }
+        measureAmount: { type: ["number", "null"], minimum: 0 }
+        measureUnit: { type: ["string", "null"] }
         stockStatus: { type: string, enum: [in_stock, out_of_stock] }
         retailer: { type: string }
         productUrl: { type: string, format: uri }
@@ -944,6 +984,11 @@ components:
         categoriesRequiringApproval:
           type: array
           items: { type: string }
+    AgentLimitsInput:
+      type: object
+      required: [monthlyLimitCents]
+      properties:
+        monthlyLimitCents: { type: integer, minimum: 5000, maximum: 30000, multipleOf: 500 }
     AgentPreferences:
       type: object
       required: [preferredBrands, avoidedBrands, restrictions, ecoFriendly, sizePreference, substitutionPolicy]
@@ -962,7 +1007,7 @@ components:
         substitutionPolicy: { type: string, enum: [allow, ask, never] }
     AgentOrder:
       type: object
-      required: [id, proposalId, status, totalCents, createdAt, estimatedDeliveryAt, authorizedByName, requesterName, lines]
+      required: [id, proposalId, status, totalCents, createdAt, estimatedDeliveryAt, authorizedByName, requesterName, lines, allocations]
       properties:
         id: { type: string, format: uuid }
         proposalId: { type: string, format: uuid }
@@ -975,6 +1020,9 @@ components:
         lines:
           type: array
           items: { $ref: "#/components/schemas/AgentProposalLine" }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseAllocation" }
     AgentActivity:
       type: object
       required: [id, action, actorRole, createdAt, summary]
@@ -990,6 +1038,7 @@ components:
       properties:
         message: { type: string, minLength: 3, maxLength: 1200 }
         idempotencyKey: { type: string, format: uuid }
+        restockItemId: { type: string, format: uuid }
     AgentDecisionInput:
       type: object
       required: [decision]

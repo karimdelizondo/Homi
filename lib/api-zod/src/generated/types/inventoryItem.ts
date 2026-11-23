@@ -14,6 +14,7 @@ export interface InventoryItem {
   quantity: number;
   unit: string;
   lowThreshold: number;
+  parLevel: number;
   runningLow: boolean;
   updatedAt: string;
   source: string;

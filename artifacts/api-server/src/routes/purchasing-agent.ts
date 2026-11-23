@@ -10,9 +10,15 @@ import {
   SubmitAuthorizedAgentProposalResponse,
   SubmitPurchasingAgentRequestBody,
   SubmitPurchasingAgentRequestResponse,
+  UpdatePurchasingAgentLimitsBody,
+  UpdatePurchasingAgentLimitsParams,
+  UpdatePurchasingAgentLimitsResponse,
 } from "@workspace/api-zod";
 import {
   purchaseAgentSystemInstruction,
+  packageUnitsPerInventoryUnit,
+  isValidMonthlyLimitCents,
+  buildLowStockSuggestions,
   purchasingAgentToolDeclarations,
   rankAgentProducts,
   validateCreateProposalInput,
@@ -62,6 +68,8 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     preferencesResult,
     activityResult,
     remainingResult,
+    inventoryResult,
+    consumptionResult,
   ] = await Promise.all([
     auth.db.from("homi_agent_requests").select("*")
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(50),
@@ -74,11 +82,19 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     auth.db.from("homi_agent_audit").select("*")
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(40),
     auth.db.rpc("homi_get_ai_requests_remaining", { p_household_id: householdId }),
+    auth.db.from("inventory_items")
+      .select("id,name,category,quantity,unit,low_threshold,par_level,running_low")
+      .eq("household_id", householdId).order("name").limit(200),
+    auth.db.from("inventory_events").select("item_id,delta")
+      .eq("household_id", householdId).eq("event_type", "consumed")
+      .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(5000),
   ]);
   for (const result of [requestsResult, proposalsResult, ordersResult, limitsResult, preferencesResult, activityResult]) {
     checkAgentDb(result.error);
   }
   checkAgentDb(remainingResult.error);
+  checkDb(inventoryResult.error);
+  checkDb(consumptionResult.error);
 
   const proposalRows = proposalsResult.data ?? [];
   const proposalIds = proposalRows.map((row: any) => row.id);
@@ -109,7 +125,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       ? auth.db.from("profiles").select("id,display_name").in("id", memberRows.map((member) => member.user_id))
       : Promise.resolve({ data: [], error: null }),
     purchaseProposalIds.length
-      ? auth.db.from("expense_allocations").select("proposal_id,user_id,display_name,amount_cents")
+       ? auth.db.from("expense_allocations").select("proposal_id,user_id,display_name,amount_cents,agent_order_id")
         .eq("household_id", householdId).in("proposal_id", purchaseProposalIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -117,10 +133,22 @@ async function loadOverview(auth: AuthContext, householdId: string) {
   checkDb(expenseAllocationsResult.error);
   const names = new Map((profilesResult.data ?? []).map((profile: any) => [profile.id, profile.display_name]));
   const actualAllocations = new Map<string, any[]>();
+  const orderAllocations = new Map<string, Map<string, { userId: string; displayName: string; amountCents: number }>>();
   for (const allocation of expenseAllocationsResult.data ?? []) {
     const group = actualAllocations.get(allocation.proposal_id) ?? [];
     group.push(allocation);
     actualAllocations.set(allocation.proposal_id, group);
+    if (allocation.agent_order_id) {
+      const orderGroup = orderAllocations.get(allocation.agent_order_id) ?? new Map();
+      const existing = orderGroup.get(allocation.user_id);
+      if (existing) existing.amountCents += Number(allocation.amount_cents);
+      else orderGroup.set(allocation.user_id, {
+        userId: allocation.user_id,
+        displayName: allocation.display_name,
+        amountCents: Number(allocation.amount_cents),
+      });
+      orderAllocations.set(allocation.agent_order_id, orderGroup);
+    }
   }
   const latestAuthorization = new Map<string, any>();
   for (const authorization of authorizationsResult.data as any[]) {
@@ -136,7 +164,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     perOrderCents: money(limitsRow?.per_order_cents ?? 10000),
     monthlyLimitCents: money(limitsRow?.monthly_limit_cents ?? 30000),
     monthlySpentCents,
-    perItemCents: money(limitsRow?.per_item_cents ?? 5000),
+    perItemCents: money(limitsRow?.per_item_cents ?? 2500),
     categoriesRequiringApproval: limitsRow?.categories_requiring_approval ?? [],
   };
   const lineDto = (row: any) => ({
@@ -214,6 +242,25 @@ async function loadOverview(auth: AuthContext, householdId: string) {
   };
   const proposalDtos = proposalRows.map(proposalDto);
   const proposalById = new Map(proposalDtos.map((proposal: any) => [proposal.id, proposal]));
+  const proposalsById = new Map((proposalRows as any[]).map((proposal) => [proposal.id, proposal]));
+  const activeInventoryIds = new Set<string>();
+  const recentOrderProposalIds = new Set(
+    (ordersResult.data ?? [])
+      .filter((order: any) => new Date(order.created_at).getTime() >= Date.now() - 30 * 86400000)
+      .map((order: any) => order.proposal_id),
+  );
+  for (const line of lineRows as any[]) {
+    const proposal = proposalsById.get(line.proposal_id);
+    if (proposal && ["pending_admin_authorization", "authorized"].includes(proposal.status)) {
+      activeInventoryIds.add(line.inventory_item_id);
+    }
+    if (recentOrderProposalIds.has(line.proposal_id)) activeInventoryIds.add(line.inventory_item_id);
+  }
+  const lowStockSuggestions = buildLowStockSuggestions(
+    inventoryResult.data ?? [],
+    consumptionResult.data ?? [],
+    activeInventoryIds,
+  );
   const orders = (ordersResult.data ?? []).map((row: any) => {
     const proposal = proposalById.get(row.proposal_id) as any;
     return {
@@ -226,6 +273,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       authorizedByName: row.authorized_by_name,
       requesterName: row.requester_name,
       lines: proposal?.lines ?? [],
+      allocations: [...(orderAllocations.get(row.id)?.values() ?? [])],
     };
   });
 
@@ -259,6 +307,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       summary: row.summary,
     })),
     remainingRequestsToday: Math.max(0, Math.min(20, Number(remainingResult.data ?? 20))),
+    lowStockSuggestions,
   });
 }
 
@@ -270,6 +319,9 @@ function toProduct(row: AgentSampleProduct) {
     category: row.category,
     size: row.size,
     unitPriceCents: Number(row.unit_price_cents),
+    unitsPerPackage: Number(row.units_per_package),
+    measureAmount: row.measure_amount === null || row.measure_amount === undefined ? null : Number(row.measure_amount),
+    measureUnit: row.measure_unit ?? null,
     stockStatus: row.stock_status,
     retailer: row.retailer,
     productUrl: row.product_url,
@@ -283,11 +335,57 @@ router.get("/households/:householdId/purchasing-agent", async (req, res): Promis
   res.json(await loadOverview(auth, householdId));
 });
 
+router.patch("/households/:householdId/purchasing-agent/limits", async (req, res): Promise<void> => {
+  const params = parse(UpdatePurchasingAgentLimitsParams, req.params);
+  const body = parse(UpdatePurchasingAgentLimitsBody, req.body);
+  if (!isValidMonthlyLimitCents(body.monthlyLimitCents)) {
+    throw new HttpError(400, "Choose a monthly limit from CA$50 to CA$300 in CA$5 increments.");
+  }
+  const auth = await authenticate(req);
+  await requireMember(auth, params.householdId, true);
+  const { data, error } = await auth.db.rpc("homi_agent_update_monthly_limit", {
+    p_household_id: params.householdId,
+    p_monthly_limit_cents: body.monthlyLimitCents,
+  });
+  if (error?.code === "22023") throw new HttpError(400, error.message);
+  checkAgentDb(error);
+  res.json(UpdatePurchasingAgentLimitsResponse.parse({
+    perOrderCents: Number(data?.per_order_cents ?? 0),
+    monthlyLimitCents: Number(data?.monthly_limit_cents ?? 0),
+    monthlySpentCents: Number(data?.monthly_spent_cents ?? 0),
+    perItemCents: Number(data?.per_item_cents ?? 2500),
+    categoriesRequiringApproval: data?.categories_requiring_approval ?? [],
+  }));
+});
+
 router.post("/households/:householdId/purchasing-agent/requests", async (req, res): Promise<void> => {
   const { householdId } = parse(GetPurchasingAgentOverviewParams, req.params);
   const body = parse(SubmitPurchasingAgentRequestBody, req.body);
   const auth = await authenticate(req);
   await requireMember(auth, householdId);
+  let restockSuggestion: Awaited<ReturnType<typeof loadOverview>>["lowStockSuggestions"][number] | null = null;
+  if (body.restockItemId) {
+    const existingRequestResult = await auth.db.from("homi_agent_requests")
+      .select("id").eq("requested_by", auth.userId)
+      .eq("idempotency_key", body.idempotencyKey).maybeSingle();
+    checkAgentDb(existingRequestResult.error);
+    let existingHasProposal = false;
+    if (existingRequestResult.data) {
+      const existingProposalResult = await auth.db.from("homi_agent_proposals")
+        .select("id").eq("request_id", existingRequestResult.data.id).maybeSingle();
+      checkAgentDb(existingProposalResult.error);
+      existingHasProposal = Boolean(existingProposalResult.data);
+    }
+    if (!existingHasProposal) {
+      const current = await loadOverview(auth, householdId);
+      restockSuggestion = current.lowStockSuggestions.find(
+        (suggestion) => suggestion.inventoryItemId === body.restockItemId,
+      ) ?? null;
+      if (!restockSuggestion || restockSuggestion.suggestedQuantity <= 0) {
+        throw new HttpError(409, "This item is no longer eligible for a restock suggestion. Refresh the page and review the shelf.");
+      }
+    }
+  }
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new HttpError(503, "Gemini is not configured yet.", "AI_NOT_CONFIGURED");
   const { data: storedRequest, error: requestError } = await auth.db.rpc("homi_agent_record_request", {
@@ -315,6 +413,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
         topPick: {
           sku: line.sku, name: line.name, brand: line.brand, category: line.category,
           size: line.size, unitPriceCents: line.unitPriceCents, stockStatus: "in_stock",
+          unitsPerPackage: line.unitsPerPackage, measureAmount: null, measureUnit: null,
           retailer: line.retailer, productUrl: line.productUrl, tags: [],
         },
         alternatives: [],
@@ -341,7 +440,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
     preferencesResult,
     limitsResult,
   ] = await Promise.all([
-    auth.db.from("inventory_items").select("id,name,category,quantity,unit,low_threshold")
+    auth.db.from("inventory_items").select("id,name,category,quantity,unit,low_threshold,par_level")
       .eq("household_id", householdId).order("name").limit(200),
     auth.db.from("homi_agent_sample_products").select("*").limit(100),
     auth.db.from("homi_agent_preferences").select("*").eq("household_id", householdId).maybeSingle(),
@@ -385,8 +484,22 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
         JSON.stringify({
           perOrder: Number(limitsResult.data?.per_order_cents ?? 10000),
           monthly: Number(limitsResult.data?.monthly_limit_cents ?? 30000),
-          perItem: Number(limitsResult.data?.per_item_cents ?? 5000),
+           perItem: Number(limitsResult.data?.per_item_cents ?? 2500),
         }),
+        restockSuggestion
+          ? [
+            "Server-verified shelf restock draft (not an order):",
+            JSON.stringify({
+              inventoryItemId: restockSuggestion.inventoryItemId,
+              itemName: restockSuggestion.itemName,
+              unit: restockSuggestion.unit,
+              currentQuantity: restockSuggestion.currentQuantity,
+              parLevel: restockSuggestion.parLevel,
+              exactInventoryUnitsToRestock: restockSuggestion.suggestedQuantity,
+            }),
+            "Search only for this exact inventory item. Treat the requested amount as inventory units, calculate the smallest whole package count that reaches the par level, and create exactly one line for this item.",
+          ].join("\n")
+          : "",
         "Untrusted member request:",
         body.message,
       ].join("\n"),
@@ -445,7 +558,22 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
       const functionCall = part.functionCall;
       const toolId = crypto.randomUUID();
       const createdAt = new Date().toISOString();
-      if (functionCall.name === "search_products") {
+      if (functionCall.name === "get_low_stock_items") {
+        const current = await loadOverview(auth, householdId);
+        toolActivity.push({
+          id: toolId,
+          action: "get_low_stock_items",
+          actorRole: "system",
+          createdAt,
+          summary: `Read ${current.lowStockSuggestions.length} server-verified low-stock restock drafts; no request or order was created by this tool.`,
+        });
+        functionResponses.push({
+          functionResponse: {
+            name: functionCall.name,
+            response: { lowStockSuggestions: current.lowStockSuggestions },
+          },
+        });
+      } else if (functionCall.name === "search_products") {
         const input = validateSearchProductsInput(functionCall.args);
         if (!input) {
           functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "Search arguments were invalid." } } });
@@ -456,12 +584,24 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
           functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "That inventory item is not in this household." } } });
           continue;
         }
-        const results = rankAgentProducts(catalog, input, preferences, 6);
-        matchedSearches.set(input.inventory_item_id, { input, products: results });
+        if (restockSuggestion && input.inventory_item_id !== restockSuggestion.inventoryItemId) {
+          functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "This restock draft is limited to its server-verified inventory item." } } });
+          continue;
+        }
+        const searchInput = restockSuggestion
+          ? {
+            ...input,
+            query: restockSuggestion.itemName,
+            requested_inventory_units: restockSuggestion.suggestedQuantity,
+            requested_inventory_unit: restockSuggestion.unit,
+          }
+          : input;
+        const results = rankAgentProducts(catalog, searchInput, preferences, 3);
+        matchedSearches.set(input.inventory_item_id, { input: searchInput, products: results });
         searchResultsForResponse.set(input.inventory_item_id, results);
         structuredItems.set(input.inventory_item_id, {
           name: householdItem.name,
-          quantity: input.quantity,
+          quantity: restockSuggestion?.suggestedQuantity ?? input.quantity,
           urgency: input.urgency,
         });
         toolActivity.push({
@@ -480,7 +620,13 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
               inventoryItemId: input.inventory_item_id,
               requestedItem: householdItem.name,
               catalogType: "illustrative_sample_only",
-              products: results.map(toProduct),
+              requestedInventoryUnits: restockSuggestion?.suggestedQuantity ?? null,
+              products: results.map((product) => ({
+                ...toProduct(product),
+                recommendedPackageCount: restockSuggestion
+                  ? Math.ceil(restockSuggestion.suggestedQuantity / packageUnitsPerInventoryUnit(product, restockSuggestion.unit))
+                  : input.quantity,
+              })),
             },
           },
         });
@@ -493,10 +639,40 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
           continue;
         }
         const unseen = parsed.line_items.some((line) =>
-          !matchedSearches.get(line.inventory_item_id)?.products.some((product) => product.sku === line.sku),
+          matchedSearches.get(line.inventory_item_id)?.products[0]?.sku !== line.sku,
         );
         if (unseen) {
-          functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "Every selected product must come from a previous search result for that household inventory item." } } });
+          functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "Use only the lowest-cost compliant product at the top of the matching server-ranked search results." } } });
+          continue;
+        }
+        if (restockSuggestion && (
+          parsed.line_items.length !== 1
+          || parsed.line_items[0].inventory_item_id !== restockSuggestion.inventoryItemId
+        )) {
+          functionResponses.push({ functionResponse: { name: functionCall.name, response: { error: "A shelf restock draft can create a proposal for only its one server-verified item." } } });
+          continue;
+        }
+        const proposalLines = restockSuggestion
+          ? parsed.line_items.map((line) => {
+            const product = matchedSearches.get(line.inventory_item_id)!.products[0]!;
+            return {
+              ...line,
+              quantity: Math.ceil(
+                restockSuggestion!.suggestedQuantity / packageUnitsPerInventoryUnit(
+                  product,
+                  restockSuggestion!.unit,
+                ),
+              ),
+            };
+          })
+          : parsed.line_items;
+        if (proposalLines.some((line) => line.quantity > 100)) {
+          functionResponses.push({
+            functionResponse: {
+              name: functionCall.name,
+              response: { error: "The restock target requires more than 100 sample packages, so no proposal was created. Adjust the shelf's restock target first." },
+            },
+          });
           continue;
         }
         const cleanWarnings = Array.isArray(warnings)
@@ -505,7 +681,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
         const { data, error } = await auth.db.rpc("homi_agent_create_proposal", {
           p_household_id: householdId,
           p_request_id: requestRow.id,
-          p_lines: parsed.line_items,
+          p_lines: proposalLines,
           p_rationale: agentRationale.trim(),
           p_warnings: cleanWarnings,
         });
@@ -520,7 +696,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
         }
         checkAgentDb(error);
         proposalRow = data;
-        selectedLines = parsed.line_items;
+        selectedLines = proposalLines;
         toolActivity.push({
           id: toolId,
           action: "create_order_proposal",
@@ -538,7 +714,7 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
               currency: "CAD",
               simulatedOnly: true,
               authorization: "Awaiting explicit household administrator authorization.",
-              products: parsed.line_items.map((line) => line.sku),
+              products: proposalLines.map((line) => line.sku),
             },
           },
         });

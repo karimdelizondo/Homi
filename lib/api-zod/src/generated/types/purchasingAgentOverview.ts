@@ -7,6 +7,7 @@
  */
 import type { AgentActivity } from './agentActivity';
 import type { AgentLimits } from './agentLimits';
+import type { AgentLowStockSuggestion } from './agentLowStockSuggestion';
 import type { AgentOrder } from './agentOrder';
 import type { AgentPreferences } from './agentPreferences';
 import type { AgentProposal } from './agentProposal';
@@ -24,4 +25,5 @@ export interface PurchasingAgentOverview {
      * @maximum 20
      */
   remainingRequestsToday: number;
+  lowStockSuggestions: AgentLowStockSuggestion[];
 }

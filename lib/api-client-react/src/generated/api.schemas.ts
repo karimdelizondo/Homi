@@ -114,6 +114,11 @@ export interface ItemInput {
      * @maximum 100000
      */
   lowThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  parLevel?: number;
   runningLow?: boolean;
 }
 
@@ -154,6 +159,11 @@ export interface ItemUpdate {
      * @maximum 100000
      */
   lowThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  parLevel?: number;
   runningLow: boolean;
   /** @minimum 1 */
   version: number;
@@ -167,6 +177,7 @@ export interface InventoryItem {
   quantity: number;
   unit: string;
   lowThreshold: number;
+  parLevel: number;
   runningLow: boolean;
   updatedAt: string;
   source: string;
@@ -651,8 +662,8 @@ export const AgentRequestedItemUrgency = {
 export interface AgentRequestedItem {
   name: string;
   /**
-     * @minimum 1
-     * @maximum 100
+     * @minimum 0.001
+     * @maximum 100000
      */
   quantity: number;
   urgency: AgentRequestedItemUrgency;
@@ -761,6 +772,7 @@ export interface AgentOrder {
   authorizedByName: string;
   requesterName: string;
   lines: AgentProposalLine[];
+  allocations: PurchaseAllocation[];
 }
 
 export interface AgentLimits {
@@ -810,6 +822,26 @@ export interface AgentActivity {
   summary: string;
 }
 
+export interface AgentLowStockSuggestion {
+  inventoryItemId: string;
+  itemName: string;
+  category: string;
+  /** @minimum 0 */
+  currentQuantity: number;
+  unit: string;
+  /** @minimum 0 */
+  lowThreshold: number;
+  /** @minimum 0 */
+  parLevel: number;
+  /** @minimum 0 */
+  suggestedQuantity: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  usualMonthlyConsumption: number | null;
+}
+
 export interface PurchasingAgentOverview {
   requests: AgentRequest[];
   proposals: AgentProposal[];
@@ -822,6 +854,7 @@ export interface PurchasingAgentOverview {
      * @maximum 20
      */
   remainingRequestsToday: number;
+  lowStockSuggestions: AgentLowStockSuggestion[];
 }
 
 export type AgentProductStockStatus = typeof AgentProductStockStatus[keyof typeof AgentProductStockStatus];
@@ -840,6 +873,18 @@ export interface AgentProduct {
   size: string;
   /** @minimum 1 */
   unitPriceCents: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  unitsPerPackage: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  measureAmount: number | null;
+  /** @nullable */
+  measureUnit: string | null;
   stockStatus: AgentProductStockStatus;
   retailer: string;
   productUrl: string;
@@ -854,6 +899,14 @@ export interface AgentRecommendation {
   alternatives: AgentProduct[];
 }
 
+export interface AgentLimitsInput {
+  /**
+     * @minimum 5000
+     * @maximum 30000
+     */
+  monthlyLimitCents: number;
+}
+
 export interface AgentRequestInput {
   /**
      * @minLength 3
@@ -861,6 +914,7 @@ export interface AgentRequestInput {
      */
   message: string;
   idempotencyKey: string;
+  restockItemId?: string;
 }
 
 export type AgentDecisionInputDecision = typeof AgentDecisionInputDecision[keyof typeof AgentDecisionInputDecision];
