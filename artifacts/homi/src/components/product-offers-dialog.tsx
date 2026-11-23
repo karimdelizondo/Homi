@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   getListPurchasesQueryKey,
   useCreatePurchaseProposal,
@@ -18,8 +18,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ProductOfferControlsPanel } from "@/components/product-offer-controls-panel";
 import { useToast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/util";
+import {
+  DEFAULT_PRODUCT_OFFER_FILTERS,
+  filterAndSortProductOffers,
+  hasActiveOfferFilters,
+  hasComparableUnitPrices,
+  hasCustomerRatings,
+  resetProductOfferFilters,
+  shouldExpandExcludedResults,
+  type ProductOfferFilters,
+} from "@/lib/product-offer-controls";
 
 export type ProductSearchItem = {
   id: string;
@@ -210,6 +221,8 @@ export function ProductOffersDialog({
   const [unitsPerPackage, setUnitsPerPackage] = useState("1");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
   const [debugOpen, setDebugOpen] = useState(false);
+  const [filters, setFilters] = useState<ProductOfferFilters>(resetProductOfferFilters);
+  const [excludedExpanded, setExcludedExpanded] = useState(false);
   const result = search.data;
   const normalizedPostalCode = formatPostalCode(postalCode.trim());
   const hasPostalCode = postalCode.trim().length > 0;
@@ -222,6 +235,17 @@ export function ProductOffersDialog({
   const tierOneOffers = offers.filter((offer) => offer.offerTier === "calgary_delivery");
   const tierTwoOffers = offers.filter((offer) => offer.offerTier === "canadian_delivery");
   const excludedOffers = result?.excludedOffers ?? [];
+  const filteredListings = useMemo(
+    () => filterAndSortProductOffers(offers, excludedOffers, filters),
+    [offers, excludedOffers, filters],
+  );
+  const totalFetchedListings = offers.length + excludedOffers.length;
+  const matchingListingsCount = filteredListings.offers.length + filteredListings.excludedOffers.length;
+  const unitPriceAvailable = hasComparableUnitPrices([...offers, ...excludedOffers]);
+  const ratingAvailable = hasCustomerRatings([...offers, ...excludedOffers]);
+  const keepDefaultTierGrouping = !hasActiveOfferFilters(filters);
+  const excludedResultsOpen = excludedExpanded
+    || shouldExpandExcludedResults(filters, filteredListings.excludedOffers.length);
   const parsedPackagePrice = parseCadCents(estimatedPackageCad);
   const parsedPackageCount = Number(packageCount);
   const parsedUnitsPerPackage = Number(unitsPerPackage);
@@ -336,6 +360,8 @@ export function ProductOffersDialog({
               value={postalCode}
               onChange={(event) => {
                 setPostalCode(event.target.value.toUpperCase());
+                setFilters(resetProductOfferFilters());
+                setExcludedExpanded(false);
                 search.reset();
                 setProposalOffer(null);
               }}
@@ -358,6 +384,8 @@ export function ProductOffersDialog({
             disabled={search.isPending || searchesRemaining === 0 || !postalCodeValid}
             onClick={() => {
               setProposalOffer(null);
+              setFilters(resetProductOfferFilters());
+              setExcludedExpanded(false);
               search.reset();
               search.mutate({
                 householdId,
@@ -434,18 +462,53 @@ export function ProductOffersDialog({
               </section>
             )}
 
-            {offers.length === 0 ? (
+            <ProductOfferControlsPanel
+              offers={offers}
+              excludedOffers={excludedOffers}
+              filters={filters}
+              onFiltersChange={setFilters}
+              onReset={() => {
+                setFilters(resetProductOfferFilters());
+                setExcludedExpanded(false);
+              }}
+              matchingCount={matchingListingsCount}
+              totalCount={totalFetchedListings}
+              unitPriceAvailable={unitPriceAvailable}
+              ratingAvailable={ratingAvailable}
+            />
+
+            {totalFetchedListings > 0 && matchingListingsCount === 0 ? (
+              <p
+                data-testid="status-offer-filter-empty"
+                className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
+              >
+                No listings match these filters. Try a wider price range, another retailer, or reset the filters.
+              </p>
+            ) : null}
+
+            {totalFetchedListings === 0 ? (
               <p
                 data-testid="status-offers-empty"
                 className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground"
               >
                 {result.debug.rawResultCount === 0
                   ? "No delivery offers found. SerpApi returned no shopping results."
-                  : `No delivery offers passed the filters. ${result.debug.rawResultCount} raw results were returned; check diagnostics and the collapsed results for drop reasons.`}
+                  : `No delivery offers passed Homi’s filters. ${result.debug.rawResultCount} raw results were returned; check diagnostics and the collapsed results for drop reasons.`}
               </p>
             ) : null}
 
-            {tierOneOffers.length > 0 && (
+            {!keepDefaultTierGrouping && filteredListings.offers.length > 0 && (
+              <section aria-labelledby="filtered-delivery-listings">
+                <h3 id="filtered-delivery-listings" className="mb-3 font-medium">Matching delivery listings</h3>
+                <ol className="grid gap-3 sm:grid-cols-2">
+                  {filteredListings.offers.map((offer, index) => (
+                    <OfferCard key={offer.id} offer={offer} index={index} onPropose={startProposal} />
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {keepDefaultTierGrouping && tierOneOffers.length > 0 && (
               <section aria-labelledby="tier-one-listings">
                 <h3 id="tier-one-listings" className="font-medium">
                   Tier 1 · Calgary, Alberta, or Canada-wide delivery
@@ -461,7 +524,7 @@ export function ProductOffersDialog({
               </section>
             )}
 
-            {tierTwoOffers.length > 0 && (
+            {keepDefaultTierGrouping && tierTwoOffers.length > 0 && (
               <section aria-labelledby="tier-two-listings">
                 <h3 id="tier-two-listings" className="font-medium">
                   Tier 2 · Canadian retailer delivery
@@ -477,16 +540,21 @@ export function ProductOffersDialog({
               </section>
             )}
 
-            {excludedOffers.length > 0 && (
-              <details className="rounded-xl border border-border p-3" data-testid="details-excluded-offers">
+            {filteredListings.excludedOffers.length > 0 && (
+              <details
+                open={excludedResultsOpen}
+                onToggle={(event) => setExcludedExpanded(event.currentTarget.open)}
+                className="rounded-xl border border-border p-3"
+                data-testid="details-excluded-offers"
+              >
                 <summary className="cursor-pointer text-sm font-medium">
-                  Show all results anyway ({excludedOffers.length})
+                  Show all results anyway ({filteredListings.excludedOffers.length})
                 </summary>
                 <p className="mt-2 text-xs text-muted-foreground">
                   These provider listings did not meet Homi’s delivery or product checks. They cannot be proposed for purchase here.
                 </p>
                 <ol className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {excludedOffers.map((offer, index) => (
+                  {filteredListings.excludedOffers.map((offer, index) => (
                     <OfferCard key={offer.id} offer={offer} index={index} excluded />
                   ))}
                 </ol>
