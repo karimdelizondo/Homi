@@ -347,10 +347,11 @@ router.patch("/households/:householdId/purchasing-agent/limits", async (req, res
     p_household_id: params.householdId,
     p_monthly_limit_cents: body.monthlyLimitCents,
   });
-  if (error) {
-    req.log.warn(
-      { supabaseCode: error.code, supabaseMessage: error.message },
-      "Purchasing Agent monthly limit RPC failed.",
+  if (error?.code === "23514" && error.message.includes("homi_agent_audit_action_check")) {
+    throw new HttpError(
+      503,
+      "The household spending-limit audit rule is outdated. Apply the reviewed manual repair 018, then retry.",
+      "PURCHASING_AGENT_AUDIT_SCHEMA_OUTDATED",
     );
   }
   if (error?.code === "22023") throw new HttpError(400, error.message);
