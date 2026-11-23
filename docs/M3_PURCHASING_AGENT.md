@@ -3,11 +3,19 @@
 ## Current status
 
 The Purchasing Agent interface and API implementation are in the Homi codebase.
-The new SQL migration is prepared at
-`supabase/migrations/017_purchasing_agent.sql`, but it has **not** been run in
-Supabase. The feature's API returns a setup-required message until the reviewed
-migration is installed. No Gemini request or database write was made during
-implementation.
+The original SQL migration is at `supabase/migrations/017_purchasing_agent.sql`.
+A user-provided read-only audit shows it was **partly installed** in the queried
+Supabase project: all nine Agent tables and their RLS policies exist, and the
+sample catalog contains 42 rows. The audit also found missing par-level and
+expense-link columns, helper functions, and new inventory RPC overloads. The
+project name for that audit was not included, so confirm the target before
+installing any repair.
+
+Do not rerun migration 017: it creates tables without `IF NOT EXISTS` and will
+stop on an existing table. An additive recovery script is prepared at
+`supabase/manual/017_purchasing_agent_repair.sql`; it has not been run. The
+feature remains unverified until that script is reviewed, manually installed,
+and checked using authenticated test accounts.
 
 ## What is implemented
 
@@ -72,13 +80,15 @@ without bypassing the parent authorization. It also replaces the existing
 purchase-decision, simulated-inventory-update, and household-deletion function
 definitions to add those guards and deletion allowlist entries.
 
-The migration does not delete or alter current inventory quantities, purchases,
-contributions, notifications, photos, profiles, or household membership. It
-adds a `par_level` column to inventory and backfills only that new field from
-each item's low-stock threshold; it also seeds/annotates illustrative sample
-catalog data, adds an order link to existing expense allocations, and updates
-the guarded purchase RPCs. It must be reviewed before manual installation in
-the intended Supabase project. It has not been run.
+The migration is designed not to delete or alter current inventory quantities,
+purchases, contributions, notifications, photos, profiles, or household
+membership. It adds a `par_level` column and backfills only that new field from
+each item's low-stock threshold; it also seeds illustrative sample catalog
+data, adds an order link to existing expense allocations, and updates guarded
+purchase RPCs. The read-only audit confirms the database is in a partial state,
+so the original migration must not be rerun. The separate repair script fills
+the missing pieces without dropping tables or deleting household records; it
+still requires review before manual installation in the same Supabase project.
 
 ## Checks actually run
 
@@ -136,7 +146,7 @@ authenticated member/admin accounts.
 
 ## Next manual action
 
-Review `supabase/migrations/017_purchasing_agent.sql` before any installation.
-It remains local and has not been applied. Once approved and manually installed
-in the intended project, run the isolated authenticated acceptance checks
-above. No Supabase changes were made during this implementation.
+Review `supabase/manual/017_purchasing_agent_repair.sql` before installation
+and confirm the target Supabase project. Once approved and manually installed,
+run the isolated authenticated acceptance checks above. The agent did not
+execute SQL or change Supabase.

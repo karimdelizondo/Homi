@@ -11,32 +11,44 @@ do $preflight$
 begin
   if to_regclass('public.inventory_items') is null
     or to_regclass('public.expense_allocations') is null
+    or to_regclass('public.homi_agent_requests') is null
+    or to_regclass('public.homi_agent_preferences') is null
     or to_regclass('public.homi_agent_sample_products') is null
     or to_regclass('public.homi_agent_limits') is null
     or to_regclass('public.homi_agent_proposals') is null
     or to_regclass('public.homi_agent_proposal_lines') is null
     or to_regclass('public.homi_agent_authorizations') is null
-    or to_regclass('public.homi_agent_orders') is null then
+    or to_regclass('public.homi_agent_orders') is null
+    or to_regclass('public.homi_agent_audit') is null
+    or to_regclass('homi_private.homi_agent_action_context') is null then
     raise exception 'Repair stopped: expected Purchasing Agent tables are missing.';
   end if;
 
   if exists (
     select 1
     from unnest(array[
-      'public.inventory_items',
-      'public.expense_allocations',
+      'public.homi_agent_requests',
+      'public.homi_agent_preferences',
       'public.homi_agent_sample_products',
       'public.homi_agent_limits',
       'public.homi_agent_proposals',
       'public.homi_agent_proposal_lines',
       'public.homi_agent_authorizations',
-      'public.homi_agent_orders'
+      'public.homi_agent_orders',
+      'public.homi_agent_audit',
+      'homi_private.homi_agent_action_context'
     ]::text[]) relation_name
     join pg_class relation_row on relation_row.oid=to_regclass(relation_name)
     where not relation_row.relrowsecurity
-      and relation_name like 'public.homi_agent_%'
   ) then
-    raise exception 'Repair stopped: RLS is not enabled on a Purchasing Agent table.';
+    raise exception 'Repair stopped: RLS is not enabled on an Agent table.';
+  end if;
+
+  if has_table_privilege('authenticated','public.homi_agent_requests','INSERT')
+    or has_table_privilege('authenticated','public.homi_agent_proposals','INSERT')
+    or has_table_privilege('authenticated','public.homi_agent_authorizations','INSERT')
+    or has_table_privilege('authenticated','public.homi_agent_orders','INSERT') then
+    raise exception 'Repair stopped: direct authenticated Agent writes are not blocked.';
   end if;
 
   if (select count(*) from public.homi_agent_sample_products)<>42 then
@@ -113,6 +125,111 @@ begin
   end if;
 end;
 $trigger$;
+
+-- Normalize only the illustrative sample catalog created by migration 017.
+-- These rows are not retailer-verified prices or household inventory.
+create or replace function homi_private.homi_agent_product_type(p_name text)
+returns text language sql immutable set search_path = pg_catalog as $$
+  select case
+    when lower(p_name) ~ '(toilet[[:space:]-]*(paper|tissue|rolls?)|bathroom[[:space:]-]*tissue)' then 'toilet-paper'
+    when lower(p_name) ~ 'paper[[:space:]-]*towels?' then 'paper-towel'
+    when lower(p_name) ~ '(dish[[:space:]-]*soap|dishwashing[[:space:]-]*liquid|dish[[:space:]-]*detergent)' then 'dish-soap'
+    when lower(p_name) like '%baby laundry detergent%' then 'baby-laundry-detergent'
+    when lower(p_name) ~ '(laundry[[:space:]-]*detergent|washing[[:space:]-]*detergent)' then 'laundry-detergent'
+    when lower(p_name) ~ '(hand[[:space:]-]*(soap|wash))' then 'hand-soap'
+    when lower(p_name) ~ '(facial|face)[[:space:]-]*tissues?' then 'facial-tissue'
+    when lower(p_name) like '%rice%' then 'rice'
+    when lower(p_name) like '%pasta%' then 'pasta'
+    when lower(p_name) like '%oats%' then 'oats'
+    when lower(p_name) like '%chickpea%' then 'chickpeas'
+    when lower(p_name) like '%passata%' then 'tomato-passata'
+    when lower(p_name) like '%peanut butter%' then 'peanut-butter'
+    when lower(p_name) like '%broth%' then 'broth'
+    when lower(p_name) like '%baby shampoo%' then 'baby-shampoo'
+    when lower(p_name) like '%shampoo%' then 'shampoo'
+    when lower(p_name) like '%toothpaste%' then 'toothpaste'
+    when lower(p_name) like '%dental floss%' then 'dental-floss'
+    when lower(p_name) like '%body wash%' then 'body-wash'
+    when lower(p_name) like '%cotton swab%' then 'cotton-swabs'
+    when lower(p_name) like '%sanitizer%' then 'hand-sanitizer'
+    when lower(p_name) like '%dog food%' then 'dog-food'
+    when lower(p_name) like '%cat food%' then 'cat-food'
+    when lower(p_name) like '%cat litter%' then 'cat-litter'
+    when lower(p_name) like '%waste bag%' then 'dog-waste-bags'
+    when lower(p_name) like '%floor cleaner%' then 'pet-floor-cleaner'
+    when lower(p_name) like '%cat treat%' then 'cat-treats'
+    when lower(p_name) like '%dog%treat%' then 'dog-treats'
+    when lower(p_name) like '%baby wipe%' then 'baby-wipes'
+    when lower(p_name) like '%diaper%' and lower(p_name) not like '%cream%' then 'diapers'
+    when lower(p_name) like '%baby wash%' then 'baby-wash'
+    when lower(p_name) like '%diaper cream%' then 'diaper-cream'
+    when lower(p_name) like '%baby tissue%' then 'baby-tissue'
+    when lower(p_name) like '%baby shampoo%' then 'baby-shampoo'
+    when lower(p_name) like '%all-purpose cleaner%' then 'all-purpose-cleaner'
+    when lower(p_name) like '%bathroom cleaner%' then 'bathroom-cleaner'
+    when lower(p_name) like '%cleaning cloth%' then 'cleaning-cloth'
+    when lower(p_name) like '%napkin%' then 'napkins'
+    else regexp_replace(trim(lower(p_name)),'[^a-z0-9]+','-','g')
+  end
+$$;
+update public.homi_agent_sample_products
+   set product_type=homi_private.homi_agent_product_type(name)
+ where product_type is distinct from homi_private.homi_agent_product_type(name);
+alter table public.homi_agent_sample_products
+  alter column product_type set not null;
+
+update public.homi_agent_sample_products
+   set units_per_package = case sku
+     when 'PAP-001' then 12
+     when 'PAP-002' then 6
+     when 'PAP-003' then 6
+     when 'PAP-004' then 200
+     when 'PAP-005' then 24
+     when 'PAP-006' then 3
+     when 'PAP-007' then 8
+     when 'BAB-001' then 80
+     when 'BAB-002' then 32
+     when 'BAB-006' then 4
+     else units_per_package
+   end
+ where sku in (
+   'PAP-001','PAP-002','PAP-003','PAP-004','PAP-005','PAP-006','PAP-007',
+   'BAB-001','BAB-002','BAB-006'
+ );
+
+with parsed as (
+  select sku,regexp_match(size,'^([0-9]+([.][0-9]+)?)[[:space:]]*([[:alpha:]]+)$') as parts
+    from public.homi_agent_sample_products
+)
+update public.homi_agent_sample_products product
+   set measure_amount=case lower(parsed.parts[3])
+         when 'l' then parsed.parts[1]::numeric*1000
+         when 'kg' then parsed.parts[1]::numeric*1000
+         else parsed.parts[1]::numeric
+       end,
+       measure_unit=case lower(parsed.parts[3])
+         when 'ml' then 'mL'
+         when 'l' then 'mL'
+         when 'g' then 'g'
+         when 'kg' then 'g'
+         when 'roll' then 'roll'
+         when 'rolls' then 'roll'
+         when 'cloth' then 'cloth'
+         when 'cloths' then 'cloth'
+         when 'count' then 'count'
+         when 'bag' then 'bag'
+         when 'bags' then 'bag'
+         when 'box' then 'box'
+         when 'boxes' then 'box'
+         when 'wipe' then 'wipe'
+         when 'wipes' then 'wipe'
+         when 'm' then 'm'
+         when 'unit' then 'unit'
+         when 'units' then 'unit'
+         else null
+       end
+  from parsed
+ where product.sku=parsed.sku and parsed.parts is not null;
 
 create or replace function public.homi_create_item(
   p_household_id uuid,p_name text,p_category text,p_quantity numeric,
@@ -361,8 +478,22 @@ revoke all on function public.homi_agent_update_monthly_limit(uuid,integer)
   from public,anon,authenticated;
 grant execute on function public.homi_agent_update_monthly_limit(uuid,integer)
   to authenticated;
+revoke all on public.homi_agent_requests,public.homi_agent_preferences,
+  public.homi_agent_sample_products,public.homi_agent_limits,
+  public.homi_agent_proposals,public.homi_agent_proposal_lines,
+  public.homi_agent_authorizations,public.homi_agent_orders,
+  public.homi_agent_audit
+  from public,anon,authenticated;
+grant select on public.homi_agent_requests,public.homi_agent_preferences,
+  public.homi_agent_sample_products,public.homi_agent_limits,
+  public.homi_agent_proposals,public.homi_agent_proposal_lines,
+  public.homi_agent_authorizations,public.homi_agent_orders,
+  public.homi_agent_audit to authenticated;
+revoke all on homi_private.homi_agent_action_context
+  from public,anon,authenticated;
 revoke all on function homi_private.homi_agent_package_units(numeric,text,text,integer),
-  homi_private.homi_inventory_par_level_default()
+  homi_private.homi_inventory_par_level_default(),
+  homi_private.homi_agent_product_type(text)
   from public,anon,authenticated;
 
 notify pgrst,'reload schema';
@@ -387,4 +518,20 @@ select
   to_regprocedure('public.homi_create_item(uuid,text,text,numeric,text,numeric,boolean,uuid,numeric)') is not null
     as par_level_create_rpc_installed,
   to_regprocedure('public.homi_update_item(uuid,uuid,text,text,numeric,text,numeric,boolean,integer,numeric)') is not null
-    as par_level_update_rpc_installed;
+    as par_level_update_rpc_installed,
+  exists (
+    select 1 from pg_trigger
+     where tgrelid='public.inventory_items'::regclass
+       and tgname='inventory_items_par_level_default'
+       and tgenabled='O'
+       and not tgisinternal
+  ) as par_level_default_trigger_enabled,
+  (select count(*)=42 from public.homi_agent_sample_products) as sample_catalog_still_has_42_rows,
+  not has_table_privilege('authenticated','public.homi_agent_requests','INSERT')
+    and not has_table_privilege('authenticated','public.homi_agent_proposals','INSERT')
+    and not has_table_privilege('authenticated','public.homi_agent_authorizations','INSERT')
+    and not has_table_privilege('authenticated','public.homi_agent_orders','INSERT')
+    as direct_agent_writes_still_blocked,
+  has_function_privilege(
+    'authenticated','public.homi_agent_update_monthly_limit(uuid,integer)','EXECUTE'
+  ) as monthly_limit_rpc_available_to_authenticated;
