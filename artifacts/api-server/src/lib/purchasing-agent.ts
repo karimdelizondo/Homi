@@ -42,6 +42,20 @@ export function isValidMonthlyLimitCents(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) >= 5000 && Number(value) <= 30000 && Number(value) % 500 === 0;
 }
 
+export function activeRestockItemIds(
+  proposals: Array<{
+    status: string;
+    lines: Array<{ inventoryItemId: string }>;
+  }>,
+): Set<string> {
+  const itemIds = new Set<string>();
+  for (const proposal of proposals) {
+    if (!["pending_admin_authorization", "authorized"].includes(proposal.status)) continue;
+    for (const line of proposal.lines) itemIds.add(line.inventoryItemId);
+  }
+  return itemIds;
+}
+
 export function buildLowStockSuggestions(
   inventory: Array<{
     id: string; name: string; category: string; quantity: number | string; unit: string;

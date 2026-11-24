@@ -7,6 +7,7 @@ import {
   packageUnitsPerInventoryUnit,
   AGENT_PER_ITEM_CAP_CENTS,
   isValidMonthlyLimitCents,
+  activeRestockItemIds,
   buildLowStockSuggestions,
   estimatedPackageTotalCents,
   validateCreateProposalInput,
@@ -124,6 +125,17 @@ test("low-stock suggestions target par, include recent use, and skip active or n
     ["item-a", 3, 1.5],
     ["item-d", 4, null],
   ]);
+});
+
+test("only pending or currently authorized proposals suppress a Shelf restock suggestion", () => {
+  const suppressed = activeRestockItemIds([
+    { status: "pending_admin_authorization", lines: [{ inventoryItemId: "pending-item" }] },
+    { status: "authorized", lines: [{ inventoryItemId: "authorized-item" }] },
+    { status: "expired", lines: [{ inventoryItemId: "expired-item" }] },
+    { status: "submitted_simulated", lines: [{ inventoryItemId: "completed-item" }] },
+    { status: "rejected", lines: [{ inventoryItemId: "rejected-item" }] },
+  ]);
+  assert.deepEqual([...suppressed].sort(), ["authorized-item", "pending-item"]);
 });
 
 test("search hard-caps package price, filters similar-but-wrong items, and ranks by unit cost before preferences", () => {

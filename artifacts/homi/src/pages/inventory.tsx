@@ -13,7 +13,7 @@ import {
 import { useLocation } from 'wouter';
 import { useHousehold } from '@/lib/household';
 import { useAuth } from '@/lib/auth';
-import { CATEGORIES, errMsg, health, usePageMeta } from '@/lib/util';
+import { CATEGORIES, errCode, errMsg, health, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
 import { ItemCard, ItemDialog, ConsumeDialog, DeleteDialog, useToggleLow, useInvalidateHousehold } from '@/components/items';
 import { Button } from '@/components/ui/button';
@@ -85,11 +85,38 @@ export default function Inventory() {
             });
           }
         },
-        onError: (error) => toast({
-          title: 'Restock draft could not be prepared',
-          description: errMsg(error),
-          variant: 'destructive',
-        }),
+        onError: async (error) => {
+          const code = errCode(error);
+          if (code === 'RESTOCK_DRAFT_EXISTS') {
+            restockRequestKeys.current.delete(item.id);
+            await queryClient.invalidateQueries({
+              queryKey: getGetPurchasingAgentOverviewQueryKey(hid),
+            });
+            toast({
+              title: 'A restock draft already exists',
+              description: 'Opening the Purchasing Agent so you can review the existing proposal. No duplicate draft was created.',
+            });
+            setLocation('/purchasing-agent');
+            return;
+          }
+          if (code === 'RESTOCK_ITEM_NOT_ELIGIBLE') {
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey(hid) }),
+              queryClient.invalidateQueries({ queryKey: getGetPurchasingAgentOverviewQueryKey(hid) }),
+            ]);
+            toast({
+              title: 'Shelf status changed',
+              description: errMsg(error),
+              variant: 'destructive',
+            });
+            return;
+          }
+          toast({
+            title: 'Restock draft could not be prepared',
+            description: errMsg(error),
+            variant: 'destructive',
+          });
+        },
       },
     );
   };

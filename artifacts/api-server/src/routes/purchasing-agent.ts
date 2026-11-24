@@ -18,6 +18,7 @@ import {
   purchaseAgentSystemInstruction,
   packageUnitsPerInventoryUnit,
   isValidMonthlyLimitCents,
+  activeRestockItemIds,
   buildLowStockSuggestions,
   purchasingAgentToolDeclarations,
   rankAgentProducts,
@@ -239,20 +240,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
   };
   const proposalDtos = proposalRows.map(proposalDto);
   const proposalById = new Map(proposalDtos.map((proposal: any) => [proposal.id, proposal]));
-  const proposalsById = new Map((proposalRows as any[]).map((proposal) => [proposal.id, proposal]));
-  const activeInventoryIds = new Set<string>();
-  const recentOrderProposalIds = new Set(
-    (ordersResult.data ?? [])
-      .filter((order: any) => new Date(order.created_at).getTime() >= Date.now() - 30 * 86400000)
-      .map((order: any) => order.proposal_id),
-  );
-  for (const line of lineRows as any[]) {
-    const proposal = proposalsById.get(line.proposal_id);
-    if (proposal && ["pending_admin_authorization", "authorized"].includes(proposal.status)) {
-      activeInventoryIds.add(line.inventory_item_id);
-    }
-    if (recentOrderProposalIds.has(line.proposal_id)) activeInventoryIds.add(line.inventory_item_id);
-  }
+  const activeInventoryIds = activeRestockItemIds(proposalDtos);
   const lowStockSuggestions = buildLowStockSuggestions(
     inventoryResult.data ?? [],
     consumptionResult.data ?? [],
@@ -378,8 +366,26 @@ router.post("/households/:householdId/purchasing-agent/requests", async (req, re
       restockSuggestion = current.lowStockSuggestions.find(
         (suggestion) => suggestion.inventoryItemId === body.restockItemId,
       ) ?? null;
-      if (!restockSuggestion || restockSuggestion.suggestedQuantity <= 0) {
-        throw new HttpError(409, "This item is no longer eligible for a restock suggestion. Refresh the page and review the shelf.");
+      if (!restockSuggestion) {
+        const existingDraft = current.proposals.find((proposal) =>
+          ["pending_admin_authorization", "authorized"].includes(proposal.status)
+          && proposal.lines.some((line) => line.inventoryItemId === body.restockItemId),
+        );
+        if (existingDraft) {
+          throw new HttpError(
+            409,
+            "A restock draft for this Shelf item already exists. Open the Purchasing Agent page to review that proposal.",
+            "RESTOCK_DRAFT_EXISTS",
+          );
+        }
+        throw new HttpError(
+          409,
+          "This item is no longer low or its restock target has been reached. Shelf data was refreshed; review the current quantity before trying again.",
+          "RESTOCK_ITEM_NOT_ELIGIBLE",
+        );
+      }
+      if (restockSuggestion.suggestedQuantity <= 0) {
+        throw new HttpError(409, "This item has already reached its restock target.", "RESTOCK_ITEM_NOT_ELIGIBLE");
       }
     }
   }
