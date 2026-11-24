@@ -1,6 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
 import { Plus, Search, ShoppingBasket } from 'lucide-react';
-import { useListInventory, getListInventoryQueryKey, useCreateItem, type InventoryItem, type ItemInput } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useListInventory,
+  getListInventoryQueryKey,
+  getGetPurchasingAgentOverviewQueryKey,
+  useCreateItem,
+  useSubmitPurchasingAgentRequest,
+  type InventoryItem,
+  type ItemInput,
+} from '@workspace/api-client-react';
+import { useLocation } from 'wouter';
 import { useHousehold } from '@/lib/household';
 import { useAuth } from '@/lib/auth';
 import { CATEGORIES, errMsg, health, usePageMeta } from '@/lib/util';
@@ -29,6 +39,9 @@ export default function Inventory() {
   usePageMeta('Shelf', 'Everything your household shares, with live stock levels.');
   const { session } = useAuth();
   const { current } = useHousehold();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const hid = current?.id ?? '';
   const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
   const [filter, setFilter] = useState<Filter>('All');
@@ -40,6 +53,46 @@ export default function Inventory() {
   const [offerItem, setOfferItem] = useState<InventoryItem | null>(null);
   const [sampleCartOpen, setSampleCartOpen] = useState(false);
   const low = useToggleLow(hid);
+  const restockDraft = useSubmitPurchasingAgentRequest();
+  const restockRequestKeys = useRef(new Map<string, string>());
+
+  const createRestockDraft = (item: InventoryItem) => {
+    if (!hid || restockDraft.isPending) return;
+    const message = `Restock ${item.name} to its household target.`;
+    const idempotencyKey = restockRequestKeys.current.get(item.id) ?? crypto.randomUUID();
+    restockRequestKeys.current.set(item.id, idempotencyKey);
+    restockDraft.mutate(
+      {
+        householdId: hid,
+        data: { message, restockItemId: item.id, idempotencyKey },
+      },
+      {
+        onSuccess: async (result) => {
+          restockRequestKeys.current.delete(item.id);
+          await queryClient.invalidateQueries({
+            queryKey: getGetPurchasingAgentOverviewQueryKey(hid),
+          });
+          if (result.proposal) {
+            toast({
+              title: 'Restock draft ready for admin review',
+              description: `${item.name}: Homi prepared a simulated proposal. Nothing was ordered.`,
+            });
+            setLocation('/purchasing-agent');
+          } else {
+            toast({
+              title: 'No matching sample product',
+              description: `The Purchasing Agent could not find a suitable sample listing for ${item.name}; no proposal was created.`,
+            });
+          }
+        },
+        onError: (error) => toast({
+          title: 'Restock draft could not be prepared',
+          description: errMsg(error),
+          variant: 'destructive',
+        }),
+      },
+    );
+  };
 
   const items = useMemo(() => {
     const all = inv.data ?? [];
@@ -78,7 +131,9 @@ export default function Inventory() {
                 {items.map((i, idx) => (
                   <ItemCard key={i.id} item={i} index={idx} toggling={low.pendingId === i.id}
                     onEdit={() => { setEditing(i); setFormOpen(true); }} onConsume={() => setConsuming(i)} onDelete={() => setDeleting(i)} onToggleLow={() => low.toggle(i)}
-                    onSearchOffers={() => setOfferItem(i)} />
+                    onSearchOffers={() => setOfferItem(i)}
+                    onCreateRestockDraft={() => createRestockDraft(i)}
+                    restockDraftPending={restockDraft.isPending} />
                 ))}
               </div>
             )}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Minus, MoreHorizontal, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Minus, MoreHorizontal, Pencil, Plus, ShoppingBag, Sparkles, Trash2 } from 'lucide-react';
 import {
   useCreateItem, useUpdateItem, useDeleteItem, useConsumeItem,
   getListInventoryQueryKey, getGetSummaryQueryKey, getListActivityQueryKey,
@@ -36,11 +36,13 @@ type CardProps = {
   onDelete?: () => void;
   onToggleLow?: () => void;
   onSearchOffers?: () => void;
+  onCreateRestockDraft?: () => void;
+  restockDraftPending?: boolean;
   toggling?: boolean;
   index?: number;
 };
 
-export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, toggling, index = 0 }: CardProps) {
+export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, onCreateRestockDraft, restockDraftPending, toggling, index = 0 }: CardProps) {
   const h = health(item);
   return (
     <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(var(--primary)/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
@@ -69,6 +71,20 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
       </div>
       <div className="mt-3"><Meter quantity={item.quantity} threshold={item.lowThreshold} h={h} /></div>
       <p className="mt-2 text-xs text-muted-foreground">Low at {fmtQty(item.lowThreshold)} {item.unit}</p>
+      {!readOnly && onCreateRestockDraft && h !== 'ok' && item.parLevel > item.quantity && (
+        <Button
+          data-testid={`button-agent-restock-${item.id}`}
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 w-full rounded-full"
+          disabled={restockDraftPending}
+          onClick={onCreateRestockDraft}
+        >
+          <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          {restockDraftPending ? 'Preparing draft…' : 'Create restock draft'}
+        </Button>
+      )}
       {!readOnly && (
         <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
           <Button data-testid={`button-consume-${item.id}`} size="sm" className="rounded-full" disabled={item.quantity <= 0} onClick={onConsume}>
