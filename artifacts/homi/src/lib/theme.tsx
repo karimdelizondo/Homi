@@ -1,5 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth';
+import {
+  readAppearanceMode,
+  writeAppearanceMode,
+  type AppearanceMode,
+} from '@/lib/appearance-preferences';
 
 export const HOMI_THEMES = [
   {
@@ -59,6 +64,8 @@ function readUserTheme(userId: string | null): HomiTheme {
 type ThemeContextValue = {
   activeTheme: HomiTheme;
   setTheme: (theme: HomiTheme) => void;
+  appearanceMode: AppearanceMode;
+  setAppearanceMode: (mode: AppearanceMode) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -67,17 +74,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
   const [activeTheme, setActiveTheme] = useState<HomiTheme>(DEFAULT_THEME);
+  const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>('light');
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     setActiveTheme(readUserTheme(userId));
+    setAppearanceModeState(readAppearanceMode(userId));
     setLoadedFor(userId);
   }, [userId]);
 
   useEffect(() => {
     if (loadedFor !== userId) return;
     document.documentElement.dataset.homiTheme = activeTheme;
-  }, [activeTheme, loadedFor, userId]);
+    document.documentElement.classList.toggle('dark', appearanceMode === 'dark');
+  }, [activeTheme, appearanceMode, loadedFor, userId]);
 
   const setTheme = useCallback((next: HomiTheme) => {
     setActiveTheme(next);
@@ -91,7 +101,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [loadedFor, userId]);
 
-  const value = useMemo(() => ({ activeTheme, setTheme }), [activeTheme, setTheme]);
+  const setAppearanceMode = useCallback((next: AppearanceMode) => {
+    setAppearanceModeState(next);
+    if (loadedFor !== userId) return;
+    document.documentElement.classList.toggle('dark', next === 'dark');
+    writeAppearanceMode(userId, next);
+  }, [loadedFor, userId]);
+
+  const value = useMemo(
+    () => ({ activeTheme, setTheme, appearanceMode, setAppearanceMode }),
+    [activeTheme, setTheme, appearanceMode, setAppearanceMode],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

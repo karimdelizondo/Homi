@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HOMI_THEMES } from '@/lib/theme';
 import { useTheme } from '@/lib/theme';
+import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +17,7 @@ type AppearanceDialogProps = {
 };
 
 export function AppearanceDialog({ open, onOpenChange }: AppearanceDialogProps) {
-  const { activeTheme, setTheme } = useTheme();
+  const { activeTheme, setTheme, appearanceMode, setAppearanceMode } = useTheme();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -24,9 +25,23 @@ export function AppearanceDialog({ open, onOpenChange }: AppearanceDialogProps) 
         <DialogHeader className="pr-8">
           <DialogTitle>Appearance</DialogTitle>
           <DialogDescription>
-            Choose the colors you want to see. Your choice is saved for your account on this browser.
+            Choose a light or dark display and the colors you want to see. These choices are saved for your account on this browser.
           </DialogDescription>
         </DialogHeader>
+
+        <section className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/35 p-4" aria-labelledby="appearance-mode-label">
+          <div>
+            <h2 id="appearance-mode-label" className="text-sm font-semibold">Dark appearance</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Use a darker background across Homi.</p>
+          </div>
+          <Switch
+            id="appearance-mode"
+            data-testid="switch-dark-mode"
+            checked={appearanceMode === 'dark'}
+            onCheckedChange={(checked) => setAppearanceMode(checked ? 'dark' : 'light')}
+            aria-label="Use dark appearance"
+          />
+        </section>
 
         <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Color themes">
           {HOMI_THEMES.map((theme) => {
