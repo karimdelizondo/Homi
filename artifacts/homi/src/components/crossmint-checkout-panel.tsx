@@ -27,11 +27,8 @@ import {
   getCrossmintAvailability,
 } from '@/lib/crossmint-checkout-ui';
 import {
-  advanceCrossmintLocalDemo,
-  cancelCrossmintLocalDemo,
-  crossmintLocalDemoLabel,
-  initialCrossmintLocalDemo,
-} from '@/lib/crossmint-local-demo';
+  LocalMockCheckoutDemo,
+} from '@/components/local-mock-checkout-demo';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -47,8 +44,6 @@ type Props = {
 export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props) {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
-  const [demo, setDemo] = useState(initialCrossmintLocalDemo);
-  const [demoChoice, setDemoChoice] = useState('');
   const [answerChoice, setAnswerChoice] = useState('');
   const [polls, setPolls] = useState(0);
   const pendingMessageIds = useRef(new Map<string, string>());
@@ -280,95 +275,7 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
         )}
       </div>
 
-      <div className="mt-3 rounded-xl border border-primary/15 bg-background/60 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-medium">Local mock checkout demo</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Runs only in this browser. No Crossmint request, retailer quote, order, inventory update, expense, or payment is created.
-            </p>
-          </div>
-          <span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground">
-            Mock only
-          </span>
-        </div>
-        <p className="mt-2 text-sm" role="status" aria-live="polite">
-          {crossmintLocalDemoLabel(demo.status)}
-        </p>
-        {demo.status === 'awaiting_input' && (
-          <fieldset className="mt-2">
-            <legend className="text-xs font-medium">Simulated delivery choice — not sent to a retailer</legend>
-            <div className="mt-1 flex flex-wrap gap-3 text-sm">
-              {[
-                { value: 'standard', label: 'Standard' },
-                { value: 'pickup', label: 'Pickup' },
-              ].map((option) => (
-                <label key={option.value} className="inline-flex min-h-10 items-center gap-2">
-                  <input
-                    type="radio"
-                    name={`crossmint-demo-${proposal.id}`}
-                    value={option.value}
-                    checked={demoChoice === option.value}
-                    onChange={() => setDemoChoice(option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        {demo.status === 'payment_blocked' && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950">
-            Mock payment prompt withheld. No price or merchant confirmation was generated.
-          </p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {(demo.status === 'idle' || demo.status === 'cancelled' || demo.status === 'payment_blocked') && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setDemo(advanceCrossmintLocalDemo(demo));
-                setDemoChoice('');
-              }}
-            >
-              {demo.status === 'idle' ? 'Start local demo' : 'Restart local demo'}
-            </Button>
-          )}
-          {(demo.status === 'queued' || demo.status === 'running') && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setDemo(advanceCrossmintLocalDemo(demo))}
-            >
-              Advance simulated step
-            </Button>
-          )}
-          {demo.status === 'awaiting_input' && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!demoChoice}
-              onClick={() => setDemo(advanceCrossmintLocalDemo(demo, demoChoice))}
-            >
-              Submit simulated choice
-            </Button>
-          )}
-          {['queued', 'running', 'awaiting_input'].includes(demo.status) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setDemo(cancelCrossmintLocalDemo(demo))}
-            >
-              Stop demo
-            </Button>
-          )}
-        </div>
-      </div>
+      <LocalMockCheckoutDemo proposalId={proposal.id} />
 
       <div className="mt-4 grid gap-3 rounded-xl border border-border/70 bg-background/55 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">

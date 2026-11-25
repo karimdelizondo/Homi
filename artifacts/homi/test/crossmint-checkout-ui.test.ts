@@ -11,6 +11,7 @@ import {
 const purchasesPage = readFileSync(new URL('../src/pages/purchases.tsx', import.meta.url), 'utf8');
 const agentPage = readFileSync(new URL('../src/pages/purchasing-agent.tsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/components/crossmint-checkout-panel.tsx', import.meta.url), 'utf8');
+const localDemo = readFileSync(new URL('../src/components/local-mock-checkout-demo.tsx', import.meta.url), 'utf8');
 
 test('disabled and unconfigured backend states never enable a checkout start', () => {
   for (const code of ['CROSSMINT_DISABLED', 'CROSSMINT_NOT_CONFIGURED']) {
@@ -79,8 +80,9 @@ test('Purchases and Smart Shopping Assistant share the same checkout panel', () 
   assert.match(panel, /Separate from Stripe Test Mode/);
   assert.match(panel, /New Crossmint runs are blocked/);
   assert.match(panel, /Crossmint defines “succeeded” as a confirmed retailer purchase/);
-  assert.match(panel, /Local mock checkout demo/);
-  assert.match(panel, /does not contact Crossmint/);
+  assert.match(localDemo, /Local mock checkout demo/);
+  assert.match(localDemo, /No Crossmint or retailer request/);
+  assert.match(panel, /LocalMockCheckoutDemo/);
   assert.match(panel, /server scopes to verify before a later pilot/i);
   assert.match(panel, /Automatic status checks paused after 30 seconds/);
   assert.doesNotMatch(panel, /Start retailer checkout session/);

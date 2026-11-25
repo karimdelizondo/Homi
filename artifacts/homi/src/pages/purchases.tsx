@@ -24,6 +24,8 @@ import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/hom
 import { useToast } from '@/hooks/use-toast';
 import { playSound } from '@/lib/sound-effects';
 import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
+import { LocalMockCheckoutDemo } from '@/components/local-mock-checkout-demo';
+import { getApprovedPurchaseForLocalDemo } from '@/lib/approved-purchase-local-demo';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
@@ -290,6 +292,7 @@ export default function Purchases() {
                 <ul className="space-y-4">
                   {purchases.data.proposals.map((proposal) => {
                     const isSample = proposal.productTitle.startsWith('[Homi sample] ');
+                    const localDemoProposal = getApprovedPurchaseForLocalDemo(proposal);
                     const ownAllocation = proposal.allocations.find((allocation) => allocation.userId === userId);
                     const ownContribution = ownAllocation
                       ? proposal.contributions.find((entry) => entry.userId === ownAllocation.userId)
@@ -420,6 +423,15 @@ export default function Purchases() {
                           </Button>
                         )}
                       </div>
+                      {localDemoProposal && (
+                        <LocalMockCheckoutDemo
+                          proposalId={localDemoProposal.id}
+                          proposal={{
+                            productTitle: localDemoProposal.productTitle,
+                            retailer: localDemoProposal.retailer,
+                          }}
+                        />
+                      )}
                     </li>
                     );
                   })}
