@@ -127,81 +127,28 @@ function proposalPath() {
   return `/households/${householdId}/purchasing-agent/proposals/${proposalId}/crossmint-checkout`;
 }
 
-test("create route authenticates an admin, reserves first, then sends only a stop-before-payment task", async () => {
-  const rpcCalls: string[] = [];
+test("even with the feature flag enabled, creation is blocked before database or provider calls", async () => {
+  let rpcCalls = 0;
   let fetchCalls = 0;
-  let sentPayload: Record<string, any> | undefined;
   await withApi({
     rpc: async (name, args) => {
-      rpcCalls.push(name);
-      if (name === "homi_agent_crossmint_reserve") {
-        assert.deepEqual(args, { p_household_id: householdId, p_proposal_id: proposalId });
-        return { data: { refused: false, checkout: reservation() }, error: null };
-      }
-      if (name === "homi_agent_crossmint_validate_start") {
-        assert.deepEqual(args, {
-          p_household_id: householdId,
-          p_proposal_id: proposalId,
-          p_proposal_hash: proposalHash,
-        });
-        return {
-          data: {
-            authorized: true,
-            admin_user_id: adminId,
-            proposal_hash: proposalHash,
-            expires_at: reservation().authorization_expires_at,
-          },
-          error: null,
-        };
-      }
-      if (name === "homi_agent_crossmint_attach_run") {
-        assert.deepEqual(args, {
-          p_household_id: householdId,
-          p_proposal_id: proposalId,
-          p_run_id: runId,
-          p_status: "queued",
-          p_provider_revision: 1,
-        });
-        return {
-          data: {
-            duplicate: false,
-            checkout: storedRecord({ run_id: runId, status: "queued", provider_revision: 1 }),
-          },
-          error: null,
-        };
-      }
-      throw new Error(`Unexpected RPC: ${name}`);
+      rpcCalls += 1;
+      return { data: null, error: null };
     },
-    fetcher: async (_url, init) => {
+    fetcher: async () => {
       fetchCalls += 1;
-      const headers = new Headers(init?.headers);
-      assert.equal(headers.get("x-crossmint-user-id"), userId);
-      sentPayload = JSON.parse(String(init?.body));
-      return jsonResponse({ runId, status: "queued", revision: 1 }, 202);
+      return jsonResponse({});
     },
   }, async (baseUrl) => {
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
-    assert.equal(response.status, 201);
-    assert.deepEqual(await response.json(), {
-      checkoutId,
-      proposalId,
-      runId,
-      status: "queued",
-      createdAt: "2026-11-24T18:00:00.000Z",
-      providerRevision: 1,
-    });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.code, "CROSSMINT_CART_ONLY_UNSAFE");
+    assert.match(body.error, /cannot guarantee cart-only behavior/i);
+    assert.match(body.error, /No session was started/i);
   });
-  assert.deepEqual(rpcCalls, [
-    "homi_agent_crossmint_reserve",
-    "homi_agent_crossmint_validate_start",
-    "homi_agent_crossmint_attach_run",
-  ]);
-  assert.equal(fetchCalls, 1);
-  assert.equal(sentPayload?.constraints.maxCost.amount, "12.50");
-  assert.equal(sentPayload?.constraints.maxCost.currency, "CAD");
-  assert.match(sentPayload?.request.task, /Do not .* payment details/i);
-  assert.match(sentPayload?.request.task, /Stop at the payment step/i);
-  assert.equal(JSON.stringify(sentPayload).toLowerCase().includes("cardnumber"), false);
+  assert.equal(rpcCalls, 0);
+  assert.equal(fetchCalls, 0);
 });
 
 test("disabled route performs no database reservation or provider request", async () => {
@@ -220,6 +167,7 @@ test("disabled route performs no database reservation or provider request", asyn
   }, async (baseUrl) => {
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
     assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "CROSSMINT_DISABLED");
   });
   assert.equal(rpcCalls, 0);
   assert.equal(fetchCalls, 0);
@@ -246,81 +194,7 @@ test("member without admin role cannot start a checkout", async () => {
   assert.equal(fetchCalls, 0);
 });
 
-test("unapproved or duplicate proposal reservation never reaches Crossmint", async () => {
-  let fetchCalls = 0;
-  await withApi({
-    rpc: async (name) => name === "homi_agent_crossmint_reserve"
-      ? {
-        data: { refused: true, reason: "A current administrator approval is required." },
-        error: null,
-      }
-      : { data: null, error: null },
-    fetcher: async () => {
-      fetchCalls += 1;
-      return jsonResponse({});
-    },
-  }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}${proposalPath()}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ approved: true, adminUserId: userId }),
-    });
-    assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /administrator approval/i);
-  });
-  assert.equal(fetchCalls, 0);
-});
-
-test("an existing reservation blocks a second create attempt without calling Crossmint", async () => {
-  let fetchCalls = 0;
-  await withApi({
-    rpc: async () => ({
-      data: { refused: true, reason: "This proposal already has a Crossmint checkout reservation." },
-      error: null,
-    }),
-    fetcher: async () => {
-      fetchCalls += 1;
-      return jsonResponse({});
-    },
-  }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
-    assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /already has a Crossmint checkout/i);
-  });
-  assert.equal(fetchCalls, 0);
-});
-
-test("an approval that expires or changes after reservation blocks the provider call", async () => {
-  let fetchCalls = 0;
-  let rpcCalls = 0;
-  await withApi({
-    rpc: async (name) => {
-      rpcCalls += 1;
-      if (name === "homi_agent_crossmint_reserve") {
-        return { data: { refused: false, checkout: reservation() }, error: null };
-      }
-      if (name === "homi_agent_crossmint_validate_start") {
-        return {
-          data: { authorized: false, reason: "Proposal details changed after approval." },
-          error: null,
-        };
-      }
-      throw new Error(`Unexpected RPC: ${name}`);
-    },
-    fetcher: async () => {
-      fetchCalls += 1;
-      return jsonResponse({});
-    },
-  }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
-    assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /changed after approval/i);
-  });
-  assert.equal(rpcCalls, 2);
-  assert.equal(fetchCalls, 0);
-});
-
-test("missing migration keeps route disabled before any provider call", async () => {
+test("missing migration keeps status route disabled before any provider call", async () => {
   let fetchCalls = 0;
   await withApi({
     rpc: async () => ({ data: null, error: { code: "PGRST202", message: "function missing" } }),
@@ -329,7 +203,7 @@ test("missing migration keeps route disabled before any provider call", async ()
       return jsonResponse({});
     },
   }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
+    const response = await fetch(`${baseUrl}${proposalPath()}`);
     assert.equal(response.status, 503);
     assert.match((await response.json()).error, /migration 019/i);
   });
@@ -381,10 +255,79 @@ test("status route reads the stored run with the original Crossmint user ID", as
       status: "awaiting_input",
       createdAt: "2026-11-24T18:00:00.000Z",
       providerRevision: 3,
+      safetyOutcome: "input_required",
     });
   });
   assert.match(capturedUrl, new RegExp(encodeURIComponent(runId)));
   assert.equal(crossmintUserId, userId);
+});
+
+test("status route reports provider purchase success without updating Homi records", async () => {
+  const rpcCalls: string[] = [];
+  await withApi({
+    rpc: async (name) => {
+      rpcCalls.push(name);
+      return {
+        data: { found: true, checkout: storedRecord({ run_id: runId, proposal_matches: true }) },
+        error: null,
+      };
+    },
+    fetcher: async () => jsonResponse({
+      runId,
+      status: "succeeded",
+      revision: 4,
+      result: { purchase: { kind: "confirmed_without_receipt" } },
+    }),
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${proposalPath()}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "succeeded");
+    assert.equal(body.safetyOutcome, "purchase_reported");
+  });
+  assert.deepEqual(rpcCalls, ["homi_agent_crossmint_get"]);
+});
+
+test("status route detects non-CAD payment requests and uncertain reconciliation without answering", async () => {
+  const snapshots = [
+    {
+      status: "awaiting_input",
+      requiredAction: {
+        request: { interaction: { kind: "payment", amount: { currency: "USD" } } },
+      },
+      expected: "currency_mismatch",
+    },
+    {
+      status: "failed",
+      reason: "reconciliation_required",
+      expected: "uncertain",
+    },
+  ];
+  for (const snapshot of snapshots) {
+    let rpcCalls = 0;
+    await withApi({
+      rpc: async (name) => {
+        rpcCalls += 1;
+        return {
+          data: { found: true, checkout: storedRecord({ run_id: runId, proposal_matches: true }) },
+          error: null,
+        };
+      },
+      fetcher: async () => jsonResponse({
+        runId,
+        status: snapshot.status,
+        revision: 5,
+        ...("requiredAction" in snapshot ? { requiredAction: snapshot.requiredAction } : {}),
+        ...("reason" in snapshot ? { reason: snapshot.reason } : {}),
+      }),
+    }, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}${proposalPath()}`);
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      assert.equal(body.safetyOutcome, snapshot.expected);
+    });
+    assert.equal(rpcCalls, 1, "status reconciliation must be read-only");
+  }
 });
 
 test("only an administrator can cancel and cancellation is provider-mocked", async () => {
@@ -402,7 +345,9 @@ test("only an administrator can cancel and cancellation is provider-mocked", asy
   }, async (baseUrl) => {
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "DELETE" });
     assert.equal(response.status, 202);
-    assert.equal((await response.json()).status, "cancel_requested");
+    const body = await response.json();
+    assert.equal(body.status, "cancel_requested");
+    assert.equal(body.safetyOutcome, "cancel_requested");
   });
   assert.equal(fetchCalls, 1);
 });

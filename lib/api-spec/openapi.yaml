@@ -372,7 +372,7 @@ paths:
         - { $ref: "#/components/parameters/ProposalId" }
       responses:
         "201":
-          description: Crossmint run created from a current, administrator-approved proposal
+          description: Reserved for a future verified cart-only implementation; currently blocked by the Homi server
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentCrossmintCheckout" }
@@ -381,7 +381,7 @@ paths:
         "409":
           description: The proposal is not currently authorized or already has a checkout
         "503":
-          description: Crossmint is disabled or the reviewed database migration is unavailable
+          description: Crossmint is disabled, storage is unavailable, or cart-only execution cannot be guaranteed
     get:
       operationId: getAgentCrossmintCheckout
       parameters:
@@ -1078,7 +1078,7 @@ components:
           items: { $ref: "#/components/schemas/PurchaseAllocation" }
     AgentCrossmintCheckout:
       type: object
-      required: [checkoutId, proposalId, runId, status, createdAt, providerRevision]
+      required: [checkoutId, proposalId, runId, status, createdAt, providerRevision, safetyOutcome]
       properties:
         checkoutId: { type: string, format: uuid }
         proposalId: { type: string, format: uuid }
@@ -1088,6 +1088,9 @@ components:
           enum: [starting, queued, running, awaiting_input, cancel_requested, succeeded, blocked, failed, cancelled]
         createdAt: { type: string, format: date-time }
         providerRevision: { type: ["integer", "null"], minimum: 0 }
+        safetyOutcome:
+          type: string
+          enum: [reservation_unconfirmed, in_progress, input_required, payment_blocked, currency_unverified, currency_mismatch, purchase_reported, blocked, failed, uncertain, cancel_requested, cancelled]
     AgentActivity:
       type: object
       required: [id, action, actorRole, createdAt, summary]

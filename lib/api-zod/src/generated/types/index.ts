@@ -9,6 +9,7 @@
 export * from './agentActivity';
 export * from './agentActivityActorRole';
 export * from './agentCrossmintCheckout';
+export * from './agentCrossmintCheckoutSafetyOutcome';
 export * from './agentCrossmintCheckoutStatus';
 export * from './agentDecisionInput';
 export * from './agentDecisionInputDecision';

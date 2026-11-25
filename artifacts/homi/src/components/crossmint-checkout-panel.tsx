@@ -12,17 +12,15 @@ import {
   getGetAgentCrossmintCheckoutQueryKey,
   useCancelAgentCrossmintCheckout,
   useGetAgentCrossmintCheckout,
-  useCreateAgentCrossmintCheckout,
   type AgentProposal,
-  type AgentCrossmintCheckoutStatus,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { errMsg } from '@/lib/util';
 import {
   canCancelCrossmintCheckout,
-  canStartCrossmintCheckout,
   crossmintActionErrorMessage,
+  crossmintSafetyOutcomeMessage,
   getCrossmintAvailability,
 } from '@/lib/crossmint-checkout-ui';
 
@@ -30,18 +28,6 @@ const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency',
   currency: 'CAD',
 }).format(cents / 100);
-
-const statusCopy: Record<AgentCrossmintCheckoutStatus, string> = {
-  starting: 'Start reserved · waiting for a confirmed Crossmint run',
-  queued: 'Queued for retailer cart preparation',
-  running: 'Retailer cart preparation in progress',
-  awaiting_input: 'Crossmint needs a next step',
-  cancel_requested: 'Cancellation requested',
-  succeeded: 'Crossmint reported the cart-preparation task complete',
-  blocked: 'Crossmint could not continue',
-  failed: 'Cart preparation failed · no Homi purchase was recorded',
-  cancelled: 'Checkout session cancelled',
-};
 
 type Props = {
   householdId: string;
@@ -65,7 +51,6 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
       },
     },
   );
-  const createCheckout = useCreateAgentCrossmintCheckout();
   const cancelCheckout = useCancelAgentCrossmintCheckout();
   const availability = getCrossmintAvailability({
     isLoading: checkoutQuery.isLoading,
@@ -79,41 +64,16 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
     : retailers.length > 1
       ? 'Multiple retailers'
       : 'Retailer not specified';
-  const canStart = canStartCrossmintCheckout({
-    isAdmin,
-    proposalStatus: proposal.status,
-    availability,
-    retailerCount: retailers.length,
-    lineCount: proposal.lines.length,
-    isPending: createCheckout.isPending || cancelCheckout.isPending,
-  });
   const canCancel = canCancelCrossmintCheckout({
     isAdmin,
     runId: checkoutQuery.data?.runId,
     status: checkoutQuery.data?.status,
-    isPending: createCheckout.isPending || cancelCheckout.isPending,
+    isPending: cancelCheckout.isPending,
   });
 
-  const refreshAfterActionError = (error: unknown, action: 'start' | 'cancel') => {
-    setActionError(crossmintActionErrorMessage(error, action));
+  const refreshAfterActionError = (error: unknown) => {
+    setActionError(crossmintActionErrorMessage(error, 'cancel'));
     void checkoutQuery.refetch();
-  };
-
-  const start = () => {
-    if (!canStart) return;
-    setActionError(null);
-    createCheckout.mutate(
-      { householdId, proposalId: proposal.id },
-      {
-        onSuccess: async (result) => {
-          queryClient.setQueryData(queryKey, result);
-          await queryClient.invalidateQueries({ queryKey });
-        },
-        onError: (error) => {
-          refreshAfterActionError(error, 'start');
-        },
-      },
-    );
   };
 
   const cancel = () => {
@@ -126,7 +86,7 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
           queryClient.setQueryData(queryKey, result);
           await queryClient.invalidateQueries({ queryKey });
         },
-        onError: (error) => refreshAfterActionError(error, 'cancel'),
+        onError: refreshAfterActionError,
       },
     );
   };
@@ -155,10 +115,14 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
             </span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Admin-only. Homi instructs Crossmint to stop before payment. A session status does not verify a retailer order or payment, and this flow does not record a Homi simulated purchase.
+            Crossmint status is read-only in Homi. Homi does not answer retailer requests or update its inventory, expenses, or payment records from provider status.
           </p>
         </div>
       </div>
+
+      <p className="mt-3 rounded-xl border border-amber-700/20 bg-amber-50/70 px-3 py-2.5 text-xs leading-relaxed text-amber-950">
+        New Crossmint runs are blocked. Crossmint defines “succeeded” as a confirmed retailer purchase, and payment requests need a separate response. A CAD limit cannot protect a charge in another currency, and Homi has no verified cart-only continuation.
+      </p>
 
       <div className="mt-4 grid gap-3 rounded-xl border border-border/70 bg-background/55 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
@@ -175,7 +139,7 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
-            Estimate only · confirm current retailer pricing and availability. Product links are not proof of stock or delivery. A completed task is not a purchase receipt.
+            Proposal estimate only · confirm current retailer pricing and availability. Product links are not proof of stock or delivery.
           </p>
         </div>
         <div className="sm:text-right">
@@ -195,21 +159,20 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
           )}
           {availability === 'not-started' && (
             <span className="text-muted-foreground">
-              {retailers.length === 1 && proposal.lines.length > 0
-                ? 'No Crossmint retailer session has been started.'
-                : 'This proposal needs items from one named retailer before a session can start.'}
+              No Crossmint session has been started. Homi will not create one until cart-only behavior can be enforced.
             </span>
           )}
           {checkout && (
             <span>
-              <span className="font-medium">Status: </span>
-              {statusCopy[checkout.status] ?? checkout.status.replaceAll('_', ' ')}
+              <span className="font-medium">Provider status: </span>
+              {checkout.status.replaceAll('_', ' ')}
+              <span className="mt-1 block">{crossmintSafetyOutcomeMessage(checkout.safetyOutcome ?? 'uncertain')}</span>
             </span>
           )}
           {isDisabled && (
             <span className="inline-flex items-center gap-2 text-muted-foreground">
               <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Crossmint checkout is disabled. No retailer session was started.
+              Crossmint is disabled. No new retailer session can be started.
             </span>
           )}
           {needsSetup && (
@@ -232,7 +195,7 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
               {errMsg(statusError)} Use Refresh status before taking another action.
             </span>
           )}
-          {availability === 'existing' && checkout?.status === 'starting' && !checkout.runId && (
+          {availability === 'existing' && checkout?.safetyOutcome === 'reservation_unconfirmed' && (
             <span className="mt-1 block text-destructive">
               Homi has a checkout reservation but no confirmed run ID. Do not retry; ask an administrator to review it.
             </span>
@@ -258,19 +221,6 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
             Refresh status
           </Button>
         )}
-        {canStart && (
-          <Button
-            type="button"
-            size="sm"
-            className="rounded-full"
-            disabled={!canStart}
-            onClick={start}
-          >
-            {createCheckout.isPending
-              ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Starting…</>
-              : 'Start retailer checkout session'}
-          </Button>
-        )}
         {canCancel && (
           <Button
             type="button"
@@ -286,7 +236,7 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
           </Button>
         )}
         {!isAdmin && availability === 'not-started' && (
-          <span className="text-xs text-muted-foreground">Only a household admin can start or cancel retailer checkout.</span>
+          <span className="text-xs text-muted-foreground">Crossmint creation is blocked. Only a household admin can cancel an existing session.</span>
         )}
         {(availability === 'error' || availability === 'setup-required' || availability === 'disabled') && (
           <Button

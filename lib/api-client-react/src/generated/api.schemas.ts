@@ -904,6 +904,24 @@ export const AgentCrossmintCheckoutStatus = {
   cancelled: 'cancelled',
 } as const;
 
+export type AgentCrossmintCheckoutSafetyOutcome = typeof AgentCrossmintCheckoutSafetyOutcome[keyof typeof AgentCrossmintCheckoutSafetyOutcome];
+
+
+export const AgentCrossmintCheckoutSafetyOutcome = {
+  reservation_unconfirmed: 'reservation_unconfirmed',
+  in_progress: 'in_progress',
+  input_required: 'input_required',
+  payment_blocked: 'payment_blocked',
+  currency_unverified: 'currency_unverified',
+  currency_mismatch: 'currency_mismatch',
+  purchase_reported: 'purchase_reported',
+  blocked: 'blocked',
+  failed: 'failed',
+  uncertain: 'uncertain',
+  cancel_requested: 'cancel_requested',
+  cancelled: 'cancelled',
+} as const;
+
 export interface AgentCrossmintCheckout {
   checkoutId: string;
   proposalId: string;
@@ -916,6 +934,7 @@ export interface AgentCrossmintCheckout {
      * @nullable
      */
   providerRevision: number | null;
+  safetyOutcome: AgentCrossmintCheckoutSafetyOutcome;
 }
 
 export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];

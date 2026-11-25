@@ -3,8 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   canCancelCrossmintCheckout,
-  canStartCrossmintCheckout,
   crossmintActionErrorMessage,
+  crossmintSafetyOutcomeMessage,
   getCrossmintAvailability,
 } from '../src/lib/crossmint-checkout-ui';
 
@@ -19,14 +19,6 @@ test('disabled and unconfigured backend states never enable a checkout start', (
       error: { data: { code } },
     });
     assert.equal(availability, 'disabled');
-    assert.equal(canStartCrossmintCheckout({
-      isAdmin: true,
-      proposalStatus: 'authorized',
-      availability,
-      retailerCount: 1,
-      lineCount: 1,
-      isPending: false,
-    }), false);
   }
 });
 
@@ -36,32 +28,7 @@ test('migration-required state is clear and cannot start a session', () => {
     error: { data: { code: 'CROSSMINT_SETUP_REQUIRED' } },
   });
   assert.equal(availability, 'setup-required');
-  assert.equal(canStartCrossmintCheckout({
-    isAdmin: true,
-    proposalStatus: 'authorized',
-    availability,
-    retailerCount: 1,
-    lineCount: 2,
-    isPending: false,
-  }), false);
   assert.match(panel, /Migration 019 needs review and approval/);
-});
-
-test('only an admin can start a checkout for an authorized, single-retailer proposal with lines', () => {
-  const valid = {
-    isAdmin: true,
-    proposalStatus: 'authorized',
-    availability: 'not-started' as const,
-    retailerCount: 1,
-    lineCount: 2,
-    isPending: false,
-  };
-  assert.equal(canStartCrossmintCheckout(valid), true);
-  assert.equal(canStartCrossmintCheckout({ ...valid, isAdmin: false }), false);
-  assert.equal(canStartCrossmintCheckout({ ...valid, proposalStatus: 'pending_admin_authorization' }), false);
-  assert.equal(canStartCrossmintCheckout({ ...valid, retailerCount: 2 }), false);
-  assert.equal(canStartCrossmintCheckout({ ...valid, lineCount: 0 }), false);
-  assert.equal(canStartCrossmintCheckout({ ...valid, isPending: true }), false);
 });
 
 test('404 means no saved session; existing session data is shown instead of a second create action', () => {
@@ -92,14 +59,25 @@ test('uncertain provider responses require status refresh and never invite a dup
   assert.match(crossmintActionErrorMessage({ status: 502 }, 'cancel'), /Refresh the saved status/i);
 });
 
+test('provider purchase, payment, currency, and uncertain statuses are clearly disclosed', () => {
+  assert.match(crossmintSafetyOutcomeMessage('purchase_reported'), /merchant confirmed a purchase/i);
+  assert.match(crossmintSafetyOutcomeMessage('purchase_reported'), /inventory, expenses, and payment records remain unchanged/i);
+  assert.match(crossmintSafetyOutcomeMessage('payment_blocked'), /will not submit or authorize/i);
+  assert.match(crossmintSafetyOutcomeMessage('currency_mismatch'), /not in CAD/i);
+  assert.match(crossmintSafetyOutcomeMessage('currency_unverified'), /could not be verified/i);
+  assert.match(crossmintSafetyOutcomeMessage('uncertain'), /Do not retry/i);
+  assert.match(crossmintSafetyOutcomeMessage('cancel_requested'), /not confirmed/i);
+});
+
 test('Purchases and Smart Shopping Assistant share the same checkout panel', () => {
   assert.match(purchasesPage, /CrossmintCheckoutPanel/);
   assert.match(agentPage, /CrossmintCheckoutPanel/);
   assert.match(panel, /useGetAgentCrossmintCheckout/);
-  assert.match(panel, /useCreateAgentCrossmintCheckout/);
   assert.match(panel, /useCancelAgentCrossmintCheckout/);
   assert.match(panel, /Refresh status/);
   assert.match(panel, /Separate from Stripe Test Mode/);
-  assert.match(panel, /instructs Crossmint to stop before payment/);
-  assert.match(panel, /does not verify a retailer order or payment/);
+  assert.match(panel, /New Crossmint runs are blocked/);
+  assert.match(panel, /Crossmint defines “succeeded” as a confirmed retailer purchase/);
+  assert.doesNotMatch(panel, /Start retailer checkout session/);
+  assert.doesNotMatch(panel, /useCreateAgentCrossmintCheckout/);
 });

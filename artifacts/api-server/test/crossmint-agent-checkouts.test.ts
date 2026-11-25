@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   CrossmintAgentCheckoutError,
   CrossmintAgentCheckoutsAdapter,
+  classifyCrossmintSafetyOutcome,
   getCrossmintConfigurationStatus,
   type CrossmintCreateCheckoutInput,
   type CrossmintRunAccessContext,
@@ -139,7 +140,54 @@ test("creation verifies admin approval before sending a server-side create reque
       task: createInput.task,
     },
     constraints: { maxCost: createInput.maxCost },
+    browser: {
+      location: { type: "country", countryCode: "CA" },
+    },
   });
+});
+
+test("documented provider outcomes distinguish purchase, pending input, currency, and uncertainty", async () => {
+  assert.equal(classifyCrossmintSafetyOutcome("succeeded"), "purchase_reported");
+  assert.notEqual(classifyCrossmintSafetyOutcome("succeeded"), "in_progress");
+  assert.equal(classifyCrossmintSafetyOutcome("starting", undefined, null), "reservation_unconfirmed");
+  assert.equal(classifyCrossmintSafetyOutcome("queued"), "in_progress");
+  assert.equal(classifyCrossmintSafetyOutcome("cancelled"), "cancelled");
+  assert.equal(classifyCrossmintSafetyOutcome("blocked"), "blocked");
+  assert.equal(classifyCrossmintSafetyOutcome("future_status"), "uncertain");
+  assert.equal(classifyCrossmintSafetyOutcome("failed", {
+    runId,
+    status: "failed",
+    reason: "reconciliation_required",
+  }), "uncertain");
+  assert.equal(classifyCrossmintSafetyOutcome("failed", {
+    runId,
+    status: "failed",
+    reason: "browser_location_unsupported",
+  }), "failed");
+  assert.equal(classifyCrossmintSafetyOutcome("awaiting_input", {
+    runId,
+    status: "awaiting_input",
+    requiredAction: { request: { interaction: { kind: "form" } } },
+  }), "input_required");
+  assert.equal(classifyCrossmintSafetyOutcome("awaiting_input", {
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      request: { interaction: { kind: "payment", amount: { currency: "CAD" } } },
+    },
+  }), "payment_blocked");
+  assert.equal(classifyCrossmintSafetyOutcome("awaiting_input", {
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      request: { interaction: { kind: "payment", amount: { currency: "USD" } } },
+    },
+  }), "currency_mismatch");
+  assert.equal(classifyCrossmintSafetyOutcome("awaiting_input", {
+    runId,
+    status: "awaiting_input",
+    requiredAction: { request: { interaction: { kind: "payment", amount: {} } } },
+  }), "currency_unverified");
 });
 
 test("creation fails closed when approval is absent, expired, or for a different proposal", async () => {

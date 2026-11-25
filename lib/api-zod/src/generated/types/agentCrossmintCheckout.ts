@@ -5,6 +5,7 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
+import type { AgentCrossmintCheckoutSafetyOutcome } from './agentCrossmintCheckoutSafetyOutcome';
 import type { AgentCrossmintCheckoutStatus } from './agentCrossmintCheckoutStatus';
 
 export interface AgentCrossmintCheckout {
@@ -19,4 +20,5 @@ export interface AgentCrossmintCheckout {
      * @nullable
      */
   providerRevision: number | null;
+  safetyOutcome: AgentCrossmintCheckoutSafetyOutcome;
 }

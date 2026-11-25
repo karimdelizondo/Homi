@@ -51,6 +51,66 @@ export type CrossmintCheckoutSnapshot = {
   [key: string]: unknown;
 };
 
+export type CrossmintSafetyOutcome =
+  | "reservation_unconfirmed"
+  | "in_progress"
+  | "input_required"
+  | "payment_blocked"
+  | "currency_unverified"
+  | "currency_mismatch"
+  | "purchase_reported"
+  | "blocked"
+  | "failed"
+  | "uncertain"
+  | "cancel_requested"
+  | "cancelled";
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+/**
+ * Crossmint's `succeeded` status means the merchant confirmed a purchase.
+ * Homi currently has no supported, server-enforced cart-only continuation, so
+ * this classifier never treats a successful run as cart preparation.
+ */
+export function classifyCrossmintSafetyOutcome(
+  status: string,
+  snapshot?: CrossmintCheckoutSnapshot | null,
+  runId?: string | null,
+): CrossmintSafetyOutcome {
+  if (status === "starting" && !runId) return "reservation_unconfirmed";
+  if (status === "queued" || status === "running" || status === "starting") {
+    return "in_progress";
+  }
+  if (status === "awaiting_input") {
+    const action = record(snapshot?.requiredAction);
+    const request = record(action?.request);
+    const interaction = record(request?.interaction) ?? record(action?.interaction);
+    if (interaction?.kind !== "payment") return "input_required";
+
+    const amount = record(interaction.amount);
+    const currency = typeof amount?.currency === "string"
+      ? amount.currency.trim().toUpperCase()
+      : "";
+    if (!/^[A-Z]{3}$/.test(currency)) return "currency_unverified";
+    if (currency !== "CAD") return "currency_mismatch";
+    return "payment_blocked";
+  }
+  if (status === "succeeded") return "purchase_reported";
+  if (status === "blocked") return "blocked";
+  if (status === "cancel_requested") return "cancel_requested";
+  if (status === "cancelled") return "cancelled";
+  if (status === "failed") {
+    const result = record(snapshot?.result);
+    const reason = snapshot?.reason ?? result?.reason;
+    return reason === "reconciliation_required" ? "uncertain" : "failed";
+  }
+  return "uncertain";
+}
+
 export type CrossmintCancelAcknowledgement = {
   runId: string;
   status: "accepted";
@@ -283,8 +343,16 @@ export class CrossmintAgentCheckoutsAdapter {
         task: input.task,
       },
       constraints: { maxCost: input.maxCost },
+      browser: {
+        location: { type: "country", countryCode: "CA" },
+      },
     };
-    if (input.browserProfileId) payload.browser = { profileId: input.browserProfileId };
+    if (input.browserProfileId) {
+      payload.browser = {
+        profileId: input.browserProfileId,
+        location: { type: "country", countryCode: "CA" },
+      };
+    }
     if (input.buyerProfileId) payload.buyerProfileId = input.buyerProfileId;
     if (input.merchantGuidance) payload.merchantGuidance = input.merchantGuidance;
 

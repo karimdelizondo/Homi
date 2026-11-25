@@ -1066,7 +1066,8 @@ export const CreateAgentCrossmintCheckoutResponse = zod.object({
   "runId": zod.string().nullable(),
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
-  "providerRevision": zod.number().int().min(createAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+  "providerRevision": zod.number().int().min(createAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
 })
 
 
@@ -1085,7 +1086,8 @@ export const GetAgentCrossmintCheckoutResponse = zod.object({
   "runId": zod.string().nullable(),
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
-  "providerRevision": zod.number().int().min(getAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+  "providerRevision": zod.number().int().min(getAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
 })
 
 
@@ -1104,7 +1106,8 @@ export const CancelAgentCrossmintCheckoutResponse = zod.object({
   "runId": zod.string().nullable(),
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
-  "providerRevision": zod.number().int().min(cancelAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+  "providerRevision": zod.number().int().min(cancelAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
 })
 
 

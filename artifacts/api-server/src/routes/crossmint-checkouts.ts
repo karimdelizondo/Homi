@@ -10,8 +10,10 @@ import {
 import {
   CrossmintAgentCheckoutError,
   CrossmintAgentCheckoutsAdapter,
+  classifyCrossmintSafetyOutcome,
   type CrossmintAgentCheckoutDependencies,
   type CrossmintCheckoutContext,
+  type CrossmintCheckoutSnapshot,
   type CrossmintCreateCheckoutInput,
 } from "../lib/crossmint-agent-checkouts";
 import {
@@ -62,6 +64,12 @@ type RouterDependencies = {
     overrides?: Partial<CrossmintAgentCheckoutDependencies>,
   ) => CrossmintAgentCheckoutsAdapter;
 };
+
+// Agent Checkouts has no server-enforced cart-only mode: provider `succeeded`
+// means a merchant purchase was confirmed, and payment requests need a separate
+// answer flow. Natural-language task instructions are not a safety boundary.
+// Keep creation hard-blocked until Homi can guarantee non-payment behavior.
+const CART_ONLY_EXECUTION_VERIFIED = false;
 
 const defaultDependencies: RouterDependencies = {
   authenticateRequest: authenticate,
@@ -141,6 +149,7 @@ function checkoutResponse(
   checkout: StoredCheckout,
   status = checkout.status,
   providerRevision = checkout.provider_revision,
+  snapshot?: CrossmintCheckoutSnapshot,
 ) {
   return {
     checkoutId: checkout.id,
@@ -149,6 +158,7 @@ function checkoutResponse(
     status,
     createdAt: checkout.created_at,
     providerRevision,
+    safetyOutcome: classifyCrossmintSafetyOutcome(status, snapshot, checkout.run_id),
   };
 }
 
@@ -256,6 +266,13 @@ export function createCrossmintCheckoutRouter(
           503,
           "Crossmint checkout is disabled. No retailer checkout was started.",
           "CROSSMINT_DISABLED",
+        );
+      }
+      if (!CART_ONLY_EXECUTION_VERIFIED) {
+        throw new HttpError(
+          503,
+          "Crossmint creation is blocked: Homi cannot guarantee cart-only behavior. Crossmint can complete a retailer purchase, and a CAD limit does not protect a different-currency charge. No session was started.",
+          "CROSSMINT_CART_ONLY_UNSAFE",
         );
       }
 
@@ -379,6 +396,7 @@ export function createCrossmintCheckoutRouter(
           { ...reservation, run_id: providerRun.runId },
           providerRun.status,
           providerRun.revision ?? null,
+          providerRun,
         ),
       ));
     },
@@ -431,7 +449,7 @@ export function createCrossmintCheckoutRouter(
         throw new HttpError(502, "Crossmint returned a different run than Homi saved.");
       }
       res.json(GetAgentCrossmintCheckoutResponse.parse(
-        checkoutResponse(checkout, snapshot.status, snapshot.revision ?? null),
+        checkoutResponse(checkout, snapshot.status, snapshot.revision ?? null, snapshot),
       ));
     },
   );

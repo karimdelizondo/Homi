@@ -1,4 +1,7 @@
-import type { AgentCrossmintCheckoutStatus } from '@workspace/api-client-react';
+import type {
+  AgentCrossmintCheckoutSafetyOutcome,
+  AgentCrossmintCheckoutStatus,
+} from '@workspace/api-client-react';
 
 export type CrossmintAvailability =
   | 'checking'
@@ -49,22 +52,6 @@ const cancellableStatuses = new Set<AgentCrossmintCheckoutStatus>([
   'awaiting_input',
 ]);
 
-export function canStartCrossmintCheckout(input: {
-  isAdmin: boolean;
-  proposalStatus: string;
-  availability: CrossmintAvailability;
-  retailerCount: number;
-  lineCount: number;
-  isPending: boolean;
-}): boolean {
-  return input.isAdmin
-    && input.proposalStatus === 'authorized'
-    && input.availability === 'not-started'
-    && input.retailerCount === 1
-    && input.lineCount > 0
-    && !input.isPending;
-}
-
 export function canCancelCrossmintCheckout(input: {
   isAdmin: boolean;
   runId: string | null | undefined;
@@ -87,6 +74,9 @@ export function crossmintActionErrorMessage(
   if (code === 'CROSSMINT_DISABLED') {
     return 'Crossmint retailer checkout is disabled for this app. No retailer session was started.';
   }
+  if (code === 'CROSSMINT_CART_ONLY_UNSAFE') {
+    return 'Homi blocks new Crossmint runs because it cannot guarantee cart-only behavior. No session was started.';
+  }
   if (code === 'CROSSMINT_SETUP_REQUIRED') {
     return 'Checkout storage is unavailable. Migration 019 needs review and approval; no new session was started.';
   }
@@ -106,4 +96,25 @@ export function crossmintActionErrorMessage(
     return 'Homi could not confirm whether Crossmint started a session. Refresh the saved status before trying anything again; the proposal is protected against duplicate starts.';
   }
   return 'Homi could not confirm the cancellation result. Refresh the saved status before taking another action.';
+}
+
+const safetyOutcomeMessages: Record<AgentCrossmintCheckoutSafetyOutcome, string> = {
+  reservation_unconfirmed: 'A Crossmint reservation exists without a confirmed run ID. Do not retry; ask an administrator to review it.',
+  in_progress: 'Crossmint is still working. A cart has not been confirmed and no Homi records have changed.',
+  input_required: 'Crossmint requested input. Homi does not answer retailer or payment requests; stop here.',
+  payment_blocked: 'A CAD payment request was detected, but Homi will not submit or authorize it.',
+  currency_unverified: 'The payment currency could not be verified. Homi will not continue.',
+  currency_mismatch: 'The payment request is not in CAD. Homi blocks it; the CAD estimate cannot limit another currency.',
+  purchase_reported: 'Crossmint reports the merchant confirmed a purchase. Check the retailer receipt or order; Homi inventory, expenses, and payment records remain unchanged.',
+  blocked: 'Crossmint reports that it stopped safely before completing the purchase.',
+  failed: 'Crossmint reports failure. Check the retailer order state before retrying; Homi records were not updated.',
+  uncertain: 'Crossmint could not confirm the outcome. Do not retry until the retailer order state is checked.',
+  cancel_requested: 'Cancellation was requested but is not confirmed. Refresh status; do not assume the retailer order was cancelled.',
+  cancelled: 'Crossmint reports this checkout was cancelled.',
+};
+
+export function crossmintSafetyOutcomeMessage(
+  outcome: AgentCrossmintCheckoutSafetyOutcome,
+): string {
+  return safetyOutcomeMessages[outcome];
 }
