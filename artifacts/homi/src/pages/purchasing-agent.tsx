@@ -30,6 +30,7 @@ import { usePageMeta, errMsg } from '@/lib/util';
 import { Button } from '@/components/ui/button';
 import { PageHead, ErrorPanel } from '@/components/homi';
 import { useToast } from '@/hooks/use-toast';
+import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -585,6 +586,13 @@ export default function PurchasingAgent() {
                             <PackageCheck className="mr-2 h-4 w-4" aria-hidden="true" />Record simulated order
                           </Button>
                         </div>
+                      )}
+                      {proposal.status === 'authorized' && (
+                        <CrossmintCheckoutPanel
+                          householdId={householdId}
+                          proposal={proposal}
+                          isAdmin={isAdmin}
+                        />
                       )}
                     </li>
                   ))}

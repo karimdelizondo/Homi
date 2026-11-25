@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
 import { useToast } from '@/hooks/use-toast';
 import { playSound } from '@/lib/sound-effects';
+import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
@@ -462,6 +463,38 @@ export default function Purchases() {
                 </ul>
               )}
             </section>
+
+            {!!agentOverview.data?.proposals.some((proposal) => proposal.status === 'authorized') && (
+              <section className="mt-12" aria-labelledby="agent-retailer-checkouts-heading">
+                <div className="mb-4">
+                  <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">Smart Shopping Assistant</p>
+                  <h2 id="agent-retailer-checkouts-heading" className="font-display text-2xl font-semibold">Retailer checkout</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Crossmint sessions are separate from Stripe Test Mode contributions and Homi’s simulated purchase records.
+                  </p>
+                </div>
+                <ul className="space-y-4">
+                  {agentOverview.data.proposals
+                    .filter((proposal) => proposal.status === 'authorized')
+                    .map((proposal) => (
+                      <li key={proposal.id} className="homi-surface rounded-3xl border border-card-border bg-card p-4 shadow-sm sm:p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Approved proposal · {proposal.authorizedByName ?? 'household admin'}</p>
+                            <h3 className="mt-1 font-display text-lg font-semibold">Replenishment proposal</h3>
+                          </div>
+                          <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium">Admin approved</span>
+                        </div>
+                        <CrossmintCheckoutPanel
+                          householdId={householdId}
+                          proposal={proposal}
+                          isAdmin={isAdmin}
+                        />
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
 
             {!!agentOverview.data?.orders.length && (
               <section className="mt-12" aria-labelledby="agent-expenses-heading">
