@@ -364,6 +364,62 @@ paths:
               schema: { $ref: "#/components/schemas/AgentOrder" }
         "409":
           description: Authorization is missing, expired, invalidated, used, or over budget
+  /households/{householdId}/purchasing-agent/proposals/{proposalId}/crossmint-checkout:
+    post:
+      operationId: createAgentCrossmintCheckout
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      responses:
+        "201":
+          description: Crossmint run created from a current, administrator-approved proposal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCrossmintCheckout" }
+        "403":
+          description: Only a household administrator may start this checkout
+        "409":
+          description: The proposal is not currently authorized or already has a checkout
+        "503":
+          description: Crossmint is disabled or the reviewed database migration is unavailable
+    get:
+      operationId: getAgentCrossmintCheckout
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      responses:
+        "200":
+          description: Current Crossmint run status for a household proposal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCrossmintCheckout" }
+        "403":
+          description: The signed-in user is not a member of this household
+        "404":
+          description: No Crossmint checkout exists for this proposal
+        "409":
+          description: The approved proposal has changed and must not continue
+        "503":
+          description: Crossmint is disabled or the reviewed database migration is unavailable
+    delete:
+      operationId: cancelAgentCrossmintCheckout
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      responses:
+        "202":
+          description: Crossmint accepted the cancellation request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCrossmintCheckout" }
+        "403":
+          description: Only a household administrator may cancel this checkout
+        "404":
+          description: No Crossmint checkout exists for this proposal
+        "409":
+          description: The run is not cancellable or has no confirmed run ID
+        "503":
+          description: Crossmint is disabled or the reviewed database migration is unavailable
   /households/{householdId}/purchase-proposals:
     post:
       operationId: createPurchaseProposal
@@ -1020,6 +1076,18 @@ components:
         allocations:
           type: array
           items: { $ref: "#/components/schemas/PurchaseAllocation" }
+    AgentCrossmintCheckout:
+      type: object
+      required: [checkoutId, proposalId, runId, status, createdAt, providerRevision]
+      properties:
+        checkoutId: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        runId: { type: ["string", "null"] }
+        status:
+          type: string
+          enum: [starting, queued, running, awaiting_input, cancel_requested, succeeded, blocked, failed, cancelled]
+        createdAt: { type: string, format: date-time }
+        providerRevision: { type: ["integer", "null"], minimum: 0 }
     AgentActivity:
       type: object
       required: [id, action, actorRole, createdAt, summary]

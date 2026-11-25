@@ -889,6 +889,35 @@ export interface AgentLimitsInput {
   monthlyLimitCents: number;
 }
 
+export type AgentCrossmintCheckoutStatus = typeof AgentCrossmintCheckoutStatus[keyof typeof AgentCrossmintCheckoutStatus];
+
+
+export const AgentCrossmintCheckoutStatus = {
+  starting: 'starting',
+  queued: 'queued',
+  running: 'running',
+  awaiting_input: 'awaiting_input',
+  cancel_requested: 'cancel_requested',
+  succeeded: 'succeeded',
+  blocked: 'blocked',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface AgentCrossmintCheckout {
+  checkoutId: string;
+  proposalId: string;
+  /** @nullable */
+  runId: string | null;
+  status: AgentCrossmintCheckoutStatus;
+  createdAt: string;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  providerRevision: number | null;
+}
+
 export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];
 
 

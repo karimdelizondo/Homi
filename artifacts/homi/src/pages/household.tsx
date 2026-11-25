@@ -31,12 +31,12 @@ export default function HouseholdPage() {
   const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
   return (
     <>
-      <PageHead eyebrow={current?.name ?? ''} title="Household">
+      <PageHead eyebrow={current?.name ?? ''} title="Household" description="Roommates, invitations, and shared household settings.">
         <Button asChild variant="outline" className="rounded-full"><Link href="/onboarding" data-testid="link-add-household">Join or start another</Link></Button>
       </PageHead>
       {current && <div className="mb-6"><HouseholdPhoto household={current} prominent /></div>}
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <section className="rise rounded-3xl border border-card-border bg-card p-6">
+        <section className="homi-surface rise rounded-3xl border border-card-border bg-card p-6 shadow-sm">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-2xl font-semibold">Roommates</h2>
             <span className="font-mono text-xs text-muted-foreground">{members.data?.length ?? 0} of 5</span>
@@ -53,7 +53,7 @@ export default function HouseholdPage() {
               <p className="mt-1 text-sm text-muted-foreground">Only the household admin can create invite codes. Ask them to send one.</p>
             </section>
           )}
-          <section className="rise rounded-3xl border border-card-border bg-card p-6" style={{ animationDelay: '80ms' }}>
+          <section className="homi-surface rise rounded-3xl border border-card-border bg-card p-6 shadow-sm" style={{ animationDelay: '80ms' }}>
             <h2 className="font-display text-xl font-semibold">Settings</h2>
             <dl className="mt-4 space-y-3 text-sm">
               {[['Name', current?.name], ['Currency', current?.currency], ['Your role', current?.role], ['Created', current && new Date(current.createdAt).toLocaleDateString('en-CA', { dateStyle: 'medium' })], ['Live purchasing', 'Off in M1'], ['Smart suggestions', 'Not in M1']].map(([k, v]) => (
@@ -218,7 +218,7 @@ function InviteCard({ hid }: { hid: string }) {
     setCopied(what);
   };
   return (
-    <section className="rise chinook-sky rounded-3xl p-6 text-primary-foreground">
+    <section className="homi-surface rise chinook-sky rounded-3xl p-6 text-primary-foreground shadow-sm">
       <UserPlus className="h-5 w-5 opacity-80" />
       <h2 className="font-display mt-2 text-2xl font-semibold">Invite a roommate</h2>
        <p className="mt-1 text-sm opacity-80">Share this short link with up to four roommates. It works for 24 hours or until an admin revokes it.</p>

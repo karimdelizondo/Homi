@@ -638,7 +638,7 @@ export function ProductOffersDialog({
               />
             </label>
             <p className="mt-2 text-sm">
-              Estimated household total: <strong>{estimatedTotalCents === null ? "—" : formatCadCents(estimatedTotalCents)}</strong>
+              Estimated total: <strong>{estimatedTotalCents === null ? "—" : formatCadCents(estimatedTotalCents)}</strong>
             </p>
             <p className="mt-1 text-sm">
               Simulated inventory increase: <strong>{inventoryUnitsAdded === null ? "—" : `+${inventoryUnitsAdded} ${item.unit}`}</strong>

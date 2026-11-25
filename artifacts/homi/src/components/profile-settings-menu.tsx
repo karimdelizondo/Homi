@@ -24,7 +24,7 @@ export function ProfileSettingsMenu({ name, userId }: { name: string; userId: st
             data-testid="button-profile-settings"
             variant="ghost"
             size="icon"
-            className="rounded-full text-muted-foreground hover:text-primary"
+            className="h-10 w-10 rounded-xl text-muted-foreground hover:text-primary"
             aria-label="Open profile and appearance settings"
             title="Profile and settings"
           >

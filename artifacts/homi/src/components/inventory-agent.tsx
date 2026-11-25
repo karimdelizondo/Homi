@@ -42,13 +42,13 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
             <p className="mt-1 text-sm text-muted-foreground">Get explanations and careful restock timing from recent stock activity.</p>
           </div>
         </div>
-        <Button onClick={runReview} disabled={busy || !householdId} className="rounded-full" data-testid="button-inventory-ai">
-          <Sparkles className="mr-2 h-4 w-4" />{busy ? 'Checking stock…' : 'Run inventory check'}
+        <Button onClick={runReview} disabled={busy || !householdId} className="min-h-10 rounded-full px-4" aria-busy={busy} data-testid="button-inventory-ai">
+          <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? 'Checking stock…' : 'Check my shelf'}
         </Button>
       </div>
       {error && <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
       {review && (
-        <div className="mt-5 border-t border-accent/15 pt-4" aria-live="polite">
+        <div className="mt-5 border-t border-accent/15 pt-4" aria-live="polite" aria-busy={busy}>
           {review.recommendations.length === 0
             ? <p className="text-sm">Nothing is currently at or below its low-stock threshold.</p>
             : <ul className="grid gap-3 sm:grid-cols-2">

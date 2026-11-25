@@ -257,15 +257,7 @@ export class CrossmintAgentCheckoutsAdapter {
       );
     }
 
-    let approval: VerifiedCrossmintApproval;
-    try {
-      approval = await this.verifyAdminApproval(input);
-    } catch {
-      throw new CrossmintAgentCheckoutError(
-        "The household administrator approval could not be verified.",
-        "CROSSMINT_APPROVAL_REQUIRED",
-      );
-    }
+    const approval = await this.verifyAdminApproval(input);
     const expiry = approval && typeof approval.expiresAt === "string"
       ? Date.parse(approval.expiresAt)
       : Number.NaN;

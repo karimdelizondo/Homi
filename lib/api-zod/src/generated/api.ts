@@ -1051,6 +1051,63 @@ export const SubmitAuthorizedAgentProposalResponse = zod.object({
 })
 
 
+export const CreateAgentCrossmintCheckoutParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const createAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
+
+
+
+export const CreateAgentCrossmintCheckoutResponse = zod.object({
+  "checkoutId": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "runId": zod.string().nullable(),
+  "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "providerRevision": zod.number().int().min(createAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+})
+
+
+export const GetAgentCrossmintCheckoutParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const getAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
+
+
+
+export const GetAgentCrossmintCheckoutResponse = zod.object({
+  "checkoutId": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "runId": zod.string().nullable(),
+  "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "providerRevision": zod.number().int().min(getAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+})
+
+
+export const CancelAgentCrossmintCheckoutParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const cancelAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
+
+
+
+export const CancelAgentCrossmintCheckoutResponse = zod.object({
+  "checkoutId": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "runId": zod.string().nullable(),
+  "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "providerRevision": zod.number().int().min(cancelAgentCrossmintCheckoutResponseProviderRevisionMin).nullable()
+})
+
+
 export const CreatePurchaseProposalParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

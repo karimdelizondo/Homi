@@ -500,7 +500,26 @@ body::before { content:''; position:fixed; inset:0; pointer-events:none; z-index
 .chinook-sky { background:
   radial-gradient(100% 85% at 100% 100%, hsl(var(--accent) / .4), transparent 56%),
   linear-gradient(135deg, hsl(var(--primary)) 0%, color-mix(in srgb, hsl(var(--primary)) 88%, hsl(var(--secondary))) 72%, color-mix(in srgb, hsl(var(--primary)) 74%, hsl(var(--secondary))) 100%); }
-@keyframes rise { from { opacity:0; transform: translateY(10px);} to {opacity:1; transform:none;} }
-.rise { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes fill { from { transform: scaleX(0);} }
-.meter-fill { transform-origin:left; animation: fill .8s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes rise { from { opacity:0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+.rise { animation: rise .2s cubic-bezier(.2,.7,.2,1) both; }
+.meter-fill { transition: width .22s cubic-bezier(.2,.7,.2,1); }
+.homi-surface { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .homi-surface:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -20px hsl(var(--primary) / .45); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a[href], [role='button']) { transition-duration: .2s; }
+  :where(button:not(:disabled), a[href], [role='button']:not([aria-disabled='true'])):active { transform: scale(.985); }
+}
+:where(a[href], button, [role='button'], input, select, textarea):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

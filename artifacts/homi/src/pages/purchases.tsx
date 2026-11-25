@@ -236,8 +236,8 @@ export default function Purchases() {
 
   const isAdmin = current?.role === 'admin';
   return (
-    <div className="max-w-4xl">
-      <PageHead eyebrow="Decisions and estimates" title="Purchases" />
+    <div className="max-w-5xl">
+      <PageHead eyebrow="Decisions and estimates" title="Purchases" description="Review household requests and clearly labeled purchase simulations." />
       <div className="mb-7 flex items-start gap-3 rounded-2xl border border-border bg-secondary/50 p-4 text-sm">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
         <p>
@@ -263,7 +263,7 @@ export default function Purchases() {
         : (
           <>
             <section aria-labelledby="purchase-proposals-heading">
-              <h2 id="purchase-proposals-heading" className="mb-4 font-display text-2xl font-semibold">Roommate proposals</h2>
+              <h2 id="purchase-proposals-heading" className="mb-4 font-display text-2xl font-semibold">Purchase requests</h2>
               {!purchases.data?.proposals.length ? (
                 <EmptyState title="No proposals yet" body="Compare an offer from the Shelf and propose an estimated CAD total for the household to review." />
               ) : (
@@ -289,7 +289,7 @@ export default function Purchases() {
                       && ownAllocation.amountCents >= 50
                       && ownContribution?.status !== 'paid_test';
                     return (
-                    <li key={proposal.id} data-testid={`purchase-proposal-${proposal.id}`} className="rounded-3xl border border-card-border bg-card p-5 md:p-6">
+                    <li key={proposal.id} data-testid={`purchase-proposal-${proposal.id}`} className="homi-surface rounded-3xl border border-card-border bg-card p-5 shadow-sm md:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <p className="text-xs text-muted-foreground">{proposal.itemName} · proposed by {proposal.createdByName}</p>
@@ -303,7 +303,7 @@ export default function Purchases() {
 
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         <div className="rounded-2xl bg-secondary/60 p-3">
-                          <p className="text-xs text-muted-foreground">Estimated household total</p>
+                          <p className="text-xs text-muted-foreground">Estimated total</p>
                           <p className="mt-1 font-mono text-xl font-semibold">{cad(proposal.estimatedTotalCents)}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {proposal.estimateBasis === 'listing_price'
@@ -313,7 +313,7 @@ export default function Purchases() {
                         </div>
                         <div className="rounded-2xl bg-secondary/60 p-3">
                           <p className="text-xs text-muted-foreground">{isSample ? 'Illustrative sample' : 'Product listing'}</p>
-                          {proposal.listedPrice && <p className="mt-1 font-medium">Provider price: {proposal.listedPrice}{proposal.currencyCode ? ` ${proposal.currencyCode}` : ' · currency unconfirmed'}</p>}
+                          {proposal.listedPrice && <p className="mt-1 font-medium">Listed price: {proposal.listedPrice}{proposal.currencyCode ? ` ${proposal.currencyCode}` : ' · currency unconfirmed'}</p>}
                           <a className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" href={proposal.productUrl} target="_blank" rel="noopener noreferrer">
                             {isSample ? 'Browse retailer search' : 'Open product link'} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                           </a>
@@ -396,7 +396,7 @@ export default function Purchases() {
                         {isAdmin && proposal.status === 'approved' && (
                           <Button className="rounded-full" disabled={record.isPending}
                             onClick={() => record.mutate({ householdId, proposalId: proposal.id, data: { idempotencyKey: crypto.randomUUID() } })}>
-                            Record simulated purchase
+                            Simulate purchase
                           </Button>
                         )}
                       </div>

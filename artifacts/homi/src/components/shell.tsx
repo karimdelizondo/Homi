@@ -60,23 +60,24 @@ function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-[100dvh] pb-24 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[4.4rem] max-w-7xl items-center gap-3 px-4 md:gap-5 md:px-8">
+        <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center gap-1 px-3 sm:h-[4.5rem] sm:gap-3 sm:px-4 md:gap-5 md:px-8">
           <Link href="/dashboard" data-testid="link-home"><Logo /></Link>
           <nav aria-label="Main navigation" className="ml-3 hidden items-center gap-1 md:flex lg:ml-7">
             {NAV.map((n) => {
               const active = loc === n.href;
               return (
                 <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined}
-                  className={cn('relative rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors duration-200', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
+                  className={cn('relative inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors duration-200', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
+                  <n.icon className="h-4 w-4" aria-hidden="true" />
                   {n.label}
                 </Link>
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {households && households.length > 1 ? (
               <Select value={current?.id} onValueChange={select}>
-                <SelectTrigger data-testid="select-household" aria-label="Select household" className="h-9 w-[min(30vw,170px)] rounded-full border-border/80 bg-card text-xs font-medium sm:w-[170px] sm:text-sm"><SelectValue /></SelectTrigger>
+                <SelectTrigger data-testid="select-household" aria-label="Select household" className="h-10 w-[min(23vw,150px)] rounded-full border-border/80 bg-card text-[10px] font-medium sm:w-[170px] sm:text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {households.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
                 </SelectContent>
@@ -87,17 +88,17 @@ function AppShell({ children }: { children: ReactNode }) {
             <NotificationBell householdId={current?.id ?? ''} />
             <span className="hidden max-w-[140px] truncate text-xs text-muted-foreground xl:inline">{name}</span>
             <ProfileSettingsMenu name={name} userId={session?.user.id ?? null} />
-            <Button data-testid="button-signout" variant="ghost" size="icon" className="rounded-full text-muted-foreground hover:text-primary" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
+            <Button data-testid="button-signout" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-muted-foreground hover:text-primary" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
-      <main key={current?.id} className="mx-auto max-w-6xl px-4 py-7 sm:px-6 md:px-8 md:py-10">{children}</main>
+      <main key={current?.id} className="mx-auto max-w-7xl scroll-mt-24 px-4 py-7 sm:px-6 md:px-8 md:py-10">{children}</main>
       <nav aria-label="Mobile navigation" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-6 rounded-[1.35rem] border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_35px_-18px_hsl(var(--primary)/.45)] backdrop-blur-xl md:hidden">
         {NAV.map((n) => {
           const active = loc === n.href;
           return (
-            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} className={cn('flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition-colors sm:text-[11px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
-              <n.icon className="h-4 w-4" />{n.label}
+            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} title={n.label} className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold leading-tight transition-colors sm:text-[10px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
+              <n.icon className="h-[18px] w-[18px]" aria-hidden="true" />{n.label}
             </Link>
           );
         })}

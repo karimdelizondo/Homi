@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Minus, MoreHorizontal, Pencil, Plus, ShoppingBag, Sparkles, Trash2 } from 'lucide-react';
+import { Bath, Minus, MoreHorizontal, Package, Pencil, Plus, Shirt, ShoppingBag, Sparkles, Trash2, Utensils } from 'lucide-react';
 import {
   useCreateItem, useUpdateItem, useDeleteItem, useConsumeItem,
   getListInventoryQueryKey, getGetSummaryQueryKey, getListActivityQueryKey,
@@ -44,12 +44,20 @@ type CardProps = {
 
 export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, onCreateRestockDraft, restockDraftPending, toggling, index = 0 }: CardProps) {
   const h = health(item);
+  const category = item.category.trim().toLowerCase();
+  const CategoryIcon = category === 'kitchen' ? Utensils : category === 'bathroom' ? Bath : category === 'laundry' ? Shirt : category === 'cleaning' ? Sparkles : Package;
+  const statusBorder = h === 'out' ? 'border-destructive/30 bg-destructive/[0.025]' : h === 'low' ? 'border-[hsl(var(--warn)/.38)] bg-[hsl(var(--warn)/.025)]' : 'border-card-border bg-card';
   return (
-    <div data-testid={`card-item-${item.id}`} className="rise group flex flex-col rounded-2xl border border-card-border bg-card p-5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_hsl(var(--primary)/.45)]" style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}>
+    <div data-testid={`card-item-${item.id}`} className={`homi-surface rise group flex flex-col rounded-2xl border p-5 shadow-sm ${statusBorder}`} style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{item.category}</p>
-          <h3 data-testid={`text-item-name-${item.id}`} className="mt-0.5 truncate text-lg font-semibold">{item.name}</h3>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${h === 'out' ? 'bg-destructive/10 text-destructive' : h === 'low' ? 'bg-[hsl(var(--warn)/.14)] text-[hsl(30_70%_34%)]' : 'bg-secondary text-primary'}`}>
+            <CategoryIcon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{item.category}</p>
+            <h3 data-testid={`text-item-name-${item.id}`} className="mt-0.5 truncate text-lg font-semibold">{item.name}</h3>
+          </div>
         </div>
         {!readOnly && (
           <DropdownMenu>

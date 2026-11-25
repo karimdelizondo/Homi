@@ -8,6 +8,8 @@
 
 export * from './agentActivity';
 export * from './agentActivityActorRole';
+export * from './agentCrossmintCheckout';
+export * from './agentCrossmintCheckoutStatus';
 export * from './agentDecisionInput';
 export * from './agentDecisionInputDecision';
 export * from './agentLimits';

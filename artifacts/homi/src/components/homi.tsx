@@ -14,7 +14,7 @@ export function Logo({ light = false, className }: { light?: boolean; className?
       <img
         src={`${import.meta.env.BASE_URL}homi-logo-concept1.png`}
         alt="Homi"
-        className="block h-auto w-[104px] max-w-full sm:w-[132px]"
+        className="block h-auto w-[76px] max-w-full sm:w-[120px] lg:w-[132px]"
       />
     </span>
   );
@@ -47,14 +47,15 @@ export function Meter({ quantity, threshold, h }: { quantity: number; threshold:
   );
 }
 
-export function PageHead({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+export function PageHead({ eyebrow, title, description, children }: { eyebrow: string; title: string; description?: string; children?: ReactNode }) {
   return (
     <div className="rise mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-accent">{eyebrow}</p>
-        <h1 className="font-display mt-1 text-4xl font-semibold md:text-5xl">{title}</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-primary/75">{eyebrow}</p>
+        <h1 className="font-display mt-1 text-3xl font-semibold leading-tight sm:text-4xl md:text-[2.75rem]">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">{description}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap gap-2 md:shrink-0">{children}</div>}
     </div>
   );
 }

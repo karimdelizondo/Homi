@@ -81,7 +81,7 @@ export function NotificationBell({ householdId }: { householdId: string }) {
           type="button"
           variant="ghost"
           size="icon"
-          className="relative shrink-0"
+          className="relative h-10 w-10 shrink-0 rounded-xl sm:h-10 sm:w-10"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
           data-testid="button-notifications"
         >

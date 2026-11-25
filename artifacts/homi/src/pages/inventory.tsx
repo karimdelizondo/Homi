@@ -133,7 +133,7 @@ export default function Inventory() {
 
   return (
     <>
-      <PageHead eyebrow="The shared shelf" title="Shelf">
+      <PageHead eyebrow="The shared shelf" title="Shelf" description="Track shared essentials, quantities, and restock targets.">
         <Button data-testid="button-open-sample-cart" variant="outline" className="rounded-full" disabled={!hid || inv.isLoading || !!inv.error || !inv.data} onClick={() => setSampleCartOpen(true)}><ShoppingBasket className="mr-1.5 h-4 w-4" />Sample cart</Button>
         <Button data-testid="button-add-item" className="rounded-full" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" />Add essential</Button>
       </PageHead>

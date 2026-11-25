@@ -129,7 +129,7 @@ function Recommendations({ recommendations }: { recommendations: AgentRecommenda
 }
 
 export default function PurchasingAgent() {
-  usePageMeta('Purchasing Agent', 'Request household replenishment, review estimates, and track accountable simulated orders.');
+  usePageMeta('Smart shopping assistant', 'Request household replenishment, review estimates, and track accountable simulated orders.');
   const { current } = useHousehold();
   const householdId = current?.id ?? '';
   const isAdmin = current?.role === 'admin';
@@ -255,8 +255,8 @@ export default function PurchasingAgent() {
   const latestProposal = latestResult?.proposal;
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHead eyebrow="Shared essentials · considered together" title="Purchasing agent" />
+    <div className="mx-auto max-w-6xl">
+      <PageHead eyebrow="Shared essentials · considered together" title="Smart shopping assistant" description="Turn low-stock needs into drafts that always wait for household admin approval." />
       <div className="mb-7 flex items-start gap-3 rounded-2xl border border-primary/10 bg-secondary/50 p-4 text-sm">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <p>
@@ -276,14 +276,14 @@ export default function PurchasingAgent() {
         ) : (
           <>
             <div className="grid gap-5 lg:grid-cols-[1.35fr_.8fr]">
-              <section className="relative overflow-hidden rounded-[2rem] border border-primary/10 bg-card p-5 shadow-sm sm:p-7" aria-labelledby="request-heading">
+              <section className="homi-surface relative overflow-hidden rounded-[2rem] border border-primary/10 bg-card p-5 shadow-sm sm:p-7" aria-labelledby="request-heading">
                 <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-accent/15 blur-3xl" />
                 <div className="relative">
                   <div className="flex items-start gap-3">
                     <span className="rounded-2xl bg-secondary p-3 text-primary"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">Tell Homi what’s running low</p>
-                      <h2 id="request-heading" className="mt-1 font-display text-2xl font-semibold">Make a replenishment request</h2>
+                      <h2 id="request-heading" className="mt-1 font-display text-2xl font-semibold">What does your household need?</h2>
                     </div>
                   </div>
                   <form className="mt-5" onSubmit={onSubmitRequest}>
@@ -479,7 +479,7 @@ export default function PurchasingAgent() {
               ) : (
                 <ul className="space-y-4">
                   {data.proposals.map((proposal) => (
-                    <li key={proposal.id} id={`agent-proposal-${proposal.id}`} data-testid={`agent-proposal-${proposal.id}`} className="rounded-[1.75rem] border border-card-border bg-card p-5 shadow-sm sm:p-6">
+                    <li key={proposal.id} id={`agent-proposal-${proposal.id}`} data-testid={`agent-proposal-${proposal.id}`} className="homi-surface rounded-[1.75rem] border border-card-border bg-card p-5 shadow-sm sm:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <p className="text-xs text-muted-foreground">Requested by {proposal.createdByName} · {dateTime(proposal.createdAt)}</p>
@@ -500,7 +500,7 @@ export default function PurchasingAgent() {
                       <div className="mt-5 overflow-hidden rounded-2xl border border-border/80">
                         <div className="flex items-center gap-2 border-b border-border/80 bg-secondary/40 px-4 py-3">
                           <ReceiptText className="h-4 w-4 text-primary" aria-hidden="true" />
-                          <h4 className="text-sm font-semibold">Exact proposal line items</h4>
+                          <h4 className="text-sm font-semibold">Shopping list</h4>
                         </div>
                         <ul className="divide-y divide-border/70">
                           {proposal.lines.map((line) => (
