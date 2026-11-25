@@ -95,7 +95,6 @@ export function CrossmintCheckoutPanel({ householdId, proposal, isAdmin }: Props
   const statusError = checkoutQuery.error;
   const isDisabled = availability === 'disabled';
   const needsSetup = availability === 'setup-required';
-  const hasError = availability === 'error' || availability === 'access-denied' || availability === 'proposal-changed';
 
   return (
     <section

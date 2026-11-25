@@ -55,6 +55,7 @@ test('uncertain provider responses require status refresh and never invite a dup
   assert.match(crossmintActionErrorMessage({ data: { code: 'CROSSMINT_UPSTREAM_ERROR' } }, 'start'), /could not confirm whether Crossmint started/i);
   assert.match(crossmintActionErrorMessage({ data: { code: 'CROSSMINT_ATTACH_REQUIRED' } }, 'start'), /Do not retry/i);
   assert.match(crossmintActionErrorMessage({ data: { code: 'CROSSMINT_DISABLED' } }, 'start'), /No retailer session was started/i);
+  assert.match(crossmintActionErrorMessage({ data: { code: 'CROSSMINT_CART_ONLY_UNSAFE' } }, 'start'), /cannot guarantee cart-only behavior/i);
   assert.match(crossmintActionErrorMessage({ data: { code: 'CROSSMINT_SETUP_REQUIRED' } }, 'start'), /Migration 019/i);
   assert.match(crossmintActionErrorMessage({ status: 502 }, 'cancel'), /Refresh the saved status/i);
 });

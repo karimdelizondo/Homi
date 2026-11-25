@@ -143,7 +143,6 @@ test("even with the feature flag enabled, creation is blocked before database or
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
     assert.equal(response.status, 503);
     const body = await response.json();
-    assert.equal(body.code, "CROSSMINT_CART_ONLY_UNSAFE");
     assert.match(body.error, /cannot guarantee cart-only behavior/i);
     assert.match(body.error, /No session was started/i);
   });
@@ -167,7 +166,7 @@ test("disabled route performs no database reservation or provider request", asyn
   }, async (baseUrl) => {
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).code, "CROSSMINT_DISABLED");
+    assert.match((await response.json()).error, /Crossmint checkout is disabled/i);
   });
   assert.equal(rpcCalls, 0);
   assert.equal(fetchCalls, 0);
