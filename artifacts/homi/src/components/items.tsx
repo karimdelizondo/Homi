@@ -76,7 +76,7 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
     };
   }, [item.quantity]);
   return (
-    <div data-testid={`card-item-${item.id}`} className={`homi-surface rise group flex flex-col rounded-2xl border p-5 shadow-sm transition-colors duration-200 ${statusBorder} ${restocked ? 'restock-highlight' : ''}`} style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
+    <div id={`inventory-item-${encodeURIComponent(item.id)}`} data-testid={`card-item-${item.id}`} className={`homi-surface rise scroll-mt-24 group flex flex-col rounded-2xl border p-5 shadow-sm transition-colors duration-200 ${statusBorder} ${restocked ? 'restock-highlight' : ''}`} style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${h === 'out' ? 'bg-destructive/10 text-destructive' : h === 'low' ? 'bg-[hsl(var(--warn)/.14)] text-[hsl(30_70%_34%)] dark:text-[hsl(var(--warn))]' : 'bg-secondary text-primary'}`}>

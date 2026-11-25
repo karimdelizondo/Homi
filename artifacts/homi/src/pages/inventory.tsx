@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
-import { Plus, Search, ShoppingBasket } from 'lucide-react';
+import { PackagePlus, Plus, Search, ShoppingBasket } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useListInventory,
   getListInventoryQueryKey,
   getGetPurchasingAgentOverviewQueryKey,
+  useListActivity,
+  getListActivityQueryKey,
+  useListMembers,
+  getListMembersQueryKey,
   useCreateItem,
   useSubmitPurchasingAgentRequest,
   type InventoryItem,
@@ -23,14 +27,16 @@ import { cn } from '@/lib/utils';
 import { InventoryAgent } from '@/components/inventory-agent';
 import { ProductOffersDialog } from '@/components/product-offers-dialog';
 import { SampleRetailerCart } from '@/components/sample-retailer-cart';
+import { StarterPackDialog } from '@/components/starter-pack-dialog';
+import { UpcomingNeeds } from '@/components/upcoming-needs';
 
 const SUGGESTED: ItemInput[] = [
-  { name: 'Toilet paper', category: 'Bathroom', quantity: 12, unit: 'rolls', lowThreshold: 4 },
-  { name: 'Dish soap', category: 'Kitchen', quantity: 1, unit: 'bottles', lowThreshold: 1 },
-  { name: 'Laundry pods', category: 'Laundry', quantity: 30, unit: 'pods', lowThreshold: 8 },
-  { name: 'Paper towel', category: 'Kitchen', quantity: 4, unit: 'rolls', lowThreshold: 1 },
-  { name: 'Garbage bags', category: 'Cleaning', quantity: 20, unit: 'bags', lowThreshold: 5 },
-  { name: 'Hand soap', category: 'Bathroom', quantity: 2, unit: 'bottles', lowThreshold: 1 },
+  { name: 'Toilet paper', category: 'Bathroom', quantity: 0, unit: 'rolls', lowThreshold: 4 },
+  { name: 'Dish soap', category: 'Kitchen', quantity: 0, unit: 'bottles', lowThreshold: 1 },
+  { name: 'Laundry pods', category: 'Laundry', quantity: 0, unit: 'pods', lowThreshold: 8 },
+  { name: 'Paper towel', category: 'Kitchen', quantity: 0, unit: 'rolls', lowThreshold: 1 },
+  { name: 'Garbage bags', category: 'Cleaning', quantity: 0, unit: 'bags', lowThreshold: 5 },
+  { name: 'Hand soap', category: 'Bathroom', quantity: 0, unit: 'bottles', lowThreshold: 1 },
 ];
 
 type Filter = 'All' | 'Needs attention' | (typeof CATEGORIES)[number];
@@ -43,7 +49,10 @@ export default function Inventory() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const hid = current?.id ?? '';
+  const invalidate = useInvalidateHousehold(hid);
   const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
+  const activity = useListActivity(hid, { query: { enabled: !!hid, queryKey: getListActivityQueryKey(hid), refetchOnWindowFocus: true } });
+  const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchOnWindowFocus: true } });
   const [filter, setFilter] = useState<Filter>('All');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<InventoryItem | null>(null);
@@ -52,6 +61,7 @@ export default function Inventory() {
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
   const [offerItem, setOfferItem] = useState<InventoryItem | null>(null);
   const [sampleCartOpen, setSampleCartOpen] = useState(false);
+  const [starterPackOpen, setStarterPackOpen] = useState(false);
   const low = useToggleLow(hid);
   const restockDraft = useSubmitPurchasingAgentRequest();
   const restockRequestKeys = useRef(new Map<string, string>());
@@ -135,14 +145,22 @@ export default function Inventory() {
   return (
     <>
       <PageHead eyebrow="The shared shelf" title="Shelf" description="Track shared essentials, quantities, and restock targets.">
+        <Button data-testid="button-open-starter-pack" variant="outline" className="rounded-full" disabled={!hid || inv.isLoading || !!inv.error || members.isLoading} onClick={() => setStarterPackOpen(true)}><PackagePlus className="mr-1.5 h-4 w-4" />Set up your shelf</Button>
         <Button data-testid="button-open-sample-cart" variant="outline" className="rounded-full" disabled={!hid || inv.isLoading || !!inv.error || !inv.data} onClick={() => setSampleCartOpen(true)}><ShoppingBasket className="mr-1.5 h-4 w-4" />Sample cart</Button>
         <Button data-testid="button-add-item" className="rounded-full" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" />Add essential</Button>
       </PageHead>
       {hid && <div className="mb-8"><InventoryAgent householdId={hid} /></div>}
       {inv.isLoading ? <SkeletonRows n={4} /> : inv.error ? <ErrorPanel error={inv.error} onRetry={() => void inv.refetch()} />
-        : inv.data && inv.data.length === 0 ? <EmptyStart hid={hid} onCustom={() => { setEditing(null); setFormOpen(true); }} />
+        : inv.data && inv.data.length === 0 ? <EmptyStart hid={hid} onCustom={() => { setEditing(null); setFormOpen(true); }} onStarterPack={() => setStarterPackOpen(true)} starterDisabled={members.isLoading} />
         : (
           <>
+            {inv.data?.length ? (
+              activity.isLoading
+                ? <div className="mb-6 h-36 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading usage history" />
+                : activity.error
+                  ? <p className="mb-6 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">Usage forecasts are unavailable right now. Shelf counts and restock targets are unchanged.</p>
+                  : <div className="mb-6"><UpcomingNeeds inventory={inv.data} events={activity.data ?? []} /></div>
+            ) : null}
             <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {(['All', 'Needs attention', ...CATEGORIES] as Filter[]).map((f) => (
@@ -172,18 +190,20 @@ export default function Inventory() {
       <DeleteDialog hid={hid} item={deleting} onClose={() => setDeleting(null)} />
       {offerItem && <ProductOffersDialog key={offerItem.id} householdId={hid} item={offerItem} onClose={() => setOfferItem(null)} />}
       {sampleCartOpen && session?.user.id && <SampleRetailerCart householdId={hid} userId={session.user.id} inventory={inv.data ?? []} onClose={() => setSampleCartOpen(false)} />}
+      {hid && <StarterPackDialog key={hid} householdId={hid} inventory={inv.data ?? []} memberCount={members.data?.length ?? null}
+        open={starterPackOpen} onOpenChange={setStarterPackOpen} onCreated={invalidate} />}
     </>
   );
 }
 
-function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
+function EmptyStart({ hid, onCustom, onStarterPack, starterDisabled }: { hid: string; onCustom: () => void; onStarterPack: () => void; starterDisabled: boolean }) {
   const create = useCreateItem();
   const creationKeys = useRef(new Map<string, string>());
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
   const [adding, setAdding] = useState<string | null>(null);
   return (
-    <EmptyState title="An empty shelf" body="Homi never pre-fills your home. Add your own, or tap a common essential below to add it with a sensible starting count you can edit later.">
+    <EmptyState title="An empty shelf" body="Homi never assumes what you have on hand. Start at zero, choose a starter pack, or add an item yourself.">
       <div className="flex w-full flex-col items-center gap-5">
         <div className="flex max-w-xl flex-wrap justify-center gap-2">
           {SUGGESTED.map((s) => (
@@ -203,7 +223,10 @@ function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
             </button>
           ))}
         </div>
-        <Button data-testid="button-add-custom" className="rounded-full" onClick={onCustom}>Add something else</Button>
+        <div className="flex flex-wrap justify-center gap-2">
+        <Button data-testid="button-empty-starter-pack" className="rounded-full" disabled={starterDisabled} onClick={onStarterPack}><PackagePlus className="mr-1.5 h-4 w-4" />Set up with a starter pack</Button>
+          <Button data-testid="button-add-custom" variant="outline" className="rounded-full" onClick={onCustom}>Add something else</Button>
+        </div>
       </div>
     </EmptyState>
   );
