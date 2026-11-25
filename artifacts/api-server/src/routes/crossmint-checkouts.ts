@@ -11,6 +11,7 @@ import {
   CrossmintAgentCheckoutError,
   CrossmintAgentCheckoutsAdapter,
   classifyCrossmintSafetyOutcome,
+  summarizeCrossmintAction,
   type CrossmintAgentCheckoutDependencies,
   type CrossmintCheckoutContext,
   type CrossmintCheckoutSnapshot,
@@ -51,6 +52,10 @@ type StoredCheckout = {
     product_url: string;
   }>;
   authorization_expires_at?: string;
+  response_request_id?: string | null;
+  response_message_id?: string | null;
+  response_hash?: string | null;
+  response_state?: "pending" | "accepted" | null;
 };
 
 type RouterDependencies = {
@@ -151,6 +156,12 @@ function checkoutResponse(
   providerRevision = checkout.provider_revision,
   snapshot?: CrossmintCheckoutSnapshot,
 ) {
+  const actionSummary = snapshot && checkout.start_url && Number.isSafeInteger(checkout.total_cents)
+    ? summarizeCrossmintAction(snapshot, {
+      startUrl: checkout.start_url,
+      approvedTotalCents: checkout.total_cents!,
+    })
+    : null;
   return {
     checkoutId: checkout.id,
     proposalId: checkout.proposal_id,
@@ -159,6 +170,11 @@ function checkoutResponse(
     createdAt: checkout.created_at,
     providerRevision,
     safetyOutcome: classifyCrossmintSafetyOutcome(status, snapshot, checkout.run_id),
+    ...(actionSummary ? {
+      safeQuestion: actionSummary.question,
+      paymentRequest: actionSummary.payment,
+      actionBlockedReason: actionSummary.blockedReason,
+    } : {}),
   };
 }
 

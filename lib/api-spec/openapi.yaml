@@ -420,6 +420,44 @@ paths:
           description: The run is not cancellable or has no confirmed run ID
         "503":
           description: Crossmint is disabled or the reviewed database migration is unavailable
+  /households/{householdId}/purchasing-agent/proposals/{proposalId}/crossmint-checkout/messages:
+    post:
+      operationId: respondToAgentCrossmintQuestion
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - { $ref: "#/components/parameters/ProposalId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentCrossmintQuestionResponseInput" }
+      responses:
+        "200":
+          description: Safe multiple-choice response accepted or replayed idempotently
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCrossmintCheckout" }
+        "403":
+          description: Only an authorized household administrator may answer
+        "409":
+          description: The current request is stale, unsafe, or differs from the approved proposal
+        "503":
+          description: Crossmint answers are disabled until cart-only execution is independently verified
+  /households/{householdId}/purchasing-agent/crossmint-readiness:
+    get:
+      operationId: getAgentCrossmintReadiness
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Read-only integration readiness; does not contact Crossmint
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentCrossmintReadiness" }
+        "403":
+          description: The signed-in user is not a member of this household
+        "503":
+          description: Homi could not verify integration readiness
   /households/{householdId}/purchase-proposals:
     post:
       operationId: createPurchaseProposal
@@ -1091,6 +1129,75 @@ components:
         safetyOutcome:
           type: string
           enum: [reservation_unconfirmed, in_progress, input_required, payment_blocked, currency_unverified, currency_mismatch, purchase_reported, blocked, failed, uncertain, cancel_requested, cancelled]
+        safeQuestion:
+          oneOf:
+            - { $ref: "#/components/schemas/AgentCrossmintSafeQuestion" }
+            - { type: "null" }
+        paymentRequest:
+          oneOf:
+            - { $ref: "#/components/schemas/AgentCrossmintPaymentSummary" }
+            - { type: "null" }
+        actionBlockedReason: { type: ["string", "null"] }
+    AgentCrossmintSafeQuestion:
+      type: object
+      required: [kind, requestId, question, expiresAt, field]
+      properties:
+        kind: { type: string, enum: [choice] }
+        requestId: { type: string, minLength: 1, maxLength: 256 }
+        question: { type: string, minLength: 1, maxLength: 500 }
+        expiresAt: { type: ["string", "null"], format: date-time }
+        field:
+          type: object
+          required: [key, label, required, options]
+          properties:
+            key: { type: string, minLength: 1, maxLength: 64 }
+            label: { type: string, minLength: 1, maxLength: 120 }
+            required: { type: boolean }
+            options:
+              type: array
+              maxItems: 20
+              items:
+                type: object
+                required: [label, value]
+                properties:
+                  label: { type: string, minLength: 1, maxLength: 100 }
+                  value: { type: string, minLength: 1, maxLength: 100 }
+                  disabled: { type: boolean }
+    AgentCrossmintPaymentSummary:
+      type: object
+      required: [kind, requestId, amountKind, amount, currency, merchantName, merchantHost, safeToDisplay, blockedReason]
+      properties:
+        kind: { type: string, enum: [payment] }
+        requestId: { type: string }
+        amountKind: { type: string, enum: [exact, maximum, unknown] }
+        amount: { type: ["string", "null"] }
+        currency: { type: ["string", "null"] }
+        merchantName: { type: ["string", "null"] }
+        merchantHost: { type: ["string", "null"] }
+        safeToDisplay: { type: boolean }
+        blockedReason: { type: ["string", "null"] }
+    AgentCrossmintQuestionResponseInput:
+      type: object
+      required: [requestId, messageId, answer]
+      properties:
+        requestId: { type: string, minLength: 1, maxLength: 256 }
+        messageId: { type: string, format: uuid }
+        answer: { type: string, minLength: 1, maxLength: 100 }
+    AgentCrossmintReadiness:
+      type: object
+      required: [apiKeyAvailable, enabled, migration019Available, cartOnlyGateOpen, liveModeAvailable, requiredServerScopes, optionalServerScopes]
+      properties:
+        apiKeyAvailable: { type: boolean }
+        enabled: { type: boolean }
+        migration019Available: { type: boolean }
+        cartOnlyGateOpen: { type: boolean }
+        liveModeAvailable: { type: boolean }
+        requiredServerScopes:
+          type: array
+          items: { type: string }
+        optionalServerScopes:
+          type: array
+          items: { type: string }
     AgentActivity:
       type: object
       required: [id, action, actorRole, createdAt, summary]

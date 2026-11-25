@@ -80,8 +80,18 @@ create table public.homi_agent_crossmint_checkouts (
       'succeeded','blocked','failed','cancelled'
     )),
   provider_revision integer check (provider_revision is null or provider_revision >= 0),
+  input_request_id text check (input_request_id is null or length(input_request_id) between 1 and 256),
+  input_message_id uuid,
+  input_hash text check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$'),
+  input_state text check (input_state is null or input_state in ('pending','accepted')),
+  input_attempted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  check (
+    (input_request_id is null and input_message_id is null and input_hash is null and input_state is null and input_attempted_at is null)
+    or
+    (input_request_id is not null and input_message_id is not null and input_hash is not null and input_state is not null and input_attempted_at is not null)
+  ),
   unique (household_id, proposal_id),
   foreign key (household_id, proposal_id)
     references public.homi_agent_proposals(household_id, id) on delete cascade
@@ -454,6 +464,9 @@ declare
   v_checkout public.homi_agent_crossmint_checkouts;
   v_proposal public.homi_agent_proposals;
   v_authorization public.homi_agent_authorizations;
+  v_total_cents integer;
+  v_retailer text;
+  v_start_url text;
   v_current_hash text;
   v_approval_current boolean:=false;
 begin
