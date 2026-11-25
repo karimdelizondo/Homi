@@ -34,17 +34,17 @@ function reservation() {
     provider_revision: null,
     created_at: "2026-11-24T18:00:00.000Z",
     updated_at: "2026-11-24T18:00:00.000Z",
-    total_cents: 1250,
+    total_cents: 1000,
     retailer: "Walmart Canada",
     start_url: "https://www.walmart.ca/en/search?q=dish%20soap",
-    authorization_expires_at: "2026-11-25T18:00:00.000Z",
+    authorization_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     lines: [{
       name: "Dish soap",
       brand: "Sample",
       size: "650 mL",
       quantity: 1,
       unit_price_cents: 1000,
-      total_cents: 1250,
+      total_cents: 1000,
       retailer: "Walmart Canada",
       product_url: "https://www.walmart.ca/en/search?q=dish%20soap",
     }],
@@ -71,6 +71,8 @@ async function withApi(
     isEnabled?: boolean;
     isAdmin?: boolean;
     authenticated?: boolean;
+    cartOnlyVerified?: boolean;
+    pricesVerified?: boolean;
     fetcher: typeof fetch;
   },
   run: (baseUrl: string) => Promise<void>,
@@ -101,6 +103,8 @@ async function withApi(
         throw new Error("No run access verifier configured.");
       },
     }),
+    isCartOnlyExecutionVerified: () => options.cartOnlyVerified ?? false,
+    isProposalPriceCurrencyVerified: () => options.pricesVerified ?? false,
   });
   const app = express();
   app.use(express.json());
@@ -127,6 +131,386 @@ function proposalPath() {
   return `/households/${householdId}/purchasing-agent/proposals/${proposalId}/crossmint-checkout`;
 }
 
+function readinessPath() {
+  return `/households/${householdId}/purchasing-agent/crossmint-readiness`;
+}
+
+function messagePath() {
+  return `${proposalPath()}/messages`;
+}
+
+const safeChoiceSnapshot = {
+  runId,
+  status: "awaiting_input",
+  requiredAction: {
+    requestId: "request_size",
+    request: {
+      question: "Choose a package size.",
+      interaction: {
+        kind: "form",
+        fields: [{
+          key: "size",
+          label: "Package size",
+          required: true,
+          handling: "standard",
+          input: { kind: "choice" },
+          selection: {
+            kind: "one",
+            options: [
+              { label: "Small", value: "small" },
+              { label: "Large", value: "large" },
+            ],
+          },
+        }],
+      },
+    },
+  },
+};
+
+test("readiness reports configuration and migration status without contacting Crossmint", async () => {
+  let providerCalls = 0;
+  await withApi({
+    isEnabled: true,
+    rpc: async (name) => {
+      assert.equal(name, "homi_agent_crossmint_readiness");
+      return { data: null, error: { code: "PGRST202", message: "function missing" } };
+    },
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({});
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${readinessPath()}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.apiKeyAvailable, true);
+    assert.equal(body.enabled, true);
+    assert.equal(body.migration019Available, false);
+    assert.equal(body.cartOnlyGateOpen, false);
+    assert.equal(body.proposalPriceCurrencyVerified, false);
+    assert.equal(body.liveModeAvailable, false);
+    assert.ok(body.requiredServerScopes.includes("agent-checkouts.update"));
+  });
+  assert.equal(providerCalls, 0);
+});
+
+test("safe retailer response is admin-, proposal-, household-, and option-verified", async () => {
+  const rpcCalls: string[] = [];
+  const providerCalls: Array<{ url: string; method: string; body?: unknown }> = [];
+  await withApi({
+    cartOnlyVerified: true,
+    rpc: async (name) => {
+      rpcCalls.push(name);
+      if (name === "homi_agent_crossmint_get") {
+        return {
+          data: {
+            found: true,
+            checkout: {
+              ...storedRecord({ run_id: runId, proposal_matches: true }),
+              total_cents: 1250,
+              start_url: "https://www.walmart.ca/en/item",
+            },
+          },
+          error: null,
+        };
+      }
+      if (name === "homi_agent_crossmint_reserve_input") {
+        return { data: { allowed: true, retry: false }, error: null };
+      }
+      if (name === "homi_agent_crossmint_finish_input") {
+        return { data: { accepted: true }, error: null };
+      }
+      throw new Error(`Unexpected RPC: ${name}`);
+    },
+    fetcher: async (url, init) => {
+      providerCalls.push({
+        url: String(url),
+        method: String(init?.method),
+        ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+      });
+      return String(url).endsWith("/messages")
+        ? jsonResponse({ id: "ack" }, 200)
+        : jsonResponse(safeChoiceSnapshot);
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.safeQuestion, null);
+    assert.match(body.actionBlockedReason, /waiting for the retailer/);
+  });
+  assert.deepEqual(rpcCalls, [
+    "homi_agent_crossmint_get",
+    "homi_agent_crossmint_reserve_input",
+    "homi_agent_crossmint_finish_input",
+  ]);
+  assert.equal(providerCalls.length, 2);
+  assert.equal(providerCalls[0]?.method, "GET");
+  assert.equal(providerCalls[1]?.method, "POST");
+  assert.equal((providerCalls[1]?.body as any)?.parts?.[0]?.response?.answers?.size, "large");
+});
+
+test("payment prompts and stale proposals are never answered", async () => {
+  let providerCalls = 0;
+  let reserveCalls = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    rpc: async (name) => {
+      if (name === "homi_agent_crossmint_get") {
+        return {
+          data: {
+            found: true,
+            checkout: {
+              ...storedRecord({ run_id: runId, proposal_matches: true }),
+              total_cents: 1250,
+              start_url: "https://www.walmart.ca/en/item",
+            },
+          },
+          error: null,
+        };
+      }
+      reserveCalls += 1;
+      return { data: { allowed: true }, error: null };
+    },
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({
+        runId,
+        status: "awaiting_input",
+        requiredAction: {
+          requestId: "request_payment",
+          request: {
+            interaction: {
+              kind: "payment",
+              amount: { kind: "exact", value: "12.50", currency: "CAD" },
+              merchant: { url: "https://www.walmart.ca/checkout", countryCode: "CA" },
+            },
+          },
+        },
+      });
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_payment",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "payment",
+        answer: "approve",
+      }),
+    });
+    assert.equal(response.status, 409);
+  });
+  assert.equal(providerCalls, 1, "only a mocked status read is allowed");
+  assert.equal(reserveCalls, 0);
+});
+
+test("closed cart-only gate blocks answer flow before database or provider access", async () => {
+  let rpcCalls = 0;
+  let providerCalls = 0;
+  await withApi({
+    rpc: async () => {
+      rpcCalls += 1;
+      return { data: null, error: null };
+    },
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({});
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 503);
+  });
+  assert.equal(rpcCalls, 0);
+  assert.equal(providerCalls, 0);
+});
+
+test("non-admin, cross-household, and stale-approval answer requests are denied before sending", async () => {
+  let rpcCalls = 0;
+  let providerCalls = 0;
+  const common = {
+    cartOnlyVerified: true,
+    rpc: async () => {
+      rpcCalls += 1;
+      return {
+        data: { found: true, checkout: storedRecord({ run_id: runId, proposal_matches: false }) },
+        error: null,
+      };
+    },
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse(safeChoiceSnapshot);
+    },
+  };
+  await withApi({ ...common, isAdmin: false }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 403);
+  });
+  assert.equal(rpcCalls, 0);
+
+  await withApi(common, async (baseUrl) => {
+    const otherHouseholdPath = messagePath().replace(householdId, "00000000-0000-4000-8000-000000000099");
+    const response = await fetch(`${baseUrl}${otherHouseholdPath}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 403);
+  });
+  assert.equal(rpcCalls, 0, "cross-household access is rejected before the guarded RPC");
+
+  await withApi(common, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 409);
+  });
+  assert.equal(providerCalls, 0, "stale approval is rejected before provider polling or submission");
+});
+
+test("duplicate in-flight safe answers do not reach Crossmint twice", async () => {
+  let postCalls = 0;
+  let providerReads = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    rpc: async (name) => {
+      if (name === "homi_agent_crossmint_get") {
+        return {
+          data: {
+            found: true,
+            checkout: {
+              ...storedRecord({ run_id: runId, proposal_matches: true }),
+              total_cents: 1250,
+              start_url: "https://www.walmart.ca/en/item",
+            },
+          },
+          error: null,
+        };
+      }
+      return { data: { allowed: false, inProgress: true }, error: null };
+    },
+    fetcher: async (_url, init) => {
+      if (init?.method === "POST") postCalls += 1;
+      else providerReads += 1;
+      return jsonResponse(safeChoiceSnapshot);
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: "request_size",
+        messageId: "00000000-0000-4000-8000-000000000006",
+        answerField: "size",
+        answer: "large",
+      }),
+    });
+    assert.equal(response.status, 409);
+  });
+  assert.equal(providerReads, 1);
+  assert.equal(postCalls, 0);
+});
+
+test("uncertain answer retry reuses the identical Crossmint message ID and answer", async () => {
+  let postAttempts = 0;
+  const messageIds: string[] = [];
+  const rpcCalls: string[] = [];
+  const rpc: RpcHandler = async (name) => {
+    rpcCalls.push(name);
+    if (name === "homi_agent_crossmint_get") {
+      return {
+        data: {
+          found: true,
+          checkout: {
+            ...storedRecord({ run_id: runId, proposal_matches: true }),
+            total_cents: 1000,
+            start_url: "https://www.walmart.ca/en/item",
+          },
+        },
+        error: null,
+      };
+    }
+    if (name === "homi_agent_crossmint_reserve_input") {
+      return { data: { allowed: true, retry: rpcCalls.filter((call) => call === name).length > 1 }, error: null };
+    }
+    return { data: { accepted: true }, error: null };
+  };
+  const fetcher: typeof fetch = async (url, init) => {
+    if (init?.method !== "POST") return jsonResponse(safeChoiceSnapshot);
+    const body = JSON.parse(String(init.body));
+    messageIds.push(body.id);
+    postAttempts += 1;
+    if (postAttempts === 1) throw new Error("simulated lost upstream response");
+    return jsonResponse({ id: body.id });
+  };
+  await withApi({ cartOnlyVerified: true, rpc, fetcher }, async (baseUrl) => {
+    const body = {
+      requestId: "request_size",
+      messageId: "00000000-0000-4000-8000-000000000006",
+      answerField: "size",
+      answer: "large",
+    };
+    const first = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(first.status, 502);
+    const retry = await fetch(`${baseUrl}${messagePath()}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(retry.status, 200);
+  });
+  assert.equal(postAttempts, 2);
+  assert.deepEqual(messageIds, [
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000006",
+  ]);
+  assert.equal(rpcCalls.filter((call) => call === "homi_agent_crossmint_finish_input").length, 1);
+});
+
 test("even with the feature flag enabled, creation is blocked before database or provider calls", async () => {
   let rpcCalls = 0;
   let fetchCalls = 0;
@@ -150,6 +534,83 @@ test("even with the feature flag enabled, creation is blocked before database or
   assert.equal(fetchCalls, 0);
 });
 
+test("approved checkout creation validates the exact line total and retailer domain before provider access", async () => {
+  const makeRpc = (row: ReturnType<typeof reservation>): RpcHandler => async (name) => {
+    if (name === "homi_agent_crossmint_reserve") {
+      return { data: { refused: false, checkout: row }, error: null };
+    }
+    if (name === "homi_agent_crossmint_validate_start") {
+      return {
+        data: {
+          authorized: true,
+          admin_user_id: adminId,
+          proposal_hash: proposalHash,
+          expires_at: row.authorization_expires_at,
+        },
+        error: null,
+      };
+    }
+    if (name === "homi_agent_crossmint_attach_run") {
+      return { data: { checkout: { id: checkoutId, run_id: runId } }, error: null };
+    }
+    throw new Error(`Unexpected RPC: ${name}`);
+  };
+
+  let providerCalls = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    pricesVerified: true,
+    rpc: makeRpc(reservation()),
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({ runId, status: "queued", revision: 1 }, 202);
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
+    const responseText = await response.text();
+    assert.equal(response.status, 201, responseText);
+    const body = JSON.parse(responseText);
+    assert.equal(body.status, "queued");
+  });
+  assert.equal(providerCalls, 1, "provider access is mocked");
+
+  const mismatchedMerchant = reservation();
+  mismatchedMerchant.lines[0]!.product_url = "https://example.com/item";
+  providerCalls = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    pricesVerified: true,
+    rpc: makeRpc(mismatchedMerchant),
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({ runId, status: "queued" }, 202);
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match the selected merchant/i);
+  });
+  assert.equal(providerCalls, 0);
+
+  const inconsistentTotal = reservation();
+  inconsistentTotal.total_cents = 1250;
+  providerCalls = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    pricesVerified: true,
+    rpc: makeRpc(inconsistentTotal),
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse({ runId, status: "queued" }, 202);
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match its exact line items/i);
+  });
+  assert.equal(providerCalls, 0);
+});
+
 test("disabled route performs no database reservation or provider request", async () => {
   let rpcCalls = 0;
   let fetchCalls = 0;
@@ -167,6 +628,29 @@ test("disabled route performs no database reservation or provider request", asyn
     const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
     assert.equal(response.status, 503);
     assert.match((await response.json()).error, /Crossmint checkout is disabled/i);
+  });
+  assert.equal(rpcCalls, 0);
+  assert.equal(fetchCalls, 0);
+});
+
+test("verified cart-only gate alone cannot start checkout without verified price and currency provenance", async () => {
+  let rpcCalls = 0;
+  let fetchCalls = 0;
+  await withApi({
+    cartOnlyVerified: true,
+    pricesVerified: false,
+    rpc: async () => {
+      rpcCalls += 1;
+      return { data: null, error: null };
+    },
+    fetcher: async () => {
+      fetchCalls += 1;
+      return jsonResponse({});
+    },
+  }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}${proposalPath()}`, { method: "POST" });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /price and currency provenance/i);
   });
   assert.equal(rpcCalls, 0);
   assert.equal(fetchCalls, 0);

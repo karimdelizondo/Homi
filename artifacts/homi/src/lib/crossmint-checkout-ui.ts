@@ -66,7 +66,7 @@ export function canCancelCrossmintCheckout(input: {
 
 export function crossmintActionErrorMessage(
   error: unknown,
-  action: 'start' | 'cancel',
+  action: 'start' | 'cancel' | 'respond',
 ): string {
   const apiError = error as ApiErrorLike | undefined;
   const code = apiError?.data?.code;
@@ -76,6 +76,9 @@ export function crossmintActionErrorMessage(
   }
   if (code === 'CROSSMINT_CART_ONLY_UNSAFE') {
     return 'Homi blocks new Crossmint runs because it cannot guarantee cart-only behavior. No session was started.';
+  }
+  if (code === 'CROSSMINT_PRICE_CURRENCY_UNVERIFIED') {
+    return 'Homi blocks checkout because the proposal price and currency are not verified against the retailer. No session was started.';
   }
   if (code === 'CROSSMINT_SETUP_REQUIRED') {
     return 'Checkout storage is unavailable. Migration 019 needs review and approval; no new session was started.';
@@ -89,6 +92,21 @@ export function crossmintActionErrorMessage(
   if (code === 'CROSSMINT_INVALID_INPUT') {
     return 'The saved proposal details are not valid for checkout. Review the proposal before trying again.';
   }
+  if (code === 'CROSSMINT_INPUT_UNSAFE' || code === 'CROSSMINT_PAYMENT_BLOCKED') {
+    return 'Homi refused this retailer request because it may involve private information or payment. No answer was sent.';
+  }
+  if (code === 'CROSSMINT_INPUT_IN_PROGRESS') {
+    return 'This answer is already being sent. Refresh status before retrying.';
+  }
+  if (code === 'CROSSMINT_INPUT_UNCERTAIN') {
+    return 'Crossmint may have accepted the answer, but Homi could not confirm it. Reuse the same answer ID; do not submit a different answer.';
+  }
+  if (code === 'CROSSMINT_REQUEST_STALE') {
+    return 'That retailer request is no longer current. Refresh status before continuing.';
+  }
+  if (action === 'respond') {
+    return 'Homi could not confirm this safe choice. Reuse the same selection and refresh status before retrying.';
+  }
   if (code === 'CROSSMINT_ATTACH_REQUIRED') {
     return 'Crossmint may have started a run, but Homi could not save its run ID. Do not retry; refresh status and ask an admin to review.';
   }
@@ -101,7 +119,7 @@ export function crossmintActionErrorMessage(
 const safetyOutcomeMessages: Record<AgentCrossmintCheckoutSafetyOutcome, string> = {
   reservation_unconfirmed: 'A Crossmint reservation exists without a confirmed run ID. Do not retry; ask an administrator to review it.',
   in_progress: 'Crossmint is still working. A cart has not been confirmed and no Homi records have changed.',
-  input_required: 'Crossmint requested input. Homi does not answer retailer or payment requests; stop here.',
+  input_required: 'Crossmint requested input. Homi only permits verified non-sensitive multiple-choice answers; payment and protected requests are blocked.',
   payment_blocked: 'A CAD payment request was detected, but Homi will not submit or authorize it.',
   currency_unverified: 'The payment currency could not be verified. Homi will not continue.',
   currency_mismatch: 'The payment request is not in CAD. Homi blocks it; the CAD estimate cannot limit another currency.',

@@ -5,6 +5,7 @@ import {
   CrossmintAgentCheckoutsAdapter,
   classifyCrossmintSafetyOutcome,
   getCrossmintConfigurationStatus,
+  summarizeCrossmintAction,
   type CrossmintCreateCheckoutInput,
   type CrossmintRunAccessContext,
 } from "../src/lib/crossmint-agent-checkouts";
@@ -190,6 +191,130 @@ test("documented provider outcomes distinguish purchase, pending input, currency
   }), "currency_unverified");
 });
 
+test("only safe standard choices are exposed; payment, protected, and ambiguous requests fail closed", () => {
+  const safeSnapshot = {
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      requestId: "request_size",
+      request: {
+        question: "Choose a package size.",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        interaction: {
+          kind: "form",
+          fields: [{
+            key: "size",
+            label: "Package size",
+            required: true,
+            handling: "standard",
+            input: { kind: "choice" },
+            selection: {
+              kind: "one",
+              options: [
+                { label: "Small", value: "small" },
+                { label: "Large", value: "large" },
+              ],
+            },
+          }],
+        },
+      },
+    },
+  };
+  const safe = summarizeCrossmintAction(safeSnapshot, {
+    startUrl: "https://www.walmart.ca/item",
+    approvedTotalCents: 5000,
+  });
+  assert.equal(safe.question?.requestId, "request_size");
+  assert.deepEqual(safe.question?.field.options.map((option) => option.value), ["small", "large"]);
+  assert.equal(safe.blockedReason, null);
+
+  const payment = summarizeCrossmintAction({
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      requestId: "request_payment",
+      request: {
+        interaction: {
+          kind: "payment",
+          amount: { kind: "exact", value: "49.99", currency: "CAD" },
+          merchant: { name: "Walmart Canada", url: "https://www.walmart.ca/checkout", countryCode: "CA" },
+        },
+      },
+    },
+  }, { startUrl: "https://www.walmart.ca/item", approvedTotalCents: 5000 });
+  assert.equal(payment.payment?.safeToDisplay, true);
+  assert.match(payment.blockedReason ?? "", /Payment authorization is not available/);
+  assert.equal(payment.question, null);
+
+  const overBudget = summarizeCrossmintAction({
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      requestId: "request_payment",
+      request: {
+        interaction: {
+          kind: "payment",
+          amount: { kind: "exact", value: "50.01", currency: "CAD" },
+          merchant: { url: "https://www.walmart.ca/checkout", countryCode: "CA" },
+        },
+      },
+    },
+  }, { startUrl: "https://www.walmart.ca/item", approvedTotalCents: 5000 });
+  assert.equal(overBudget.payment?.safeToDisplay, false);
+  assert.match(overBudget.payment?.blockedReason ?? "", /exceeds the approved/);
+
+  const differentCurrency = summarizeCrossmintAction({
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      requestId: "request_payment",
+      request: {
+        interaction: {
+          kind: "payment",
+          amount: { kind: "exact", value: "49.99", currency: "USD" },
+          merchant: { url: "https://www.walmart.ca/checkout", countryCode: "CA" },
+        },
+      },
+    },
+  }, { startUrl: "https://www.walmart.ca/item", approvedTotalCents: 5000 });
+  assert.equal(differentCurrency.payment?.safeToDisplay, false);
+  assert.match(differentCurrency.payment?.blockedReason ?? "", /not CAD/);
+
+  const protectedRequest = summarizeCrossmintAction({
+    runId,
+    status: "awaiting_input",
+    requiredAction: {
+      requestId: "request_password",
+      request: {
+        question: "Enter your password.",
+        interaction: {
+          kind: "form",
+          fields: [{
+            key: "password",
+            label: "Password",
+            handling: "protected",
+            input: { kind: "text" },
+          }],
+        },
+      },
+    },
+  }, { startUrl: "https://www.walmart.ca/item", approvedTotalCents: 5000 });
+  assert.equal(protectedRequest.question, null);
+  assert.match(protectedRequest.blockedReason ?? "", /ambiguous|private/i);
+
+  const possiblyPrivateChoice = structuredClone(safeSnapshot);
+  possiblyPrivateChoice.requiredAction.request.interaction.fields[0]!.selection.options[0] = {
+    label: "Postal destination",
+    value: "T2P 1A1",
+  };
+  const privateChoice = summarizeCrossmintAction(possiblyPrivateChoice, {
+    startUrl: "https://www.walmart.ca/item",
+    approvedTotalCents: 5000,
+  });
+  assert.equal(privateChoice.question, null);
+  assert.match(privateChoice.blockedReason ?? "", /choices could not be safely verified/i);
+});
+
 test("creation fails closed when approval is absent, expired, or for a different proposal", async () => {
   let fetchCalls = 0;
   const makeAdapter = (approval: ReturnType<typeof approved>) => adapterWith(async () => {
@@ -297,6 +422,76 @@ test("cancellation checks household access and uses the documented POST cancel e
   assert.equal(
     capturedUrl,
     `https://www.crossmint.com/api/unstable/agent-checkouts/${encodeURIComponent(runId)}/cancel`,
+  );
+});
+
+test("safe response uses one stable message ID and never exposes protected input support", async () => {
+  let capturedUrl = "";
+  let capturedBody: Record<string, unknown> | undefined;
+  const adapter = adapterWith(async (input, init) => {
+    capturedUrl = String(input);
+    capturedBody = JSON.parse(String(init?.body));
+    return jsonResponse({ id: "message_ack" });
+  }, {
+    verifyRunAccess: async (operation) => assert.equal(operation, "respond"),
+  });
+  await adapter.respondToSafeQuestion(runContext, {
+    requestId: "request_size",
+    messageId: "00000000-0000-4000-8000-000000000006",
+    fieldKey: "size",
+    answer: "large",
+  });
+  assert.equal(capturedUrl, `https://www.crossmint.com/api/unstable/agent-checkouts/${encodeURIComponent(runId)}/messages`);
+  assert.deepEqual(capturedBody, {
+    id: "00000000-0000-4000-8000-000000000006",
+    parts: [{
+      type: "input_response",
+      requestId: "request_size",
+      action: "submit",
+      response: { kind: "form", answers: { size: "large" } },
+    }],
+  });
+});
+
+test("safe response rejects payment-like, private, and unsupported fields before network access", async () => {
+  let fetchCalls = 0;
+  const adapter = adapterWith(async () => {
+    fetchCalls += 1;
+    return jsonResponse({});
+  });
+  await assert.rejects(() => adapter.respondToSafeQuestion(runContext, {
+    requestId: "request_size",
+    messageId: "00000000-0000-4000-8000-000000000006",
+    fieldKey: "password",
+    answer: "secret",
+  }), { code: "CROSSMINT_INVALID_INPUT" });
+  await assert.rejects(() => adapter.respondToSafeQuestion(runContext, {
+    requestId: "request_size",
+    messageId: "00000000-0000-4000-8000-000000000006",
+    fieldKey: "size",
+    answer: "buyer@example.com",
+  }), { code: "CROSSMINT_INVALID_INPUT" });
+  assert.equal(fetchCalls, 0);
+});
+
+test("safe answer timeout is surfaced as uncertain without revealing provider or answer data", async () => {
+  const adapter = adapterWith(async () => {
+    throw new Error("private-provider-error");
+  });
+  await assert.rejects(
+    () => adapter.respondToSafeQuestion(runContext, {
+      requestId: "request_size",
+      messageId: "00000000-0000-4000-8000-000000000006",
+      fieldKey: "size",
+      answer: "large",
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof CrossmintAgentCheckoutError);
+      assert.equal(error.code, "CROSSMINT_UPSTREAM_ERROR");
+      assert.equal(error.message.includes("private-provider-error"), false);
+      assert.equal(error.message.includes("large"), false);
+      return true;
+    },
   );
 });
 

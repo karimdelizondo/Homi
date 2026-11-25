@@ -81,6 +81,46 @@ test("run lookup is household scoped and attach is creator/admin-only and one-ti
   assert.match(migration, /grant execute on function public\.homi_agent_crossmint_attach_run\(uuid,uuid,text,text,integer\)\s+to authenticated/i);
 });
 
+test("safe input retries bind one request to one message ID and answer hash", () => {
+  const reserve = functionBody(
+    "homi_agent_crossmint_reserve_input",
+    "p_household_id uuid,\\s*p_proposal_id uuid,\\s*p_request_id text,\\s*p_message_id uuid,\\s*p_answer_hash text",
+  );
+  const finish = functionBody(
+    "homi_agent_crossmint_finish_input",
+    "p_household_id uuid,\\s*p_proposal_id uuid,\\s*p_request_id text,\\s*p_message_id uuid,\\s*p_answer_hash text",
+  );
+  assert.ok(reserve);
+  assert.ok(finish);
+  assert.match(migration, /input_hash text[\s\S]*?input_state text/i);
+  assert.match(reserve, /homi_private\.require_member\(p_household_id,true\)/i);
+  assert.match(reserve, /v_proposal\.status<>'authorized'/i);
+  assert.match(reserve, /v_authorization\.expires_at<=clock_timestamp\(\)/i);
+  assert.match(reserve, /v_authorization\.admin_user_id is distinct from v_checkout\.approved_by/i);
+  assert.match(reserve, /user_id=auth\.uid\(\) and role='admin'/i);
+  assert.match(reserve, /input_message_id is distinct from p_message_id/i);
+  assert.match(reserve, /input_hash is distinct from p_answer_hash/i);
+  assert.match(reserve, /interval '60 seconds'/i);
+  assert.match(finish, /input_state='accepted'/i);
+  assert.match(migration, /grant execute on function public\.homi_agent_crossmint_reserve_input\(uuid,uuid,text,uuid,text\)\s+to authenticated/i);
+  assert.match(migration, /grant execute on function public\.homi_agent_crossmint_finish_input\(uuid,uuid,text,uuid,text\)\s+to authenticated/i);
+  assert.doesNotMatch(migration, /input_answer\s+text/i);
+});
+
+test("readiness probe verifies the full migration contract without provider access", () => {
+  const readiness = functionBody("homi_agent_crossmint_readiness", "p_household_id uuid");
+  assert.ok(readiness);
+  assert.match(readiness, /homi_private\.require_member\(p_household_id,false\)/i);
+  assert.match(readiness, /homi_agent_crossmint_checkouts/);
+  assert.match(readiness, /relrowsecurity/i);
+  assert.match(readiness, /homi_agent_crossmint_reserve_input\(uuid,uuid,text,uuid,text\)/i);
+  assert.match(readiness, /homi_agent_crossmint_finish_input\(uuid,uuid,text,uuid,text\)/i);
+  assert.match(readiness, /has_function_privilege\('authenticated'/i);
+  assert.match(readiness, /has_function_privilege\('anon'/i);
+  assert.match(readiness, /prosecdef/i);
+  assert.match(migration, /grant execute on function public\.homi_agent_crossmint_readiness\(uuid\)\s+to authenticated/i);
+});
+
 test("household deletion allowlist includes and deletes only the new checkout child rows", () => {
   const deletionBody = migration.match(
     /create or replace function public\.homi_delete_household[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
@@ -108,4 +148,9 @@ test("routes are authenticated, admin-gated for create/cancel, and do not use si
   assert.match(spec, /operationId: createAgentCrossmintCheckout/);
   assert.match(spec, /operationId: getAgentCrossmintCheckout/);
   assert.match(spec, /operationId: cancelAgentCrossmintCheckout/);
+  assert.match(spec, /operationId: respondToAgentCrossmintQuestion/);
+  assert.match(spec, /operationId: getAgentCrossmintReadiness/);
+  assert.match(route, /homi_agent_crossmint_reserve_input/);
+  assert.match(route, /homi_agent_crossmint_finish_input/);
+  assert.match(route, /isCartOnlyExecutionVerified/);
 });

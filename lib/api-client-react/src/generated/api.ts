@@ -26,6 +26,8 @@ import type {
 
 import type {
   AgentCrossmintCheckout,
+  AgentCrossmintQuestionResponseInput,
+  AgentCrossmintReadiness,
   AgentDecisionInput,
   AgentLimits,
   AgentLimitsInput,
@@ -2536,6 +2538,186 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCancelAgentCrossmintCheckoutMutationOptions(options), queryClient);
     }
+
+export const getRespondToAgentCrossmintQuestionUrl = (householdId: string,
+    proposalId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/proposals/${proposalId}/crossmint-checkout/messages`
+}
+
+export const respondToAgentCrossmintQuestion = async (householdId: string,
+    proposalId: string,
+    agentCrossmintQuestionResponseInput: AgentCrossmintQuestionResponseInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentCrossmintCheckout> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentCrossmintCheckout>(getRespondToAgentCrossmintQuestionUrl(householdId,proposalId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentCrossmintQuestionResponseInput)
+  }
+);}
+
+
+
+
+
+export const getRespondToAgentCrossmintQuestionMutationKey = () => ['respondToAgentCrossmintQuestion'] as const;
+
+export const getRespondToAgentCrossmintQuestionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>, TError,RespondToAgentCrossmintQuestionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>, TError,RespondToAgentCrossmintQuestionMutationVariables, TContext> => {
+
+const mutationKey = getRespondToAgentCrossmintQuestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>, RespondToAgentCrossmintQuestionMutationVariables> = (props) => {
+          const {householdId,proposalId,data} = props ?? {};
+
+          return  respondToAgentCrossmintQuestion(householdId,proposalId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RespondToAgentCrossmintQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>>
+    export type RespondToAgentCrossmintQuestionMutationBody = BodyType<AgentCrossmintQuestionResponseInput>
+    export type RespondToAgentCrossmintQuestionMutationError = ErrorType<void>
+    export type RespondToAgentCrossmintQuestionMutationVariables = {householdId: string;proposalId: string;data: BodyType<AgentCrossmintQuestionResponseInput>}
+
+    export const useRespondToAgentCrossmintQuestion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>, TError,RespondToAgentCrossmintQuestionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof respondToAgentCrossmintQuestion>>,
+        TError,
+        RespondToAgentCrossmintQuestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRespondToAgentCrossmintQuestionMutationOptions(options), queryClient);
+    }
+
+export const getGetAgentCrossmintReadinessUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/purchasing-agent/crossmint-readiness`
+}
+
+export const getAgentCrossmintReadiness = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentCrossmintReadiness> => {
+
+  return customFetch<AgentCrossmintReadiness>(getGetAgentCrossmintReadinessUrl(householdId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentCrossmintReadinessQueryKey = (householdId: string,) => {
+    return [
+    `/api/households/${householdId}/purchasing-agent/crossmint-readiness`
+    ] as const;
+    }
+
+
+export const getGetAgentCrossmintReadinessQueryOptions = <TData = Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError = ErrorType<void>>(householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentCrossmintReadinessQueryKey(householdId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>> = ({ signal }) => getAgentCrossmintReadiness(householdId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: householdId !== null && householdId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAgentCrossmintReadinessQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>>
+export type GetAgentCrossmintReadinessQueryError = ErrorType<void>
+
+
+export function useGetAgentCrossmintReadiness<TData = Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError = ErrorType<void>>(
+ householdId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgentCrossmintReadiness>>,
+          TError,
+          Awaited<ReturnType<typeof getAgentCrossmintReadiness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAgentCrossmintReadiness<TData = Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgentCrossmintReadiness>>,
+          TError,
+          Awaited<ReturnType<typeof getAgentCrossmintReadiness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAgentCrossmintReadiness<TData = Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAgentCrossmintReadiness<TData = Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError = ErrorType<void>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgentCrossmintReadiness>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAgentCrossmintReadinessQueryOptions(householdId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getCreatePurchaseProposalUrl = (householdId: string,) => {
 

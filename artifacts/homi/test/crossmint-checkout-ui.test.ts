@@ -79,6 +79,10 @@ test('Purchases and Smart Shopping Assistant share the same checkout panel', () 
   assert.match(panel, /Separate from Stripe Test Mode/);
   assert.match(panel, /New Crossmint runs are blocked/);
   assert.match(panel, /Crossmint defines “succeeded” as a confirmed retailer purchase/);
+  assert.match(panel, /Local mock checkout demo/);
+  assert.match(panel, /does not contact Crossmint/);
+  assert.match(panel, /server scopes to verify before a later pilot/i);
+  assert.match(panel, /Automatic status checks paused after 30 seconds/);
   assert.doesNotMatch(panel, /Start retailer checkout session/);
   assert.doesNotMatch(panel, /useCreateAgentCrossmintCheckout/);
 });

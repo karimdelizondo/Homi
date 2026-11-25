@@ -922,6 +922,93 @@ export const AgentCrossmintCheckoutSafetyOutcome = {
   cancelled: 'cancelled',
 } as const;
 
+export type AgentCrossmintSafeQuestionKind = typeof AgentCrossmintSafeQuestionKind[keyof typeof AgentCrossmintSafeQuestionKind];
+
+
+export const AgentCrossmintSafeQuestionKind = {
+  choice: 'choice',
+} as const;
+
+export type AgentCrossmintSafeQuestionFieldOptionsItem = {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  label: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  value: string;
+  disabled?: boolean;
+};
+
+export type AgentCrossmintSafeQuestionField = {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  key: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  label: string;
+  required: boolean;
+  /** @maxItems 20 */
+  options: AgentCrossmintSafeQuestionFieldOptionsItem[];
+};
+
+export interface AgentCrossmintSafeQuestion {
+  kind: AgentCrossmintSafeQuestionKind;
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  requestId: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  question: string;
+  /** @nullable */
+  expiresAt: string | null;
+  field: AgentCrossmintSafeQuestionField;
+}
+
+export type AgentCrossmintPaymentSummaryKind = typeof AgentCrossmintPaymentSummaryKind[keyof typeof AgentCrossmintPaymentSummaryKind];
+
+
+export const AgentCrossmintPaymentSummaryKind = {
+  payment: 'payment',
+} as const;
+
+export type AgentCrossmintPaymentSummaryAmountKind = typeof AgentCrossmintPaymentSummaryAmountKind[keyof typeof AgentCrossmintPaymentSummaryAmountKind];
+
+
+export const AgentCrossmintPaymentSummaryAmountKind = {
+  exact: 'exact',
+  maximum: 'maximum',
+  unknown: 'unknown',
+} as const;
+
+export interface AgentCrossmintPaymentSummary {
+  kind: AgentCrossmintPaymentSummaryKind;
+  requestId: string;
+  amountKind: AgentCrossmintPaymentSummaryAmountKind;
+  /** @nullable */
+  amount: string | null;
+  /** @nullable */
+  currency: string | null;
+  /** @nullable */
+  merchantName: string | null;
+  /** @nullable */
+  merchantHost: string | null;
+  safeToDisplay: boolean;
+  /** @nullable */
+  blockedReason: string | null;
+}
+
 export interface AgentCrossmintCheckout {
   checkoutId: string;
   proposalId: string;
@@ -935,6 +1022,40 @@ export interface AgentCrossmintCheckout {
      */
   providerRevision: number | null;
   safetyOutcome: AgentCrossmintCheckoutSafetyOutcome;
+  safeQuestion?: AgentCrossmintSafeQuestion | null;
+  paymentRequest?: AgentCrossmintPaymentSummary | null;
+  /** @nullable */
+  actionBlockedReason?: string | null;
+}
+
+export interface AgentCrossmintQuestionResponseInput {
+  /**
+     * @minLength 1
+     * @maxLength 256
+     */
+  requestId: string;
+  messageId: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  answerField: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  answer: string;
+}
+
+export interface AgentCrossmintReadiness {
+  apiKeyAvailable: boolean;
+  enabled: boolean;
+  migration019Available: boolean;
+  cartOnlyGateOpen: boolean;
+  proposalPriceCurrencyVerified: boolean;
+  liveModeAvailable: boolean;
+  requiredServerScopes: string[];
+  optionalServerScopes: string[];
 }
 
 export type AgentActivityActorRole = typeof AgentActivityActorRole[keyof typeof AgentActivityActorRole];

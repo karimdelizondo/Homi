@@ -110,6 +110,8 @@ function record(value: unknown): Record<string, unknown> | null {
 
 const privateFieldPattern =
   /\b(password|passcode|one[- ]time|verification|email|phone|address|postal|zip|card|payment|security code|cvc|cvv|credential|account|login|birth|government|identity|tax id|authorization)\b/i;
+const privateValuePattern =
+  /(?:\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b[A-Z]\d[A-Z][ -]?\d[A-Z]\d\b|\b\d{3}[-. )]*(?:\d{3})[-. ]*\d{4}\b|\b\d{13,19}\b|\b\d+\s+\S+\s+(?:street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd)\b)/i;
 const safeChoiceKeys = new Set([
   "size",
   "color",
@@ -123,6 +125,10 @@ function nonEmptyString(value: unknown, maxLength: number): string | null {
   return typeof value === "string" && value.trim().length > 0 && value.length <= maxLength
     ? value.trim()
     : null;
+}
+
+function isSensitiveText(value: string): boolean {
+  return privateFieldPattern.test(value) || privateValuePattern.test(value);
 }
 
 function parseExactCents(value: string | null): number | null {
@@ -157,7 +163,9 @@ export function summarizeCrossmintAction(
       : "unknown";
     const amountText = nonEmptyString(amount?.value, 32);
     const currencyValue = nonEmptyString(amount?.currency, 3)?.toUpperCase() ?? null;
-    const merchantName = nonEmptyString(merchant?.name, 160);
+    const rawMerchantName = nonEmptyString(merchant?.name, 160);
+    const merchantName = rawMerchantName && !isSensitiveText(rawMerchantName) ? rawMerchantName : null;
+    const merchantCountryCode = nonEmptyString(merchant?.countryCode, 2)?.toUpperCase() ?? null;
     let merchantHost: string | null = null;
     let merchantMatches = false;
     try {
@@ -180,6 +188,8 @@ export function summarizeCrossmintAction(
       blockedReason = "The payment currency could not be verified.";
     } else if (currencyValue !== "CAD") {
       blockedReason = "The payment currency is not CAD; Homi cannot validate this charge.";
+    } else if (merchantCountryCode !== "CA") {
+      blockedReason = "The payment merchant location is not verified as Canada.";
     } else if (amountKind !== "exact" || cents === null) {
       blockedReason = "The merchant has not supplied a verifiable exact total.";
     } else if (cents > options.approvedTotalCents) {
@@ -197,7 +207,7 @@ export function summarizeCrossmintAction(
         currency: currencyValue,
         merchantName,
         merchantHost,
-        safeToDisplay: Boolean(requestId && currencyValue && cents !== null && merchantMatches),
+        safeToDisplay: blockedReason === null,
         blockedReason,
       },
       blockedReason: blockedReason ?? "Payment authorization is not available in Homi.",
@@ -216,7 +226,7 @@ export function summarizeCrossmintAction(
   if (
     !requestId
     || !rawQuestion
-    || privateFieldPattern.test(rawQuestion)
+    || isSensitiveText(rawQuestion)
     || rawFields.length !== 1
   ) {
     return {
@@ -238,7 +248,7 @@ export function summarizeCrossmintAction(
     || !key
     || !label
     || !safeChoiceKeys.has(safeKey)
-    || privateFieldPattern.test(`${key} ${label}`)
+    || isSensitiveText(`${key} ${label}`)
     || input?.kind !== "choice"
     || selection?.kind !== "one"
     || rawOptions.length < 1
@@ -259,7 +269,7 @@ export function summarizeCrossmintAction(
     if (
       !optionLabel
       || !optionValue
-      || privateFieldPattern.test(`${optionLabel} ${optionValue}`)
+      || isSensitiveText(`${optionLabel} ${optionValue}`)
       || /[@:]|https?:\/\//i.test(optionValue)
     ) {
       return {
@@ -647,7 +657,7 @@ export class CrossmintAgentCheckoutsAdapter {
       || !isUuid(response.messageId)
       || !safeChoiceKeys.has(response.fieldKey.toLowerCase())
       || !nonEmptyString(response.answer, 100)
-      || privateFieldPattern.test(`${response.fieldKey} ${response.answer}`)
+      || isSensitiveText(`${response.fieldKey} ${response.answer}`)
       || /[@:]|https?:\/\//i.test(response.answer)
     ) {
       throw new CrossmintAgentCheckoutError(

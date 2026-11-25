@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
+import { createHash } from "node:crypto";
 import {
   CancelAgentCrossmintCheckoutParams,
   CancelAgentCrossmintCheckoutResponse,
@@ -6,6 +7,11 @@ import {
   CreateAgentCrossmintCheckoutResponse,
   GetAgentCrossmintCheckoutParams,
   GetAgentCrossmintCheckoutResponse,
+  GetAgentCrossmintReadinessParams,
+  GetAgentCrossmintReadinessResponse,
+  RespondToAgentCrossmintQuestionBody,
+  RespondToAgentCrossmintQuestionParams,
+  RespondToAgentCrossmintQuestionResponse,
 } from "@workspace/api-zod";
 import {
   CrossmintAgentCheckoutError,
@@ -16,6 +22,7 @@ import {
   type CrossmintCheckoutContext,
   type CrossmintCheckoutSnapshot,
   type CrossmintCreateCheckoutInput,
+  type CrossmintSafeInputResponse,
 } from "../lib/crossmint-agent-checkouts";
 import {
   authenticate,
@@ -68,18 +75,20 @@ type RouterDependencies = {
   adapterFactory: (
     overrides?: Partial<CrossmintAgentCheckoutDependencies>,
   ) => CrossmintAgentCheckoutsAdapter;
+  isCartOnlyExecutionVerified: () => boolean;
+  isProposalPriceCurrencyVerified: () => boolean;
 };
 
 // Agent Checkouts has no server-enforced cart-only mode: provider `succeeded`
 // means a merchant purchase was confirmed, and payment requests need a separate
 // answer flow. Natural-language task instructions are not a safety boundary.
 // Keep creation hard-blocked until Homi can guarantee non-payment behavior.
-const CART_ONLY_EXECUTION_VERIFIED = false;
-
 const defaultDependencies: RouterDependencies = {
   authenticateRequest: authenticate,
   requireHouseholdMember: requireMember,
   adapterFactory: (overrides = {}) => new CrossmintAgentCheckoutsAdapter(overrides),
+  isCartOnlyExecutionVerified: () => false,
+  isProposalPriceCurrencyVerified: () => false,
 };
 
 function parse<T>(
@@ -156,7 +165,10 @@ function checkoutResponse(
   providerRevision = checkout.provider_revision,
   snapshot?: CrossmintCheckoutSnapshot,
 ) {
-  const actionSummary = snapshot && checkout.start_url && Number.isSafeInteger(checkout.total_cents)
+  const actionSummary = status === "awaiting_input"
+    && snapshot
+    && checkout.start_url
+    && Number.isSafeInteger(checkout.total_cents)
     ? summarizeCrossmintAction(snapshot, {
       startUrl: checkout.start_url,
       approvedTotalCents: checkout.total_cents!,
@@ -185,6 +197,60 @@ function formatCents(cents: number): string {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }
 
+function hostMatches(hostname: string, expectedRoot: string): boolean {
+  const normalized = hostname.toLowerCase().replace(/\.$/, "");
+  return normalized === expectedRoot || normalized.endsWith(`.${expectedRoot}`);
+}
+
+function validateApprovedMerchant(checkout: StoredCheckout): void {
+  if (!checkout.start_url || !checkout.retailer || !checkout.lines?.length) {
+    throw new HttpError(503, "The approved proposal has no verified retailer link.", "CROSSMINT_SETUP_REQUIRED");
+  }
+  const retailer = checkout.retailer.trim().toLowerCase();
+  const allowedRoots: Record<string, string> = {
+    walmart: "walmart.ca",
+    "walmart canada": "walmart.ca",
+    costco: "costco.ca",
+    "costco canada": "costco.ca",
+    "amazon": "amazon.ca",
+    "amazon.ca": "amazon.ca",
+  };
+  const expectedRoot = allowedRoots[retailer];
+  if (!expectedRoot) {
+    throw new HttpError(409, "This retailer has not been verified for Homi checkout.", "CROSSMINT_MERCHANT_UNVERIFIED");
+  }
+  let approvedUrl: URL;
+  try {
+    approvedUrl = new URL(checkout.start_url);
+  } catch {
+    throw new HttpError(409, "The approved retailer link is invalid.", "CROSSMINT_MERCHANT_UNVERIFIED");
+  }
+  if (
+    approvedUrl.protocol !== "https:"
+    || approvedUrl.username
+    || approvedUrl.password
+    || !hostMatches(approvedUrl.hostname, expectedRoot)
+  ) {
+    throw new HttpError(409, "The approved retailer link does not match the selected merchant.", "CROSSMINT_MERCHANT_UNVERIFIED");
+  }
+  for (const line of checkout.lines) {
+    let itemUrl: URL;
+    try {
+      itemUrl = new URL(line.product_url);
+    } catch {
+      throw new HttpError(409, "An approved item link is invalid.", "CROSSMINT_MERCHANT_UNVERIFIED");
+    }
+    if (
+      itemUrl.protocol !== "https:"
+      || itemUrl.username
+      || itemUrl.password
+      || !hostMatches(itemUrl.hostname, expectedRoot)
+    ) {
+      throw new HttpError(409, "An approved item link does not match the selected merchant.", "CROSSMINT_MERCHANT_UNVERIFIED");
+    }
+  }
+}
+
 function validateReservation(value: unknown): StoredCheckout {
   const result = objectRecord(value);
   if (result?.refused === true) {
@@ -207,6 +273,8 @@ function buildTask(checkout: StoredCheckout): string {
   if (!checkout.lines?.length || !checkout.retailer) {
     throw new HttpError(503, "The approved proposal has no checkout-ready items.", "CROSSMINT_SETUP_REQUIRED");
   }
+  validateApprovedMerchant(checkout);
+  let lineTotalCents = 0;
   const itemLines = checkout.lines.map((line) => {
     if (
       !line.name
@@ -216,12 +284,21 @@ function buildTask(checkout: StoredCheckout): string {
       || line.quantity < 1
       || !Number.isSafeInteger(line.unit_price_cents)
       || !Number.isSafeInteger(line.total_cents)
+      || line.unit_price_cents < 0
+      || line.total_cents !== line.unit_price_cents * line.quantity
       || line.retailer !== checkout.retailer
     ) {
       throw new HttpError(503, "Approved item details are invalid for checkout.", "CROSSMINT_SETUP_REQUIRED");
     }
+    lineTotalCents += line.total_cents;
+    if (!Number.isSafeInteger(lineTotalCents)) {
+      throw new HttpError(503, "The approved proposal total is invalid.", "CROSSMINT_SETUP_REQUIRED");
+    }
     return `- ${line.quantity} package(s): ${line.brand} ${line.name}, ${line.size}; approved listed amount CAD $${formatCents(line.total_cents)}.`;
   });
+  if (!Number.isSafeInteger(checkout.total_cents) || checkout.total_cents !== lineTotalCents) {
+    throw new HttpError(409, "The approved proposal total does not match its exact line items.", "CROSSMINT_PROPOSAL_CHANGED");
+  }
   return [
     `Prepare a cart at ${checkout.retailer} using only the exact approved items below.`,
     ...itemLines,
@@ -270,6 +347,41 @@ export function createCrossmintCheckoutRouter(
   const deps = { ...defaultDependencies, ...dependencies };
   const router: IRouter = Router();
 
+  router.get(
+    "/households/:householdId/purchasing-agent/crossmint-readiness",
+    async (req, res): Promise<void> => {
+      const params = parse(GetAgentCrossmintReadinessParams, req.params);
+      const auth = await deps.authenticateRequest(req);
+      await deps.requireHouseholdMember(auth, params.householdId);
+      const adapter = deps.adapterFactory();
+      const { data, error } = await auth.db.rpc("homi_agent_crossmint_readiness", {
+        p_household_id: params.householdId,
+      });
+      const missingMigration = Boolean(error)
+        && ["PGRST202", "PGRST205", "42P01", "42883"].includes(error!.code ?? "");
+      const migration019Available = !missingMigration
+        && objectRecord(data)?.available === true;
+      if (error && !missingMigration) checkDb(error);
+      res.json(GetAgentCrossmintReadinessResponse.parse({
+        apiKeyAvailable: adapter.configurationStatus().apiKeyAvailable,
+        enabled: adapter.configurationStatus().enabled,
+        migration019Available,
+        cartOnlyGateOpen: deps.isCartOnlyExecutionVerified(),
+        proposalPriceCurrencyVerified: deps.isProposalPriceCurrencyVerified(),
+        liveModeAvailable: false,
+        requiredServerScopes: [
+          "agent-checkouts.create",
+          "agent-checkouts.read",
+          "agent-checkouts.update",
+          "agent-checkouts.cancel",
+        ],
+        optionalServerScopes: [
+          "agent-checkouts.browser-profiles.create (only if Homi later supports merchant profiles)",
+        ],
+      }));
+    },
+  );
+
   router.post(
     "/households/:householdId/purchasing-agent/proposals/:proposalId/crossmint-checkout",
     async (req, res): Promise<void> => {
@@ -284,11 +396,18 @@ export function createCrossmintCheckoutRouter(
           "CROSSMINT_DISABLED",
         );
       }
-      if (!CART_ONLY_EXECUTION_VERIFIED) {
+      if (!deps.isCartOnlyExecutionVerified()) {
         throw new HttpError(
           503,
           "Crossmint creation is blocked: Homi cannot guarantee cart-only behavior. Crossmint can complete a retailer purchase, and a CAD limit does not protect a different-currency charge. No session was started.",
           "CROSSMINT_CART_ONLY_UNSAFE",
+        );
+      }
+      if (!deps.isProposalPriceCurrencyVerified()) {
+        throw new HttpError(
+          503,
+          "Crossmint creation is blocked because this proposal has no verified retailer price and currency provenance. No session was started.",
+          "CROSSMINT_PRICE_CURRENCY_UNVERIFIED",
         );
       }
 
@@ -375,7 +494,7 @@ export function createCrossmintCheckoutRouter(
         providerRun = await providerAdapter.createCheckout(createInput);
       } catch (error) {
         if (error instanceof HttpError) throw error;
-        req.log.warn({
+        req.log?.warn({
           errorCode: error instanceof CrossmintAgentCheckoutError ? error.code : "UNKNOWN",
           householdId: params.householdId,
           proposalId: params.proposalId,
@@ -467,6 +586,153 @@ export function createCrossmintCheckoutRouter(
       res.json(GetAgentCrossmintCheckoutResponse.parse(
         checkoutResponse(checkout, snapshot.status, snapshot.revision ?? null, snapshot),
       ));
+    },
+  );
+
+  router.post(
+    "/households/:householdId/purchasing-agent/proposals/:proposalId/crossmint-checkout/messages",
+    async (req, res): Promise<void> => {
+      const params = parse(RespondToAgentCrossmintQuestionParams, req.params);
+      const body = parse(RespondToAgentCrossmintQuestionBody, req.body);
+      const auth = await deps.authenticateRequest(req);
+      await deps.requireHouseholdMember(auth, params.householdId, true);
+      const adapter = deps.adapterFactory();
+      if (!adapter.configurationStatus().ready) {
+        throw new HttpError(503, "Crossmint checkout is disabled.", "CROSSMINT_DISABLED");
+      }
+      if (!deps.isCartOnlyExecutionVerified()) {
+        throw new HttpError(
+          503,
+          "Retailer questions cannot be answered until cart-only behavior is independently verified. Payment requests are never answered by Homi.",
+          "CROSSMINT_CART_ONLY_UNSAFE",
+        );
+      }
+
+      const { checkout, proposalMatches } = await loadStoredCheckout(
+        auth,
+        params.householdId,
+        params.proposalId,
+      );
+      if (!proposalMatches) {
+        throw new HttpError(409, "The approved proposal is no longer current.", "CROSSMINT_PROPOSAL_CHANGED");
+      }
+      if (!checkout.run_id || checkout.initiated_by !== auth.userId) {
+        throw new HttpError(403, "Only the initiating household administrator can answer this checkout.", "CROSSMINT_ACCESS_DENIED");
+      }
+      if (!checkout.start_url || !Number.isSafeInteger(checkout.total_cents)) {
+        throw new HttpError(503, "The exact approved proposal details are unavailable.", "CROSSMINT_SETUP_REQUIRED");
+      }
+      const approvedTotalCents = checkout.total_cents!;
+
+      const runContext: CrossmintCheckoutContext & { runId: string } = {
+        householdId: checkout.household_id,
+        proposalId: checkout.proposal_id,
+        proposalHash: checkout.proposal_hash,
+        userId: checkout.initiated_by,
+        runId: checkout.run_id,
+      };
+      const providerAdapter = deps.adapterFactory({
+        verifyRunAccess: async (_operation, context) => assertRunContextMatches(checkout, context),
+      });
+      let snapshot: CrossmintCheckoutSnapshot;
+      try {
+        snapshot = await providerAdapter.getCheckout(runContext);
+      } catch (error) {
+        mapAdapterError(error);
+      }
+      if (snapshot.runId !== checkout.run_id || snapshot.status !== "awaiting_input") {
+        throw new HttpError(409, "The retailer is no longer waiting for this answer. Refresh the checkout status.", "CROSSMINT_REQUEST_STALE");
+      }
+      const action = summarizeCrossmintAction(snapshot, {
+        startUrl: checkout.start_url,
+        approvedTotalCents,
+      });
+      const question = action.question;
+      if (
+        !question
+        || action.payment
+        || action.blockedReason
+        || question.requestId !== body.requestId
+        || question.field.key !== body.answerField
+      ) {
+        throw new HttpError(
+          409,
+          action.blockedReason ?? "This retailer request is not an approved non-sensitive choice.",
+          "CROSSMINT_INPUT_UNSAFE",
+        );
+      }
+      if (question.expiresAt && Date.parse(question.expiresAt) <= Date.now()) {
+        throw new HttpError(409, "The retailer question expired. Refresh status before continuing.", "CROSSMINT_REQUEST_STALE");
+      }
+      const option = question.field.options.find((entry) => entry.value === body.answer);
+      if (!option || option.disabled) {
+        throw new HttpError(400, "Choose one of the currently available options.", "CROSSMINT_INVALID_INPUT");
+      }
+
+      const answer: CrossmintSafeInputResponse = {
+        requestId: body.requestId,
+        messageId: body.messageId,
+        fieldKey: question.field.key,
+        answer: body.answer,
+      };
+      const answerHash = createHash("sha256")
+        .update(JSON.stringify({ fieldKey: answer.fieldKey, answer: answer.answer }))
+        .digest("hex");
+      const { data: reservationData, error: reservationError } = await auth.db.rpc(
+        "homi_agent_crossmint_reserve_input",
+        {
+          p_household_id: params.householdId,
+          p_proposal_id: params.proposalId,
+          p_request_id: body.requestId,
+          p_message_id: body.messageId,
+          p_answer_hash: answerHash,
+        },
+      );
+      checkCrossmintDb(reservationError);
+      const inputReservation = objectRecord(reservationData);
+      if (inputReservation?.accepted === true) {
+        const response = checkoutResponse(checkout, snapshot.status, snapshot.revision ?? null, snapshot);
+        response.safeQuestion = null;
+        response.actionBlockedReason = "This answer was already accepted. Homi is waiting for the next retailer status.";
+        res.json(RespondToAgentCrossmintQuestionResponse.parse(response));
+        return;
+      }
+      if (inputReservation?.inProgress === true) {
+        throw new HttpError(409, "This answer is already being sent. Refresh status before retrying.", "CROSSMINT_INPUT_IN_PROGRESS");
+      }
+      if (inputReservation?.allowed !== true) {
+        throw new HttpError(
+          409,
+          typeof inputReservation?.reason === "string"
+            ? inputReservation.reason
+            : "The current proposal approval does not permit this response.",
+          "CROSSMINT_APPROVAL_REQUIRED",
+        );
+      }
+
+      try {
+        await providerAdapter.respondToSafeQuestion(runContext, answer);
+      } catch (error) {
+        mapAdapterError(error);
+      }
+      const { data: completed, error: completionError } = await auth.db.rpc(
+        "homi_agent_crossmint_finish_input",
+        {
+          p_household_id: params.householdId,
+          p_proposal_id: params.proposalId,
+          p_request_id: body.requestId,
+          p_message_id: body.messageId,
+          p_answer_hash: answerHash,
+        },
+      );
+      checkCrossmintDb(completionError);
+      if (objectRecord(completed)?.accepted !== true) {
+        throw new HttpError(503, "Crossmint accepted the answer, but Homi could not confirm its saved retry state. Reuse the same answer ID; do not create a new message.", "CROSSMINT_INPUT_UNCERTAIN");
+      }
+      const response = checkoutResponse(checkout, snapshot.status, snapshot.revision ?? null, snapshot);
+      response.safeQuestion = null;
+      response.actionBlockedReason = "Your choice was sent. Homi is waiting for the retailer's updated status.";
+      res.json(RespondToAgentCrossmintQuestionResponse.parse(response));
     },
   );
 

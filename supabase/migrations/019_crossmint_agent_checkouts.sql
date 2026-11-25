@@ -498,6 +498,13 @@ begin
          and user_id=v_authorization.admin_user_id
          and role='admin'
     );
+  select proposal.total_cents into v_total_cents
+    from public.homi_agent_proposals proposal
+   where proposal.household_id=p_household_id and proposal.id=p_proposal_id;
+  select min(line.retailer),(array_agg(line.product_url order by line.id))[1]
+    into v_retailer,v_start_url
+    from public.homi_agent_proposal_lines line
+   where line.household_id=p_household_id and line.proposal_id=p_proposal_id;
   return jsonb_build_object(
     'found',true,
     'checkout',jsonb_build_object(
@@ -510,6 +517,14 @@ begin
       'run_id',v_checkout.run_id,
       'status',v_checkout.status,
       'provider_revision',v_checkout.provider_revision,
+      'total_cents',v_total_cents,
+      'retailer',v_retailer,
+      'start_url',v_start_url,
+      'input_request_id',v_checkout.input_request_id,
+      'input_message_id',v_checkout.input_message_id,
+      'input_hash',v_checkout.input_hash,
+      'input_state',v_checkout.input_state,
+      'input_attempted_at',v_checkout.input_attempted_at,
       'created_at',v_checkout.created_at,
       'updated_at',v_checkout.updated_at,
       'proposal_matches',v_proposal.status='authorized'
@@ -518,6 +533,208 @@ begin
         and v_approval_current
     )
   );
+end;
+$function$;
+
+-- The route hashes the exact safe answer without persisting its value. A
+-- request/message pair is unique per checkout; retries must use the same ID
+-- and hash. The lease prevents parallel submissions while permitting a
+-- same-body retry after an uncertain provider response.
+create function public.homi_agent_crossmint_reserve_input(
+  p_household_id uuid,
+  p_proposal_id uuid,
+  p_request_id text,
+  p_message_id uuid,
+  p_answer_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+set lock_timeout = '5s'
+set statement_timeout = '10s'
+as $function$
+declare
+  v_checkout public.homi_agent_crossmint_checkouts;
+  v_proposal public.homi_agent_proposals;
+  v_authorization public.homi_agent_authorizations;
+  v_proposal_found boolean;
+  v_authorization_found boolean;
+  v_hash text;
+begin
+  perform homi_private.require_member(p_household_id,true);
+  if p_request_id is null or length(p_request_id) not between 1 and 256
+    or p_message_id is null
+    or p_answer_hash is null
+    or p_answer_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid Crossmint response reservation.' using errcode='22023';
+  end if;
+
+  select * into v_checkout
+    from public.homi_agent_crossmint_checkouts
+   where household_id=p_household_id and proposal_id=p_proposal_id
+   for update;
+  if not found or v_checkout.run_id is null
+    or v_checkout.initiated_by<>auth.uid()
+    or v_checkout.status in ('cancel_requested','succeeded','blocked','failed','cancelled') then
+    return jsonb_build_object('allowed',false,'reason','The saved Crossmint run is unavailable.');
+  end if;
+
+  select * into v_proposal
+    from public.homi_agent_proposals
+   where household_id=p_household_id and id=p_proposal_id
+   for update;
+  v_proposal_found:=found;
+  select * into v_authorization
+    from public.homi_agent_authorizations
+   where household_id=p_household_id and proposal_id=p_proposal_id
+   order by decided_at desc limit 1 for update;
+  v_authorization_found:=found;
+  v_hash:=homi_private.homi_agent_proposal_hash(p_proposal_id);
+  if not v_proposal_found
+    or not v_authorization_found
+    or v_proposal.status<>'authorized'
+    or v_hash is distinct from v_checkout.proposal_hash
+    or v_hash is distinct from v_proposal.proposal_hash
+    or v_authorization.decision<>'approved'
+    or v_authorization.proposal_hash is distinct from v_checkout.proposal_hash
+    or v_authorization.invalidated_at is not null
+    or v_authorization.used_at is not null
+    or v_authorization.expires_at<=clock_timestamp()
+    or v_authorization.admin_user_id is distinct from v_checkout.approved_by
+    or not exists (
+      select 1 from public.household_members
+       where household_id=p_household_id and user_id=auth.uid() and role='admin'
+    )
+    or not exists (
+      select 1 from public.household_members
+       where household_id=p_household_id
+         and user_id=v_authorization.admin_user_id
+         and role='admin'
+    ) then
+    return jsonb_build_object('allowed',false,'reason','The exact proposal approval is no longer current.');
+  end if;
+
+  if v_checkout.input_request_id=p_request_id then
+    if v_checkout.input_message_id is distinct from p_message_id
+      or v_checkout.input_hash is distinct from p_answer_hash then
+      return jsonb_build_object('allowed',false,'reason','This request was already submitted with different answer details.');
+    end if;
+    if v_checkout.input_state='accepted' then
+      return jsonb_build_object('allowed',false,'accepted',true,'duplicate',true);
+    end if;
+    if v_checkout.input_attempted_at>clock_timestamp()-interval '60 seconds' then
+      return jsonb_build_object('allowed',false,'inProgress',true);
+    end if;
+    update public.homi_agent_crossmint_checkouts
+       set input_attempted_at=clock_timestamp(),updated_at=clock_timestamp()
+     where id=v_checkout.id;
+    return jsonb_build_object('allowed',true,'retry',true);
+  end if;
+
+  update public.homi_agent_crossmint_checkouts
+     set input_request_id=p_request_id,
+         input_message_id=p_message_id,
+         input_hash=p_answer_hash,
+         input_state='pending',
+         input_attempted_at=clock_timestamp(),
+         updated_at=clock_timestamp()
+   where id=v_checkout.id;
+  return jsonb_build_object('allowed',true,'retry',false);
+end;
+$function$;
+
+create function public.homi_agent_crossmint_finish_input(
+  p_household_id uuid,
+  p_proposal_id uuid,
+  p_request_id text,
+  p_message_id uuid,
+  p_answer_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+set lock_timeout = '5s'
+set statement_timeout = '10s'
+as $function$
+declare v_checkout public.homi_agent_crossmint_checkouts;
+begin
+  perform homi_private.require_member(p_household_id,true);
+  update public.homi_agent_crossmint_checkouts
+     set input_state='accepted',updated_at=clock_timestamp()
+   where household_id=p_household_id
+     and proposal_id=p_proposal_id
+     and initiated_by=auth.uid()
+     and input_request_id=p_request_id
+     and input_message_id=p_message_id
+     and input_hash=p_answer_hash
+     and input_state='pending'
+   returning * into v_checkout;
+  if not found then
+    return jsonb_build_object('accepted',false);
+  end if;
+  return jsonb_build_object('accepted',true);
+end;
+$function$;
+
+-- Read-only readiness probe for the authenticated UI. It confirms the table,
+-- household RLS, private-write posture, and every RPC needed by this version
+-- without exposing schema details or contacting Crossmint.
+create function public.homi_agent_crossmint_readiness(p_household_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+set statement_timeout = '5s'
+as $function$
+declare
+  v_table regclass;
+  v_rls boolean:=false;
+  v_ready boolean:=true;
+  v_security_definer boolean:=false;
+  v_signature text;
+  v_function regprocedure;
+  v_required text[]:=array[
+    'public.homi_agent_crossmint_reserve(uuid,uuid)',
+    'public.homi_agent_crossmint_validate_start(uuid,uuid,text)',
+    'public.homi_agent_crossmint_attach_run(uuid,uuid,text,text,integer)',
+    'public.homi_agent_crossmint_get(uuid,uuid)',
+    'public.homi_agent_crossmint_reserve_input(uuid,uuid,text,uuid,text)',
+    'public.homi_agent_crossmint_finish_input(uuid,uuid,text,uuid,text)'
+  ];
+begin
+  perform homi_private.require_member(p_household_id,false);
+  v_table:=to_regclass('public.homi_agent_crossmint_checkouts');
+  if v_table is null then
+    return jsonb_build_object('available',false);
+  end if;
+  select relrowsecurity into v_rls from pg_class where oid=v_table;
+  v_ready:=coalesce(v_rls,false)
+    and exists (
+      select 1 from pg_policies
+       where schemaname='public'
+         and tablename='homi_agent_crossmint_checkouts'
+         and policyname='homi_agent_crossmint_checkouts_member_read'
+         and cmd='SELECT'
+    )
+    and not has_table_privilege('authenticated',v_table,'INSERT')
+    and not has_table_privilege('authenticated',v_table,'UPDATE')
+    and not has_table_privilege('authenticated',v_table,'DELETE');
+  foreach v_signature in array v_required loop
+    v_function:=to_regprocedure(v_signature);
+    if v_function is null then
+      v_ready:=false;
+    else
+      select prosecdef into v_security_definer from pg_proc where oid=v_function::oid;
+      if not coalesce(v_security_definer,false)
+        or not has_function_privilege('authenticated',v_function,'EXECUTE')
+        or has_function_privilege('anon',v_function,'EXECUTE') then
+        v_ready:=false;
+      end if;
+    end if;
+  end loop;
+  return jsonb_build_object('available',v_ready);
 end;
 $function$;
 
@@ -536,6 +753,18 @@ grant execute on function public.homi_agent_crossmint_attach_run(uuid,uuid,text,
 revoke all on function public.homi_agent_crossmint_get(uuid,uuid)
   from public,anon,authenticated,service_role;
 grant execute on function public.homi_agent_crossmint_get(uuid,uuid)
+  to authenticated;
+revoke all on function public.homi_agent_crossmint_reserve_input(uuid,uuid,text,uuid,text)
+  from public,anon,authenticated,service_role;
+grant execute on function public.homi_agent_crossmint_reserve_input(uuid,uuid,text,uuid,text)
+  to authenticated;
+revoke all on function public.homi_agent_crossmint_finish_input(uuid,uuid,text,uuid,text)
+  from public,anon,authenticated,service_role;
+grant execute on function public.homi_agent_crossmint_finish_input(uuid,uuid,text,uuid,text)
+  to authenticated;
+revoke all on function public.homi_agent_crossmint_readiness(uuid)
+  from public,anon,authenticated,service_role;
+grant execute on function public.homi_agent_crossmint_readiness(uuid)
   to authenticated;
 
 -- Preserve the existing guarded household deletion checks and explicitly add

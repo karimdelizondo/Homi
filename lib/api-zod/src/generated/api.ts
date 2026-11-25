@@ -1058,6 +1058,20 @@ export const CreateAgentCrossmintCheckoutParams = zod.object({
 
 export const createAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
 
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax = 256;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax = 500;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax = 64;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax = 120;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax = 100;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax = 100;
+
+export const createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax = 20;
+
 
 
 export const CreateAgentCrossmintCheckoutResponse = zod.object({
@@ -1067,7 +1081,35 @@ export const CreateAgentCrossmintCheckoutResponse = zod.object({
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
   "providerRevision": zod.number().int().min(createAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
-  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled']),
+  "safeQuestion": zod.union([zod.object({
+  "kind": zod.enum(['choice']),
+  "requestId": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax),
+  "question": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax),
+  "expiresAt": zod.coerce.date().nullable(),
+  "field": zod.object({
+  "key": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax),
+  "label": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax),
+  "required": zod.boolean(),
+  "options": zod.array(zod.object({
+  "label": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax),
+  "value": zod.string().min(1).max(createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax),
+  "disabled": zod.boolean().optional()
+})).max(createAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax)
+})
+}),zod.null()]).optional(),
+  "paymentRequest": zod.union([zod.object({
+  "kind": zod.enum(['payment']),
+  "requestId": zod.string(),
+  "amountKind": zod.enum(['exact', 'maximum', 'unknown']),
+  "amount": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "merchantName": zod.string().nullable(),
+  "merchantHost": zod.string().nullable(),
+  "safeToDisplay": zod.boolean(),
+  "blockedReason": zod.string().nullable()
+}),zod.null()]).optional(),
+  "actionBlockedReason": zod.string().nullish()
 })
 
 
@@ -1078,6 +1120,20 @@ export const GetAgentCrossmintCheckoutParams = zod.object({
 
 export const getAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
 
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax = 256;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax = 500;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax = 64;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax = 120;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax = 100;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax = 100;
+
+export const getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax = 20;
+
 
 
 export const GetAgentCrossmintCheckoutResponse = zod.object({
@@ -1087,7 +1143,35 @@ export const GetAgentCrossmintCheckoutResponse = zod.object({
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
   "providerRevision": zod.number().int().min(getAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
-  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled']),
+  "safeQuestion": zod.union([zod.object({
+  "kind": zod.enum(['choice']),
+  "requestId": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax),
+  "question": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax),
+  "expiresAt": zod.coerce.date().nullable(),
+  "field": zod.object({
+  "key": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax),
+  "label": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax),
+  "required": zod.boolean(),
+  "options": zod.array(zod.object({
+  "label": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax),
+  "value": zod.string().min(1).max(getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax),
+  "disabled": zod.boolean().optional()
+})).max(getAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax)
+})
+}),zod.null()]).optional(),
+  "paymentRequest": zod.union([zod.object({
+  "kind": zod.enum(['payment']),
+  "requestId": zod.string(),
+  "amountKind": zod.enum(['exact', 'maximum', 'unknown']),
+  "amount": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "merchantName": zod.string().nullable(),
+  "merchantHost": zod.string().nullable(),
+  "safeToDisplay": zod.boolean(),
+  "blockedReason": zod.string().nullable()
+}),zod.null()]).optional(),
+  "actionBlockedReason": zod.string().nullish()
 })
 
 
@@ -1098,6 +1182,20 @@ export const CancelAgentCrossmintCheckoutParams = zod.object({
 
 export const cancelAgentCrossmintCheckoutResponseProviderRevisionMin = 0;
 
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax = 256;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax = 500;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax = 64;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax = 120;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax = 100;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax = 100;
+
+export const cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax = 20;
+
 
 
 export const CancelAgentCrossmintCheckoutResponse = zod.object({
@@ -1107,7 +1205,128 @@ export const CancelAgentCrossmintCheckoutResponse = zod.object({
   "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
   "createdAt": zod.coerce.date(),
   "providerRevision": zod.number().int().min(cancelAgentCrossmintCheckoutResponseProviderRevisionMin).nullable(),
-  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled'])
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled']),
+  "safeQuestion": zod.union([zod.object({
+  "kind": zod.enum(['choice']),
+  "requestId": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneRequestIdMax),
+  "question": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneQuestionMax),
+  "expiresAt": zod.coerce.date().nullable(),
+  "field": zod.object({
+  "key": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldKeyMax),
+  "label": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldLabelMax),
+  "required": zod.boolean(),
+  "options": zod.array(zod.object({
+  "label": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemLabelMax),
+  "value": zod.string().min(1).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsItemValueMax),
+  "disabled": zod.boolean().optional()
+})).max(cancelAgentCrossmintCheckoutResponseSafeQuestionOneFieldOptionsMax)
+})
+}),zod.null()]).optional(),
+  "paymentRequest": zod.union([zod.object({
+  "kind": zod.enum(['payment']),
+  "requestId": zod.string(),
+  "amountKind": zod.enum(['exact', 'maximum', 'unknown']),
+  "amount": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "merchantName": zod.string().nullable(),
+  "merchantHost": zod.string().nullable(),
+  "safeToDisplay": zod.boolean(),
+  "blockedReason": zod.string().nullable()
+}),zod.null()]).optional(),
+  "actionBlockedReason": zod.string().nullish()
+})
+
+
+export const RespondToAgentCrossmintQuestionParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "proposalId": zod.coerce.string().uuid()
+})
+
+export const respondToAgentCrossmintQuestionBodyRequestIdMax = 256;
+
+export const respondToAgentCrossmintQuestionBodyAnswerFieldMax = 64;
+
+export const respondToAgentCrossmintQuestionBodyAnswerMax = 100;
+
+
+
+export const RespondToAgentCrossmintQuestionBody = zod.object({
+  "requestId": zod.string().min(1).max(respondToAgentCrossmintQuestionBodyRequestIdMax),
+  "messageId": zod.string().uuid(),
+  "answerField": zod.string().min(1).max(respondToAgentCrossmintQuestionBodyAnswerFieldMax),
+  "answer": zod.string().min(1).max(respondToAgentCrossmintQuestionBodyAnswerMax)
+})
+
+export const respondToAgentCrossmintQuestionResponseProviderRevisionMin = 0;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneRequestIdMax = 256;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneQuestionMax = 500;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldKeyMax = 64;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldLabelMax = 120;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsItemLabelMax = 100;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsItemValueMax = 100;
+
+export const respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsMax = 20;
+
+
+
+export const RespondToAgentCrossmintQuestionResponse = zod.object({
+  "checkoutId": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "runId": zod.string().nullable(),
+  "status": zod.enum(['starting', 'queued', 'running', 'awaiting_input', 'cancel_requested', 'succeeded', 'blocked', 'failed', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "providerRevision": zod.number().int().min(respondToAgentCrossmintQuestionResponseProviderRevisionMin).nullable(),
+  "safetyOutcome": zod.enum(['reservation_unconfirmed', 'in_progress', 'input_required', 'payment_blocked', 'currency_unverified', 'currency_mismatch', 'purchase_reported', 'blocked', 'failed', 'uncertain', 'cancel_requested', 'cancelled']),
+  "safeQuestion": zod.union([zod.object({
+  "kind": zod.enum(['choice']),
+  "requestId": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneRequestIdMax),
+  "question": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneQuestionMax),
+  "expiresAt": zod.coerce.date().nullable(),
+  "field": zod.object({
+  "key": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldKeyMax),
+  "label": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldLabelMax),
+  "required": zod.boolean(),
+  "options": zod.array(zod.object({
+  "label": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsItemLabelMax),
+  "value": zod.string().min(1).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsItemValueMax),
+  "disabled": zod.boolean().optional()
+})).max(respondToAgentCrossmintQuestionResponseSafeQuestionOneFieldOptionsMax)
+})
+}),zod.null()]).optional(),
+  "paymentRequest": zod.union([zod.object({
+  "kind": zod.enum(['payment']),
+  "requestId": zod.string(),
+  "amountKind": zod.enum(['exact', 'maximum', 'unknown']),
+  "amount": zod.string().nullable(),
+  "currency": zod.string().nullable(),
+  "merchantName": zod.string().nullable(),
+  "merchantHost": zod.string().nullable(),
+  "safeToDisplay": zod.boolean(),
+  "blockedReason": zod.string().nullable()
+}),zod.null()]).optional(),
+  "actionBlockedReason": zod.string().nullish()
+})
+
+
+export const GetAgentCrossmintReadinessParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const GetAgentCrossmintReadinessResponse = zod.object({
+  "apiKeyAvailable": zod.boolean(),
+  "enabled": zod.boolean(),
+  "migration019Available": zod.boolean(),
+  "cartOnlyGateOpen": zod.boolean(),
+  "proposalPriceCurrencyVerified": zod.boolean(),
+  "liveModeAvailable": zod.boolean(),
+  "requiredServerScopes": zod.array(zod.string()),
+  "optionalServerScopes": zod.array(zod.string())
 })
 
 

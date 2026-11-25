@@ -1178,19 +1178,21 @@ components:
         blockedReason: { type: ["string", "null"] }
     AgentCrossmintQuestionResponseInput:
       type: object
-      required: [requestId, messageId, answer]
+      required: [requestId, messageId, answerField, answer]
       properties:
         requestId: { type: string, minLength: 1, maxLength: 256 }
         messageId: { type: string, format: uuid }
+        answerField: { type: string, minLength: 1, maxLength: 64 }
         answer: { type: string, minLength: 1, maxLength: 100 }
     AgentCrossmintReadiness:
       type: object
-      required: [apiKeyAvailable, enabled, migration019Available, cartOnlyGateOpen, liveModeAvailable, requiredServerScopes, optionalServerScopes]
+      required: [apiKeyAvailable, enabled, migration019Available, cartOnlyGateOpen, proposalPriceCurrencyVerified, liveModeAvailable, requiredServerScopes, optionalServerScopes]
       properties:
         apiKeyAvailable: { type: boolean }
         enabled: { type: boolean }
         migration019Available: { type: boolean }
         cartOnlyGateOpen: { type: boolean }
+        proposalPriceCurrencyVerified: { type: boolean }
         liveModeAvailable: { type: boolean }
         requiredServerScopes:
           type: array

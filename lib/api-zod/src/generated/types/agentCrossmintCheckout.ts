@@ -7,6 +7,8 @@
  */
 import type { AgentCrossmintCheckoutSafetyOutcome } from './agentCrossmintCheckoutSafetyOutcome';
 import type { AgentCrossmintCheckoutStatus } from './agentCrossmintCheckoutStatus';
+import type { AgentCrossmintPaymentSummary } from './agentCrossmintPaymentSummary';
+import type { AgentCrossmintSafeQuestion } from './agentCrossmintSafeQuestion';
 
 export interface AgentCrossmintCheckout {
   checkoutId: string;
@@ -21,4 +23,8 @@ export interface AgentCrossmintCheckout {
      */
   providerRevision: number | null;
   safetyOutcome: AgentCrossmintCheckoutSafetyOutcome;
+  safeQuestion?: AgentCrossmintSafeQuestion | null;
+  paymentRequest?: AgentCrossmintPaymentSummary | null;
+  /** @nullable */
+  actionBlockedReason?: string | null;
 }
