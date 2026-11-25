@@ -337,7 +337,7 @@ export default function Purchases() {
                         <div className="rounded-2xl bg-secondary/60 p-3">
                           <p className="text-xs text-muted-foreground">{isSample ? 'Illustrative sample' : 'Product listing'}</p>
                           {proposal.listedPrice && <p className="mt-1 font-medium">Listed price: {proposal.listedPrice}{proposal.currencyCode ? ` ${proposal.currencyCode}` : ' · currency unconfirmed'}</p>}
-                          <a className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" href={proposal.productUrl} target="_blank" rel="noopener noreferrer">
+                          <a className="homi-link mt-2 inline-flex items-center gap-1 text-sm" href={proposal.productUrl} target="_blank" rel="noopener noreferrer">
                             {isSample ? 'Browse retailer search' : 'Open product link'} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                           </a>
                           <p className="mt-1 text-xs text-muted-foreground">
@@ -354,15 +354,16 @@ export default function Purchases() {
                       </p>
 
                       {purchases.data?.contributionsEnabled && ownAllocation && (
-                        <section className="mt-4 rounded-2xl border border-border p-3" aria-label="Your Test Mode contribution">
+                        <section className="mt-4 rounded-2xl border border-dashed border-accent/45 bg-accent/5 p-4" aria-label="Your Stripe Test Mode contribution">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h4 className="text-sm font-semibold">Your Test Mode contribution</h4>
-                            <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-accent">
-                              TEST MODE
+                            <h4 className="text-sm font-semibold">Stripe Test Mode contribution</h4>
+                            <span className="rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-foreground">
+                              TEST PAYMENT · CONTRIBUTION ONLY
                             </span>
                           </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Test payments are not pooled and cannot complete or fund this purchase.
+                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            Separate from both the local checkout demo and Homi’s simulated purchase record.
+                            Test payments are not pooled and cannot complete or fund this purchase or update inventory.
                           </p>
                           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2">
                             <span className="mr-auto text-sm">Your estimated amount: <span className="font-mono font-semibold">{cad(ownAllocation.amountCents)}</span></span>
@@ -417,10 +418,18 @@ export default function Purchases() {
                           </>
                         )}
                         {isAdmin && proposal.status === 'approved' && (
-                          <Button className="rounded-full" disabled={record.isPending}
-                            onClick={() => record.mutate({ householdId, proposalId: proposal.id, data: { idempotencyKey: crypto.randomUUID() } })}>
-                            Simulate purchase
-                          </Button>
+                          <div className="ml-auto flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
+                            <span className="rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                              Admin · Homi simulation
+                            </span>
+                            <Button className="rounded-full" disabled={record.isPending}
+                              onClick={() => record.mutate({ householdId, proposalId: proposal.id, data: { idempotencyKey: crypto.randomUUID() } })}>
+                              Record simulated purchase
+                            </Button>
+                            <p className="max-w-sm text-xs leading-relaxed text-muted-foreground sm:text-right">
+                              Records Homi’s simulated purchase and inventory update. No retailer order or real payment occurs.
+                            </p>
+                          </div>
                         )}
                       </div>
                       {localDemoProposal && (

@@ -103,7 +103,7 @@ function Recommendations({ recommendations }: { recommendations: AgentRecommenda
                 href={recommendation.topPick.productUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                className="homi-link inline-flex w-fit items-center gap-1 text-sm"
               >
                 Search retailer <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
@@ -115,7 +115,7 @@ function Recommendations({ recommendations }: { recommendations: AgentRecommenda
                   {recommendation.alternatives.map((alternative) => (
                     <li key={alternative.sku}>
                       <a href={alternative.productUrl} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-secondary">
+                        className="homi-link inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs">
                          {alternative.brand} · {alternative.name} · {cad(alternative.unitPriceCents)} sample ({unitPriceLabel(alternative)})
                         <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                       </a>
@@ -542,7 +542,7 @@ export default function PurchasingAgent() {
                                 <p className="font-medium">{line.quantity} × {line.brand} {line.name} <span className="font-normal text-muted-foreground">· {line.size}</span></p>
                                 <p className="mt-1 text-xs text-muted-foreground">{line.category} · {line.retailer} · SKU {line.sku}</p>
                                 <p className="mt-1 text-xs text-muted-foreground">{line.rationale} Package quantity: {line.unitsPerPackage} {line.inventoryUnit} per package.</p>
-                                <a href={line.productUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline">
+                                <a href={line.productUrl} target="_blank" rel="noopener noreferrer" className="homi-link mt-1 inline-flex items-center gap-1 text-xs">
                                   Search at retailer <ExternalLink className="h-3 w-3" aria-hidden="true" />
                                 </a>
                               </div>

@@ -446,6 +446,27 @@
   }
 }
 
+@layer components {
+  .homi-link {
+    color: hsl(var(--primary));
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-color: hsl(var(--primary) / 0.5);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .homi-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .homi-link:focus-visible {
+    border-radius: 0.2rem;
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+}
+
 /**
  * Using the elevate system.
  * Automatic contrast adjustment.

@@ -80,12 +80,13 @@ test('Shelf selection already sends listing details into the household purchase 
 test('Purchases only renders the local demo from the approved proposal and keeps it separate from simulation', () => {
   assert.match(purchasesPage, /getApprovedPurchaseForLocalDemo\(proposal\)/);
   assert.match(purchasesPage, /localDemoProposal && \([\s\S]*?<LocalMockCheckoutDemo/);
-  assert.match(purchasesPage, /proposal\.status === 'approved'[\s\S]*?Simulate purchase/);
+  assert.match(purchasesPage, /proposal\.status === 'approved'[\s\S]*?Record simulated purchase/);
 });
 
 test('the shared local demo has no API client, fetch, or persistent side effects', () => {
   assert.doesNotMatch(localDemo, /@workspace\/api-client-react|fetch\s*\(|useMutation|localStorage|sessionStorage/);
-  assert.match(localDemo, /No Crossmint or retailer request, quote, order, Stripe payment/);
+  assert.match(localDemo, /This is a local demonstration, not a retailer checkout/);
+  assert.match(localDemo, /creates no Crossmint request,[\s\S]*?Stripe payment/);
   assert.match(localDemo, /Simulated delivery choice — not sent to a retailer/);
   assert.match(localDemo, /Mock payment prompt withheld/);
 });

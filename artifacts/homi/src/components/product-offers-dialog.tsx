@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getListPurchasesQueryKey,
   useCreatePurchaseProposal,
@@ -155,7 +155,7 @@ function OfferCard({
       </p>
       {offer.localCoverageSource && (
         <a
-          className="mt-2 inline-flex items-center gap-1 text-xs text-accent hover:underline"
+          className="homi-link mt-2 inline-flex items-center gap-1 text-xs"
           href={offer.localCoverageSource}
           target="_blank"
           rel="noopener noreferrer"
@@ -172,7 +172,7 @@ function OfferCard({
       {offer.productUrl && (
         <div className="mt-auto flex flex-wrap items-center gap-4 pt-4">
           <a
-            className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+            className="homi-link inline-flex items-center gap-1 text-sm"
             href={offer.productUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -223,6 +223,8 @@ export function ProductOffersDialog({
   const [debugOpen, setDebugOpen] = useState(false);
   const [filters, setFilters] = useState<ProductOfferFilters>(resetProductOfferFilters);
   const [excludedExpanded, setExcludedExpanded] = useState(false);
+  const proposalFormRef = useRef<HTMLElement | null>(null);
+  const proposalHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const result = search.data;
   const normalizedPostalCode = formatPostalCode(postalCode.trim());
   const hasPostalCode = postalCode.trim().length > 0;
@@ -267,6 +269,18 @@ export function ProductOffersDialog({
     listedCadCents !== null && parsedPackagePrice === listedCadCents
       ? "listing_price"
       : "household_estimate";
+
+  useEffect(() => {
+    if (!proposalOffer) return;
+    const frame = window.requestAnimationFrame(() => {
+      proposalFormRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+      proposalHeadingRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [proposalOffer]);
 
   const startProposal = (offer: ProductOffer) => {
     setProposalOffer(offer);
@@ -578,10 +592,12 @@ export function ProductOffersDialog({
         )}
 
         {proposalOffer && (
-          <section className="rounded-2xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="proposal-form-heading">
+          <section ref={proposalFormRef} className="scroll-mt-4 rounded-2xl border border-accent/30 bg-accent/5 p-4" aria-labelledby="proposal-form-heading">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="proposal-form-heading" className="font-medium">Propose this for household review</h3>
+                <h3 ref={proposalHeadingRef} id="proposal-form-heading" tabIndex={-1} className="rounded-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                  Propose this for household review
+                </h3>
                 <p className="mt-1 text-sm text-muted-foreground">{proposalOffer.title}</p>
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={() => setProposalOffer(null)}>Cancel</Button>

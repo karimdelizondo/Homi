@@ -202,7 +202,7 @@ export function SampleRetailerCart({
                             href={line.retailerSearchUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                            className="homi-link mt-3 inline-flex items-center gap-1.5 text-xs"
                             data-testid={`link-retailer-search-${line.itemId}`}
                           >
                             Search retailer · not a verified product listing

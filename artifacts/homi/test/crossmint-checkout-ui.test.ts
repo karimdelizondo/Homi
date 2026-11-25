@@ -81,7 +81,7 @@ test('Purchases and Smart Shopping Assistant share the same checkout panel', () 
   assert.match(panel, /New Crossmint runs are blocked/);
   assert.match(panel, /Crossmint defines “succeeded” as a confirmed retailer purchase/);
   assert.match(localDemo, /Local mock checkout demo/);
-  assert.match(localDemo, /No Crossmint or retailer request/);
+  assert.match(localDemo, /This is a local demonstration, not a retailer checkout/);
   assert.match(panel, /LocalMockCheckoutDemo/);
   assert.match(panel, /server scopes to verify before a later pilot/i);
   assert.match(panel, /Automatic status checks paused after 30 seconds/);
