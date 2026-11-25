@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, Check, CircleAlert, CircleCheck, Clock3, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
@@ -12,6 +12,8 @@ import {
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { playSound } from '@/lib/sound-effects';
+import { collectNewNotificationIds } from '@/lib/sound-preferences';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   if (type === 'low_stock') return <CircleAlert className="h-4 w-4" aria-hidden="true" />;
@@ -26,6 +28,11 @@ export function NotificationBell({ householdId }: { householdId: string }) {
   const userId = session?.user.id;
   const queryKey = getListNotificationsQueryKey(householdId);
   const [open, setOpen] = useState(false);
+  const [bellPulse, setBellPulse] = useState(false);
+  const knownNotificationIds = useRef(new Set<string>());
+  const observedHouseholdId = useRef(householdId);
+  const hasHydratedSnapshot = useRef(false);
+  const pulseTimeout = useRef<number | null>(null);
   const notificationsQuery = useListNotifications(householdId, {
     query: {
       enabled: Boolean(householdId && userId),
@@ -73,6 +80,46 @@ export function NotificationBell({ householdId }: { householdId: string }) {
 
   const notifications = notificationsQuery.data?.notifications ?? [];
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
+  const notificationIds = notifications.map((notification) => notification.id).sort().join('|');
+
+  useEffect(() => {
+    if (observedHouseholdId.current !== householdId) {
+      observedHouseholdId.current = householdId;
+      knownNotificationIds.current.clear();
+      hasHydratedSnapshot.current = false;
+      setBellPulse(false);
+      if (pulseTimeout.current) {
+        window.clearTimeout(pulseTimeout.current);
+        pulseTimeout.current = null;
+      }
+    }
+    if (!householdId || !notificationsQuery.isSuccess) return;
+
+    const freshIds = collectNewNotificationIds(
+      notifications.map((notification) => notification.id),
+      knownNotificationIds.current,
+      hasHydratedSnapshot.current,
+    );
+    if (!hasHydratedSnapshot.current) {
+      hasHydratedSnapshot.current = true;
+      return;
+    }
+    if (freshIds.length === 0) return;
+
+    playSound('notification', userId ?? null, {
+      eventKey: `${householdId}:${freshIds.sort().join(',')}`,
+    });
+    setBellPulse(true);
+    if (pulseTimeout.current) window.clearTimeout(pulseTimeout.current);
+    pulseTimeout.current = window.setTimeout(() => {
+      setBellPulse(false);
+      pulseTimeout.current = null;
+    }, 700);
+  }, [householdId, notificationIds, notificationsQuery.isSuccess, userId]);
+
+  useEffect(() => () => {
+    if (pulseTimeout.current) window.clearTimeout(pulseTimeout.current);
+  }, []);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -85,7 +132,7 @@ export function NotificationBell({ householdId }: { householdId: string }) {
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
           data-testid="button-notifications"
         >
-          <Bell className="h-4 w-4" aria-hidden="true" />
+          <Bell className={`h-4 w-4 ${bellPulse ? 'bell-arrival' : ''}`} aria-hidden="true" />
           {unreadCount > 0 && (
             <span
               aria-live="polite"
@@ -184,7 +231,7 @@ export function NotificationBell({ householdId }: { householdId: string }) {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="-ml-2 mt-1 h-7 rounded-full px-2 text-xs"
+                          className="-ml-2 mt-1 min-h-10 rounded-full px-3 text-xs"
                           onClick={() => markRead.mutate({ householdId, notificationId: notification.id })}
                           disabled={markRead.isPending}
                           data-testid={`button-mark-notification-read-${notification.id}`}

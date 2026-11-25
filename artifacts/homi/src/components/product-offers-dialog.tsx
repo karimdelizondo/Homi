@@ -313,6 +313,7 @@ export function ProductOffersDialog({
           toast({
             title: "Proposal sent for admin review",
             description: "This is an estimate only. No order or payment was made.",
+            variant: "success",
           });
           onClose();
           setLocation("/purchases");

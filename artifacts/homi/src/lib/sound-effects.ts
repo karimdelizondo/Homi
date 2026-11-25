@@ -33,6 +33,7 @@ const SOUND_PATTERNS: Record<SoundCue, Tone[]> = {
 };
 
 let audioContext: AudioContext | null = null;
+let audioUnlocked = false;
 const recentEvents = new Map<string, number>();
 
 function getAudioContext(): AudioContext | null {
@@ -45,11 +46,17 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-export function unlockAudio(userId: string | null): void {
+export function unlockAudio(userId: string | null, allowPreview = false): void {
   const preferences = readSoundPreferences(userId);
-  if (!preferences.enabled) return;
+  if (!preferences.enabled && !allowPreview) return;
   const context = getAudioContext();
-  if (context?.state === 'suspended') void context.resume().catch(() => undefined);
+  if (!context) return;
+  audioUnlocked = true;
+  if (context.state === 'suspended') {
+    void context.resume().catch(() => {
+      audioUnlocked = false;
+    });
+  }
 }
 
 function playPattern(cue: SoundCue, volume: number, context: AudioContext): void {
@@ -84,7 +91,8 @@ export function playSound(
   options: { eventKey?: string; preview?: boolean } = {},
 ): boolean {
   const preferences = readSoundPreferences(userId);
-  if (!options.preview && !canPlaySound(preferences, cue)) return false;
+  if (preferences.volume <= 0 || (!options.preview && !canPlaySound(preferences, cue))) return false;
+  if (!audioUnlocked) return false;
   const dedupeKey = options.eventKey ? `${userId ?? 'anonymous'}:${cue}:${options.eventKey}` : undefined;
   if (!claimSoundEvent(dedupeKey, Date.now(), recentEvents)) return false;
   const context = getAudioContext();

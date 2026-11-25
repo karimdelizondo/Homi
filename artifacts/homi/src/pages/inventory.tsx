@@ -76,6 +76,7 @@ export default function Inventory() {
             toast({
               title: 'Restock draft ready for admin review',
               description: `${item.name}: Homi prepared a simulated proposal. Nothing was ordered.`,
+              variant: 'success',
             });
             setLocation('/purchasing-agent');
           } else {
@@ -192,7 +193,7 @@ function EmptyStart({ hid, onCustom }: { hid: string; onCustom: () => void }) {
                 const action = JSON.stringify({ hid, ...s });
                 if (!creationKeys.current.has(action)) creationKeys.current.set(action, crypto.randomUUID());
                 create.mutate({ householdId: hid, data: { ...s, idempotencyKey: creationKeys.current.get(action)! } }, {
-                  onSuccess: () => { creationKeys.current.delete(action); invalidate(); toast({ title: `${s.name} added` }); },
+                  onSuccess: () => { creationKeys.current.delete(action); invalidate(); toast({ title: `${s.name} added`, description: 'Added to the shared household shelf.', variant: 'success' }); },
                   onError: (e) => toast({ title: 'Could not add', description: errMsg(e), variant: 'destructive' }),
                   onSettled: () => setAdding(null),
                 });

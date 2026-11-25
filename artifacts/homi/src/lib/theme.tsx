@@ -103,8 +103,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setAppearanceMode = useCallback((next: AppearanceMode) => {
     setAppearanceModeState(next);
-    if (loadedFor !== userId) return;
-    document.documentElement.classList.toggle('dark', next === 'dark');
+    if (loadedFor === userId) document.documentElement.classList.toggle('dark', next === 'dark');
     writeAppearanceMode(userId, next);
   }, [loadedFor, userId]);
 

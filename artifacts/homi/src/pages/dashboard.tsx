@@ -26,7 +26,12 @@ export default function Dashboard() {
         <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary hover:text-secondary-foreground"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
       {current && <div className="mb-6 max-w-xl"><HouseholdPhoto household={current} /></div>}
-      {sum.isLoading ? <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
+      {sum.isLoading ? <div className="space-y-5" role="status" aria-label="Loading household overview">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-24 animate-pulse rounded-2xl bg-card" />)}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="h-72 animate-pulse rounded-3xl bg-muted" /><div className="h-72 animate-pulse rounded-3xl bg-muted/60" /></div>
+      </div>
         : sum.error ? <ErrorPanel error={sum.error} onRetry={() => void sum.refetch()} />
         : sum.data && (sum.data.totalItems === 0
           ? <div className="space-y-5"><SummaryMetrics s={sum.data} /><EmptyState title="Nothing on the shelf yet" body="Add the things your household actually shares: toilet paper, dish soap, laundry pods. Start small."><Button asChild className="rounded-full"><Link href="/inventory" data-testid="link-add-first">Add your first essential</Link></Button></EmptyState></div>

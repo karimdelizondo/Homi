@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertTriangle, Database, RotateCw } from 'lucide-react';
+import { Activity, AlertTriangle, Database, PackageOpen, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { errMsg, isSetupError, type Health } from '@/lib/util';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,7 @@ export function Logo({ light = false, className }: { light?: boolean; className?
 
 const tone: Record<Health, { bar: string; chip: string; label: string }> = {
   ok: { bar: 'bg-[hsl(var(--ok))]', chip: 'bg-[hsl(var(--ok)/.12)] text-[hsl(var(--ok))]', label: 'Stocked' },
-  low: { bar: 'bg-[hsl(var(--warn))]', chip: 'bg-[hsl(var(--warn)/.16)] text-[hsl(30_70%_34%)]', label: 'Running low' },
+  low: { bar: 'bg-[hsl(var(--warn))]', chip: 'bg-[hsl(var(--warn)/.16)] text-[hsl(30_70%_34%)] dark:text-[hsl(var(--warn))]', label: 'Running low' },
   out: { bar: 'bg-destructive', chip: 'bg-destructive/10 text-destructive', label: 'Out' },
 };
 
@@ -87,27 +87,12 @@ export function ErrorPanel({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 export function EmptyState({ title, body, children, art = 'shelf' }: { title: string; body: string; children?: ReactNode; art?: 'shelf' | 'log' }) {
+  const Icon = art === 'shelf' ? PackageOpen : Activity;
   return (
     <div className="rise flex flex-col items-center rounded-3xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
-      <svg width="120" height="70" viewBox="0 0 120 70" aria-hidden className="mb-5">
-        {art === 'shelf' ? (
-          <>
-            <line x1="8" y1="58" x2="112" y2="58" stroke="hsl(var(--primary))" strokeWidth="3" strokeLinecap="round" />
-            <rect x="22" y="30" width="16" height="28" rx="4" fill="none" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth="2" />
-            <rect x="48" y="20" width="22" height="38" rx="5" fill="hsl(var(--accent) / .18)" stroke="hsl(var(--accent))" strokeWidth="2" />
-            <rect x="80" y="36" width="18" height="22" rx="4" fill="none" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth="2" />
-          </>
-        ) : (
-          <>
-            {[14, 32, 50].map((y, i) => (
-              <g key={y}>
-                <circle cx="20" cy={y} r="5" fill={i === 0 ? 'hsl(var(--accent))' : 'hsl(var(--muted))'} />
-                <rect x="34" y={y - 3} width={70 - i * 16} height="6" rx="3" fill="hsl(var(--muted))" />
-              </g>
-            ))}
-          </>
-        )}
-      </svg>
+      <span aria-hidden="true" className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground">
+        <Icon className="h-7 w-7" />
+      </span>
       <h3 className="font-display text-2xl font-semibold">{title}</h3>
       <p className="mt-2 max-w-md text-sm text-muted-foreground">{body}</p>
       {children && <div className="mt-6 flex flex-wrap justify-center gap-2">{children}</div>}

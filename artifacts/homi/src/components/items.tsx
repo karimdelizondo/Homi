@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bath, Minus, MoreHorizontal, Package, Pencil, Plus, Shirt, ShoppingBag, Sparkles, Trash2, Utensils } from 'lucide-react';
+import { Bath, Brush, Droplets, Minus, MoreHorizontal, Package, Pencil, Plus, Shirt, ShoppingBag, Sparkles, Trash2, Utensils } from 'lucide-react';
 import {
   useCreateItem, useUpdateItem, useDeleteItem, useConsumeItem,
   getListInventoryQueryKey, getGetSummaryQueryKey, getListActivityQueryKey,
@@ -18,6 +18,8 @@ import { useToast } from '@/hooks/use-toast';
 import { CATEGORIES, errMsg, fmtQty, health, isConflict } from '@/lib/util';
 import { HealthChip, Meter } from '@/components/homi';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/auth';
+import { playSound } from '@/lib/sound-effects';
 
 export function useInvalidateHousehold(hid: string) {
   const qc = useQueryClient();
@@ -45,14 +47,40 @@ type CardProps = {
 export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggleLow, onSearchOffers, onCreateRestockDraft, restockDraftPending, toggling, index = 0 }: CardProps) {
   const h = health(item);
   const category = item.category.trim().toLowerCase();
-  const CategoryIcon = category === 'kitchen' ? Utensils : category === 'bathroom' ? Bath : category === 'laundry' ? Shirt : category === 'cleaning' ? Sparkles : Package;
+  const itemName = item.name.trim().toLowerCase();
+  const ItemIcon = /sponge|scrubber/.test(itemName)
+    ? Brush
+    : /dish soap|detergent|laundry soap|cleaner/.test(itemName)
+      ? Droplets
+      : /trash bag|garbage bag/.test(itemName)
+        ? Trash2
+        : /toilet paper|paper towel/.test(itemName)
+          ? Package
+          : category === 'kitchen' ? Utensils : category === 'bathroom' ? Bath : category === 'laundry' ? Shirt : category === 'cleaning' ? Sparkles : Package;
   const statusBorder = h === 'out' ? 'border-destructive/30 bg-destructive/[0.025]' : h === 'low' ? 'border-[hsl(var(--warn)/.38)] bg-[hsl(var(--warn)/.025)]' : 'border-card-border bg-card';
+  const previousQuantity = useRef(item.quantity);
+  const [quantityChanged, setQuantityChanged] = useState(false);
+  const [restocked, setRestocked] = useState(false);
+  useEffect(() => {
+    const previous = previousQuantity.current;
+    previousQuantity.current = item.quantity;
+    if (previous === item.quantity) return;
+    setQuantityChanged(true);
+    setRestocked(item.quantity > previous);
+    const timeout = window.setTimeout(() => {
+      setQuantityChanged(false);
+      setRestocked(false);
+    }, 760);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [item.quantity]);
   return (
-    <div data-testid={`card-item-${item.id}`} className={`homi-surface rise group flex flex-col rounded-2xl border p-5 shadow-sm ${statusBorder}`} style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
+    <div data-testid={`card-item-${item.id}`} className={`homi-surface rise group flex flex-col rounded-2xl border p-5 shadow-sm transition-colors duration-200 ${statusBorder} ${restocked ? 'restock-highlight' : ''}`} style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${h === 'out' ? 'bg-destructive/10 text-destructive' : h === 'low' ? 'bg-[hsl(var(--warn)/.14)] text-[hsl(30_70%_34%)]' : 'bg-secondary text-primary'}`}>
-            <CategoryIcon className="h-5 w-5" aria-hidden="true" />
+           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${h === 'out' ? 'bg-destructive/10 text-destructive' : h === 'low' ? 'bg-[hsl(var(--warn)/.14)] text-[hsl(30_70%_34%)] dark:text-[hsl(var(--warn))]' : 'bg-secondary text-primary'}`}>
+            <ItemIcon className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{item.category}</p>
@@ -62,7 +90,7 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
         {!readOnly && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button data-testid={`button-menu-${item.id}`} variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
+               <Button data-testid={`button-menu-${item.id}`} variant="ghost" size="icon" aria-label={`Actions for ${item.name}`} title={`Actions for ${item.name}`} className="-mr-2 -mt-1 h-10 w-10"><MoreHorizontal className="h-4 w-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {onSearchOffers && <DropdownMenuItem data-testid={`button-offers-${item.id}`} onClick={onSearchOffers}><ShoppingBag className="mr-2 h-3.5 w-3.5" />Compare retailer listings</DropdownMenuItem>}
@@ -73,7 +101,7 @@ export function ItemCard({ item, readOnly, onEdit, onConsume, onDelete, onToggle
         )}
       </div>
       <div className="mt-4 flex items-baseline gap-1.5">
-        <span data-testid={`text-qty-${item.id}`} className="font-display text-4xl font-semibold">{fmtQty(item.quantity)}</span>
+        <span data-testid={`text-qty-${item.id}`} aria-live="polite" aria-atomic="true" className={`font-display inline-block text-4xl font-semibold ${quantityChanged ? 'quantity-changed' : ''}`}>{fmtQty(item.quantity)}</span>
         <span className="text-sm text-muted-foreground">{item.unit}</span>
         <span className="ml-auto"><HealthChip h={h} /></span>
       </div>
@@ -120,6 +148,7 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
   const update = useUpdateItem();
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
+  const { session } = useAuth();
   useEffect(() => {
     if (!open) return;
     setErr(null);
@@ -136,7 +165,22 @@ export function ItemDialog({ hid, open, onOpenChange, item }: { hid: string; ope
     if (!valid || pending) return;
     setErr(null);
     const base = { name: d.name.trim(), category: d.category, quantity: q, unit: d.unit.trim(), lowThreshold: t, parLevel: p, runningLow: d.runningLow };
-    const done = { onSuccess: () => { invalidate(); onOpenChange(false); toast({ title: item ? 'Saved' : `${base.name} is on the shelf` }); }, onError: (e: unknown) => { if (isConflict(e)) invalidate(); setErr(isConflict(e) ? 'A roommate changed this item a moment ago. We refreshed it. Review and save again.' : errMsg(e)); } };
+    const done = { onSuccess: () => {
+      invalidate();
+      onOpenChange(false);
+      if (item && base.quantity > item.quantity) {
+        playSound('restock', session?.user.id ?? null, { eventKey: `manual-restock:${hid}:${item.id}:${item.version}:${base.quantity}` });
+      }
+      toast({
+        title: item ? `${base.name} updated` : `${base.name} is on the shelf`,
+        description: item ? `${fmtQty(base.quantity)} ${base.unit} now on the shelf.` : 'Added to your shared household inventory.',
+        variant: 'success',
+      });
+    }, onError: (e: unknown) => {
+      if (isConflict(e)) invalidate();
+      playSound('error', session?.user.id ?? null, { eventKey: `item-save-error:${hid}:${item?.id ?? 'new'}:${creationRequest.current?.key ?? 'update'}` });
+      setErr(isConflict(e) ? 'A roommate changed this item a moment ago. We refreshed it. Review and save again.' : errMsg(e));
+    } };
     if (item) update.mutate({ householdId: hid, itemId: item.id, data: { ...base, version: item.version } }, done);
     else {
       const payload = JSON.stringify({ hid, ...base });
@@ -206,6 +250,7 @@ export function ConsumeDialog({ hid, item, onClose }: { hid: string; item: Inven
   const consume = useConsumeItem();
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
+  const { session } = useAuth();
   useEffect(() => {
     if (item) { key.current = crypto.randomUUID(); setAmount(item.quantity >= 1 ? '1' : String(item.quantity)); setErr(null); }
   }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,8 +263,17 @@ export function ConsumeDialog({ hid, item, onClose }: { hid: string; item: Inven
     e.preventDefault();
     if (!valid) return;
     consume.mutate({ householdId: hid, itemId: item.id, data: { amount: n, idempotencyKey: key.current } }, {
-      onSuccess: () => { invalidate(); toast({ title: `Logged ${fmtQty(n)} ${item.unit} of ${item.name}` }); onClose(); },
-      onError: (e) => { invalidate(); setErr(errMsg(e)); },
+      onSuccess: () => {
+        invalidate();
+        playSound('consume', session?.user.id ?? null, { eventKey: `consume:${hid}:${item.id}:${key.current}` });
+        toast({ title: `Used ${fmtQty(n)} ${item.unit} of ${item.name}`, description: 'Your household shelf has been updated.', variant: 'success' });
+        onClose();
+      },
+      onError: (e) => {
+        invalidate();
+        playSound('error', session?.user.id ?? null, { eventKey: `consume-error:${hid}:${item.id}:${key.current}` });
+        setErr(errMsg(e));
+      },
     });
   };
   return (
@@ -248,6 +302,7 @@ export function DeleteDialog({ hid, item, onClose }: { hid: string; item: Invent
   const del = useDeleteItem();
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
+  const { session } = useAuth();
   return (
     <AlertDialog open={!!item} onOpenChange={(o) => !o && onClose()}>
       <AlertDialogContent className="rounded-3xl">
@@ -262,8 +317,11 @@ export function DeleteDialog({ hid, item, onClose }: { hid: string; item: Invent
               e.preventDefault();
               if (!item) return;
               del.mutate({ householdId: hid, itemId: item.id }, {
-                onSuccess: () => { invalidate(); toast({ title: `${item.name} removed` }); onClose(); },
-                onError: (er) => toast({ title: 'Could not remove', description: errMsg(er), variant: 'destructive' }),
+                onSuccess: () => { invalidate(); toast({ title: `${item.name} removed`, description: 'The change is reflected on your shared shelf.', variant: 'success' }); onClose(); },
+                onError: (er) => {
+                  playSound('error', session?.user.id ?? null, { eventKey: `item-delete-error:${hid}:${item.id}` });
+                  toast({ title: 'Could not remove', description: errMsg(er), variant: 'destructive' });
+                },
               });
             }}>{del.isPending ? 'Removing...' : 'Remove'}</AlertDialogAction>
         </AlertDialogFooter>
@@ -276,13 +334,24 @@ export function useToggleLow(hid: string) {
   const update = useUpdateItem();
   const invalidate = useInvalidateHousehold(hid);
   const { toast } = useToast();
+  const { session } = useAuth();
   return {
     pendingId: update.isPending ? update.variables?.itemId : undefined,
     toggle: (i: InventoryItem) => {
       const category = (CATEGORIES as readonly string[]).includes(i.category) ? (i.category as ItemInputCategory) : 'Other';
       update.mutate({ householdId: hid, itemId: i.id, data: { name: i.name, category, quantity: i.quantity, unit: i.unit, lowThreshold: i.lowThreshold, runningLow: !i.runningLow, version: i.version } }, {
-        onSuccess: invalidate,
-        onError: (e) => { invalidate(); toast({ title: isConflict(e) ? 'Someone just changed this' : 'Could not update', description: isConflict(e) ? 'We refreshed it. Try again.' : errMsg(e), variant: 'destructive' }); },
+        onSuccess: () => {
+          invalidate();
+          toast({
+            title: i.runningLow ? `${i.name} is no longer flagged low` : `${i.name} flagged as running low`,
+            variant: 'success',
+          });
+        },
+        onError: (e) => {
+          invalidate();
+          playSound('error', session?.user.id ?? null, { eventKey: `low-flag-error:${hid}:${i.id}:${i.version}` });
+          toast({ title: isConflict(e) ? 'Someone just changed this' : 'Could not update', description: isConflict(e) ? 'We refreshed it. Try again.' : errMsg(e), variant: 'destructive' });
+        },
       });
     },
   };

@@ -24,6 +24,8 @@ import {
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useHousehold } from '@/lib/household';
+import { useAuth } from '@/lib/auth';
+import { playSound } from '@/lib/sound-effects';
 import { usePageMeta, errMsg } from '@/lib/util';
 import { Button } from '@/components/ui/button';
 import { PageHead, ErrorPanel } from '@/components/homi';
@@ -133,6 +135,8 @@ export default function PurchasingAgent() {
   const { current } = useHousehold();
   const householdId = current?.id ?? '';
   const isAdmin = current?.role === 'admin';
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [message, setMessage] = useState('');
@@ -179,13 +183,18 @@ export default function PurchasingAgent() {
       },
       {
         onSuccess: async (result) => {
+          const requestEventKey = requestKey.current?.key;
           requestKey.current = null;
           setLatestResult(result);
           setMessage('');
           await refreshOverview();
-          toast({ title: 'Request sent', description: 'Homi prepared a draft for household review. Nothing was ordered.' });
+          playSound('ai-complete', userId, { eventKey: `agent-request:${householdId}:${requestEventKey ?? result.activity[0]?.id ?? 'completed'}` });
+          toast({ title: 'Draft ready for review', description: 'Nothing was ordered. A household admin must authorize the exact proposal.', variant: 'success' });
         },
-        onError: (error) => toast({ title: 'Request could not be sent', description: errMsg(error), variant: 'destructive' }),
+        onError: (error) => {
+          playSound('error', userId, { eventKey: `agent-request-error:${householdId}:${requestKey.current?.key ?? 'request'}` });
+          toast({ title: 'Request could not be sent', description: errMsg(error), variant: 'destructive' });
+        },
       },
     );
   };
@@ -203,9 +212,12 @@ export default function PurchasingAgent() {
       {
         onSuccess: async () => {
           await refreshOverview();
-          toast({ title: 'Household limit updated', description: 'Existing proposals were checked against the new limit.' });
+          toast({ title: 'Household limit updated', description: 'Existing proposals were checked against the new limit.', variant: 'success' });
         },
-        onError: (error) => toast({ title: 'Limit could not be saved', description: errMsg(error), variant: 'destructive' }),
+        onError: (error) => {
+          playSound('error', userId, { eventKey: `agent-limit-error:${householdId}` });
+          toast({ title: 'Limit could not be saved', description: errMsg(error), variant: 'destructive' });
+        },
       },
     );
   };
@@ -224,9 +236,19 @@ export default function PurchasingAgent() {
       {
         onSuccess: async () => {
           await refreshOverview();
-          toast({ title: decision === 'approve' ? 'Proposal approved' : 'Proposal rejected' });
+          if (decision === 'approve') {
+            playSound('approval', userId, { eventKey: `agent-approval:${householdId}:${proposalId}` });
+          }
+          toast({
+            title: decision === 'approve' ? 'Proposal approved' : 'Proposal rejected',
+            description: decision === 'approve' ? 'The household admin authorized this proposal.' : 'No purchase was recorded.',
+            variant: 'success',
+          });
         },
-        onError: (error) => toast({ title: 'Decision could not be saved', description: errMsg(error), variant: 'destructive' }),
+        onError: (error) => {
+          playSound('error', userId, { eventKey: `agent-decision-error:${householdId}:${proposalId}` });
+          toast({ title: 'Decision could not be saved', description: errMsg(error), variant: 'destructive' });
+        },
       },
     );
   };
@@ -237,12 +259,17 @@ export default function PurchasingAgent() {
       {
         onSuccess: async () => {
           await refreshOverview();
+          playSound('simulated-purchase', userId, { eventKey: `agent-simulation:${householdId}:${proposalId}` });
           toast({
             title: 'Simulation recorded',
             description: 'This is a simulated order only. No payment or retailer order was made.',
+            variant: 'success',
           });
         },
-        onError: (error) => toast({ title: 'Could not record simulation', description: errMsg(error), variant: 'destructive' }),
+        onError: (error) => {
+          playSound('error', userId, { eventKey: `agent-simulation-error:${householdId}:${proposalId}` });
+          toast({ title: 'Could not record simulation', description: errMsg(error), variant: 'destructive' });
+        },
       },
     );
   };
@@ -344,14 +371,19 @@ export default function PurchasingAgent() {
                         {data.remainingRequestsToday} requests remaining today
                       </p>
                       <Button type="submit" className="rounded-full" disabled={requestMutation.isPending || data.remainingRequestsToday === 0 || message.trim().length < 3}>
-                        <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+                        <Send className={`mr-2 h-4 w-4 ${requestMutation.isPending ? 'animate-pulse' : ''}`} aria-hidden="true" />
                         {requestMutation.isPending ? 'Preparing request…' : 'Send request'}
                       </Button>
                     </div>
                     {requestMutation.isPending && (
-                      <div className="mt-4 space-y-2" aria-live="polite" aria-label="Preparing recommendations">
-                        <div className="h-3 w-2/3 animate-pulse rounded-full bg-muted" />
-                        <div className="h-3 w-1/2 animate-pulse rounded-full bg-muted/70" />
+                      <div className="mt-4 flex items-center gap-2 rounded-2xl border border-primary/10 bg-secondary/30 px-4 py-3 text-sm text-muted-foreground" role="status" aria-live="polite" aria-label="Preparing recommendations">
+                        <Sparkles className="h-4 w-4 shrink-0 animate-pulse text-primary" aria-hidden="true" />
+                        <span>Homi is checking the household catalog and preparing recommendations</span>
+                        <span className="flex gap-1" aria-hidden="true">
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:150ms]" />
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:300ms]" />
+                        </span>
                       </div>
                     )}
                   </form>

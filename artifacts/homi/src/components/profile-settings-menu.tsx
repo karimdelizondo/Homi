@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Palette, UserRound } from 'lucide-react';
+import { Palette, UserRound, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -10,10 +10,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AppearanceDialog } from '@/components/appearance-dialog';
+import { SoundPreferencesDialog } from '@/components/sound-preferences-dialog';
 import { ProfilePhotoEditor, ProfilePhotoManager } from '@/components/photo-surfaces';
 
 export function ProfileSettingsMenu({ name, userId }: { name: string; userId: string | null }) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [soundOpen, setSoundOpen] = useState(false);
   const [profilePhotoOpen, setProfilePhotoOpen] = useState(false);
 
   return (
@@ -46,9 +48,17 @@ export function ProfileSettingsMenu({ name, userId }: { name: string; userId: st
             <Palette className="h-4 w-4" aria-hidden="true" />
             Appearance
           </DropdownMenuItem>
+          <DropdownMenuItem
+            data-testid="menu-sound-preferences"
+            onSelect={() => setSoundOpen(true)}
+          >
+            <Volume2 className="h-4 w-4" aria-hidden="true" />
+            Sound preferences
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />
+      <SoundPreferencesDialog open={soundOpen} onOpenChange={setSoundOpen} userId={userId} />
       <ProfilePhotoEditor
         name={name}
         userId={userId}

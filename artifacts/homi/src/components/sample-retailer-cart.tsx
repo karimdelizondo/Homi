@@ -128,6 +128,7 @@ export function SampleRetailerCart({
     toast({
       title: "Proposals sent for household review",
       description: "Illustrative estimates only. No order, payment, or inventory change was made.",
+      variant: "success",
     });
     onClose();
     setLocation("/purchases");

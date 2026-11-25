@@ -22,6 +22,7 @@ import { usePageMeta, errMsg } from '@/lib/util';
 import { Button } from '@/components/ui/button';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
 import { useToast } from '@/hooks/use-toast';
+import { playSound } from '@/lib/sound-effects';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
@@ -78,30 +79,48 @@ export default function Purchases() {
   });
   const decision = useDecidePurchaseProposal({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async (_result, variables) => {
         await queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) });
-        toast({ title: 'Proposal decision saved' });
+        const approved = variables.data.decision === 'approve';
+        if (approved) {
+          playSound('approval', userId ?? null, { eventKey: `proposal-approval:${householdId}:${variables.proposalId}` });
+        }
+        toast({
+          title: approved ? 'Proposal approved' : 'Proposal rejected',
+          description: approved ? 'The household admin authorized this proposal.' : 'No purchase was recorded.',
+          variant: 'success',
+        });
       },
-      onError: (error) => toast({ title: 'Could not update proposal', description: errMsg(error), variant: 'destructive' }),
+      onError: (error) => {
+        playSound('error', userId ?? null, { eventKey: `purchase-decision-error:${householdId}` });
+        toast({ title: 'Could not update proposal', description: errMsg(error), variant: 'destructive' });
+      },
     },
   });
   const record = useRecordSimulatedPurchase({
     mutation: {
-      onSuccess: async (result) => {
+      onSuccess: async (result, variables) => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey(householdId) }),
           queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey(householdId) }),
           queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey(householdId) }),
           queryClient.invalidateQueries({ queryKey: getListActivityQueryKey(householdId) }),
         ]);
+        playSound('simulated-purchase', userId ?? null, {
+          eventKey: `simulated-purchase:${householdId}:${variables.proposalId}`,
+        });
         toast({
           title: 'Simulated purchase recorded',
           description: result.inventoryUnitsAdded > 0 && result.inventoryUnit
             ? `Inventory adjustment recorded once: +${result.inventoryUnitsAdded} ${result.inventoryUnit}. No retailer order or real payment was made.`
             : 'The simulated purchase was recorded, but no inventory adjustment was saved.',
+          variant: 'success',
         });
       },
-      onError: (error) => toast({ title: 'Could not record simulation', description: errMsg(error), variant: 'destructive' }),
+      onError: (error) => {
+        playSound('error', userId ?? null, { eventKey: `purchase-simulation-error:${householdId}` });
+        toast({ title: 'Could not record simulation', description: errMsg(error), variant: 'destructive' });
+      },
     },
   });
   const contribution = useStartPurchaseContribution({

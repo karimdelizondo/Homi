@@ -372,6 +372,70 @@
   --warn: 26 71% 55%;
 }
 
+/* Dark appearance keeps the selected palette's identity while using readable
+   semantic surfaces across pages, forms, dialogs, menus, and notifications. */
+:root.dark[data-homi-theme] {
+  --background: 154 20% 10%;
+  --foreground: 42 32% 93%;
+  --border: 152 13% 27%;
+  --card: 153 19% 14%;
+  --card-foreground: 42 32% 93%;
+  --card-border: 152 13% 28%;
+  --sidebar: 153 20% 12%;
+  --sidebar-foreground: 42 32% 93%;
+  --sidebar-border: 152 13% 27%;
+  --sidebar-primary: 144 29% 66%;
+  --sidebar-primary-foreground: 153 24% 11%;
+  --sidebar-accent: 151 19% 23%;
+  --sidebar-accent-foreground: 42 32% 93%;
+  --popover: 153 19% 15%;
+  --popover-foreground: 42 32% 93%;
+  --popover-border: 152 13% 28%;
+  --primary: 144 29% 66%;
+  --primary-foreground: 153 24% 11%;
+  --secondary: 151 19% 24%;
+  --secondary-foreground: 42 32% 93%;
+  --muted: 153 16% 20%;
+  --muted-foreground: 42 13% 74%;
+  --accent: 19 54% 63%;
+  --accent-foreground: 153 24% 11%;
+  --destructive: 2 58% 61%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 152 13% 31%;
+  --ring: 144 29% 66%;
+  --chart-1: 144 29% 66%;
+  --chart-2: 19 54% 63%;
+  --chart-3: 2 58% 61%;
+  --chart-4: 112 30% 63%;
+  --chart-5: 38 72% 65%;
+  --ok: 145 43% 63%;
+  --warn: 32 83% 66%;
+}
+
+:root.dark[data-homi-theme='blueberry-sky'] {
+  --primary: 222 73% 76%;
+  --primary-foreground: 222 34% 12%;
+  --secondary: 224 34% 28%;
+  --secondary-foreground: 42 32% 93%;
+  --accent: 205 62% 67%;
+  --accent-foreground: 222 34% 12%;
+  --sidebar-primary: 222 73% 76%;
+  --ring: 222 73% 76%;
+  --chart-1: 222 73% 76%;
+}
+
+:root.dark[data-homi-theme='rose-berry'] {
+  --primary: 333 49% 75%;
+  --primary-foreground: 330 29% 12%;
+  --secondary: 332 27% 29%;
+  --secondary-foreground: 42 32% 93%;
+  --accent: 11 62% 67%;
+  --accent-foreground: 330 29% 12%;
+  --sidebar-primary: 333 49% 75%;
+  --ring: 333 49% 75%;
+  --chart-1: 333 49% 75%;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -504,6 +568,25 @@ body::before { content:''; position:fixed; inset:0; pointer-events:none; z-index
 .rise { animation: rise .2s cubic-bezier(.2,.7,.2,1) both; }
 .meter-fill { transition: width .22s cubic-bezier(.2,.7,.2,1); }
 .homi-surface { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+@keyframes quantity-bump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.quantity-changed { animation: quantity-bump .24s ease-out; }
+@keyframes restock-highlight {
+  0% { background-color: transparent; }
+  40% { background-color: hsl(var(--ok) / .16); }
+  100% { background-color: transparent; }
+}
+.restock-highlight { animation: restock-highlight .72s ease-out; }
+@keyframes bell-arrival {
+  0%, 100% { transform: rotate(0); }
+  22% { transform: rotate(-14deg); }
+  48% { transform: rotate(11deg); }
+  72% { transform: rotate(-6deg); }
+}
+.bell-arrival { animation: bell-arrival .48s ease-in-out; transform-origin: 50% 15%; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .homi-surface:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -20px hsl(var(--primary) / .45); }
 }

@@ -12,7 +12,7 @@ import { householdMembershipQueryKey } from '@/lib/household-selection-state';
 import { useAuth } from '@/lib/auth';
 import { errMsg, formatInviteCode, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, SkeletonRows } from '@/components/homi';
-import { MemberList } from '@/components/views';
+import { MemberAvatarGroup, MemberList } from '@/components/views';
 import { HouseholdPhoto } from '@/components/photo-surfaces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,8 +37,11 @@ export default function HouseholdPage() {
       {current && <div className="mb-6"><HouseholdPhoto household={current} prominent /></div>}
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className="homi-surface rise rounded-3xl border border-card-border bg-card p-6 shadow-sm">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-2xl font-semibold">Roommates</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <MemberAvatarGroup members={members.data ?? []} />
+              <h2 className="font-display text-2xl font-semibold">Roommates</h2>
+            </div>
             <span className="font-mono text-xs text-muted-foreground">{members.data?.length ?? 0} of 5</span>
           </div>
           <div className="mt-3">
@@ -126,6 +129,7 @@ function DeleteHousehold({ household, households }: { household: Household; hous
           description: finalState.households.length
             ? 'Your other household is ready.'
             : 'Your account is still active. You can join or create a household.',
+          variant: 'success',
         });
       },
     });

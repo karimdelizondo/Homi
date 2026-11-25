@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ComponentType, type ReactNode, Suspense, lazy, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -12,13 +12,13 @@ import { RequireAuth } from '@/components/shell';
 import NotFound from '@/pages/not-found';
 import AuthPage from '@/pages/auth';
 import Onboarding from '@/pages/onboarding';
-import Dashboard from '@/pages/dashboard';
-import Inventory from '@/pages/inventory';
-import ActivityPage from '@/pages/activity';
-import HouseholdPage from '@/pages/household';
-import Demo from '@/pages/demo';
-import Purchases from '@/pages/purchases';
-import PurchasingAgent from '@/pages/purchasing-agent';
+const Dashboard = lazy(() => import('@/pages/dashboard'));
+const Inventory = lazy(() => import('@/pages/inventory'));
+const ActivityPage = lazy(() => import('@/pages/activity'));
+const HouseholdPage = lazy(() => import('@/pages/household'));
+const Demo = lazy(() => import('@/pages/demo'));
+const Purchases = lazy(() => import('@/pages/purchases'));
+const PurchasingAgent = lazy(() => import('@/pages/purchasing-agent'));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (n, e) => n < 1 && (e as { status?: number })?.status !== 401 && (e as { status?: number })?.status !== 403, refetchOnWindowFocus: true } },
@@ -29,19 +29,44 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={AuthPage} />
-        <Route path="/demo" component={Demo} />
+        <Route path="/demo">{() => <Suspense fallback={<RouteChunkSkeleton />}><Demo /></Suspense>}</Route>
         <Route path="/join" component={OnboardingEntry} />
         <Route path="/j/:inviteCode" component={OnboardingEntry} />
         <Route path="/onboarding" component={OnboardingEntry} />
-        <Route path="/dashboard">{() => <RequireAuth><Dashboard /></RequireAuth>}</Route>
-        <Route path="/inventory">{() => <RequireAuth><Inventory /></RequireAuth>}</Route>
-        <Route path="/activity">{() => <RequireAuth><ActivityPage /></RequireAuth>}</Route>
-        <Route path="/household">{() => <RequireAuth><HouseholdPage /></RequireAuth>}</Route>
-        <Route path="/purchases">{() => <RequireAuth><Purchases /></RequireAuth>}</Route>
-        <Route path="/purchasing-agent">{() => <RequireAuth><PurchasingAgent /></RequireAuth>}</Route>
+        <Route path="/dashboard">{() => <AuthenticatedPage Page={Dashboard} />}</Route>
+        <Route path="/inventory">{() => <AuthenticatedPage Page={Inventory} />}</Route>
+        <Route path="/activity">{() => <AuthenticatedPage Page={ActivityPage} />}</Route>
+        <Route path="/household">{() => <AuthenticatedPage Page={HouseholdPage} />}</Route>
+        <Route path="/purchases">{() => <AuthenticatedPage Page={Purchases} />}</Route>
+        <Route path="/purchasing-agent">{() => <AuthenticatedPage Page={PurchasingAgent} />}</Route>
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>
+  );
+}
+
+function AuthenticatedPage({ Page }: { Page: ComponentType }) {
+  return (
+    <RequireAuth>
+      <Suspense fallback={<RouteChunkSkeleton />}>
+        <Page />
+      </Suspense>
+    </RequireAuth>
+  );
+}
+
+function RouteChunkSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6 md:px-8 md:py-10" role="status" aria-label="Loading page">
+      <div className="h-9 w-48 animate-pulse rounded-xl bg-muted/75" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-24 animate-pulse rounded-2xl bg-card" />)}
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="h-64 animate-pulse rounded-3xl bg-muted/60" />
+        <div className="h-64 animate-pulse rounded-3xl bg-muted/40" />
+      </div>
+    </div>
   );
 }
 

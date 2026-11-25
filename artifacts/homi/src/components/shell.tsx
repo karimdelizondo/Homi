@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { NotificationBell } from '@/components/notification-bell';
 import { ProfileSettingsMenu } from '@/components/profile-settings-menu';
+import { playSound, unlockAudio } from '@/lib/sound-effects';
+import { getScrollPosition, saveScrollPosition, scrollPositionKey } from '@/lib/scroll-position';
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: Gauge },
@@ -52,11 +54,27 @@ function AppShell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
   const { households, current, select } = useHousehold();
   const { signOut, session } = useAuth();
+  const userId = session?.user.id ?? null;
   const name = (session?.user.user_metadata?.display_name as string | undefined) ?? session?.user.email ?? '';
   useEffect(() => {
-    // Some browsers return a Promise here. It is not a React cleanup function.
-    window.scrollTo(0, 0);
-  }, [loc]);
+    const unlockOnGesture = () => unlockAudio(userId);
+    document.addEventListener('pointerdown', unlockOnGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', unlockOnGesture, true);
+    return () => {
+      document.removeEventListener('pointerdown', unlockOnGesture, true);
+      document.removeEventListener('keydown', unlockOnGesture, true);
+    };
+  }, [userId]);
+  useEffect(() => {
+    const key = scrollPositionKey(userId, current?.id, loc);
+    window.scrollTo(0, getScrollPosition(key));
+    return () => saveScrollPosition(key, window.scrollY);
+  }, [loc, current?.id, userId]);
+
+  const navigate = (href: string) => {
+    if (loc !== href) playSound('navigation', userId);
+  };
+
   return (
     <div className="min-h-[100dvh] pb-24 md:pb-0">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
@@ -66,7 +84,7 @@ function AppShell({ children }: { children: ReactNode }) {
             {NAV.map((n) => {
               const active = loc === n.href;
               return (
-                <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined}
+                <Link key={n.href} href={n.href} onClick={() => navigate(n.href)} data-testid={`link-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined}
                   className={cn('relative inline-flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors duration-200', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground')}>
                   <n.icon className="h-4 w-4" aria-hidden="true" />
                   {n.label}
@@ -77,7 +95,7 @@ function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {households && households.length > 1 ? (
               <Select value={current?.id} onValueChange={select}>
-                <SelectTrigger data-testid="select-household" aria-label="Select household" className="h-10 w-[min(23vw,150px)] rounded-full border-border/80 bg-card text-[10px] font-medium sm:w-[170px] sm:text-sm"><SelectValue /></SelectTrigger>
+                <SelectTrigger data-testid="select-household" aria-label="Select household" title="Change household" className="h-10 w-[min(23vw,150px)] rounded-full border-border/80 bg-card text-[10px] font-medium sm:w-[170px] sm:text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {households.map((h) => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}
                 </SelectContent>
@@ -97,7 +115,7 @@ function AppShell({ children }: { children: ReactNode }) {
         {NAV.map((n) => {
           const active = loc === n.href;
           return (
-            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} title={n.label} className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition-colors sm:text-[11px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
+            <Link key={n.href} href={n.href} onClick={() => navigate(n.href)} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} title={n.label} className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition-colors sm:text-[11px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
               <n.icon className="h-[18px] w-[18px]" aria-hidden="true" />{n.label}
             </Link>
           );

@@ -4,6 +4,7 @@ import { Camera, ImagePlus, LoaderCircle, Trash2, Upload, X } from 'lucide-react
 import type { Household, Member } from '@workspace/api-client-react';
 import { getListHouseholdsQueryKey, getListMembersQueryKey } from '@workspace/api-client-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { useOwnProfilePhotoPath, useOwnProfilePhotoUrl, usePrivatePhotoUrl } from '@/lib/photo-queries';
@@ -117,7 +118,7 @@ export function ProfilePhotoManager({ name, onOpen }: { name: string; onOpen: ()
       className="group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Avatar className="h-10 w-10 border border-border">
-        {imageUrl && <AvatarImage src={imageUrl} alt={`${name || 'Your'} profile`} data-testid="img-own-profile-photo" />}
+        {imageUrl && <AvatarImage src={imageUrl} alt={`${name || 'Your'} profile`} loading="lazy" decoding="async" data-testid="img-own-profile-photo" />}
         <AvatarFallback className="bg-secondary text-xs font-semibold text-secondary-foreground">{initials(name)}</AvatarFallback>
       </Avatar>
       <span className="min-w-0 flex-1">
@@ -161,8 +162,8 @@ export function ProfilePhotoEditor({
 export function MemberPhotoAvatar({ member, className = '' }: { member: Member; className?: string }) {
   const imageUrl = usePrivatePhotoUrl(member.photoPath);
   return (
-    <Avatar className={`h-10 w-10 border border-border/70 ${className}`}>
-      {imageUrl && <AvatarImage src={imageUrl} alt={`${member.displayName} profile`} data-testid={`img-member-photo-${member.userId}`} />}
+    <Avatar className={cn('h-10 w-10 border border-border/70', className)}>
+      {imageUrl && <AvatarImage src={imageUrl} alt={`${member.displayName} profile`} loading="lazy" decoding="async" data-testid={`img-member-photo-${member.userId}`} />}
       <AvatarFallback className="bg-secondary font-semibold text-secondary-foreground">{initials(member.displayName)}</AvatarFallback>
     </Avatar>
   );
@@ -256,7 +257,7 @@ function PhotoEditorDialog({
       await invalidatePhotoQueries();
       setFile(null);
       setSuccess('Photo updated.');
-      toast({ title: 'Photo updated', description: result.cleanupComplete ? 'Your new photo is ready.' : 'Your new photo is ready. Older photo cleanup will finish shortly.' });
+      toast({ title: 'Photo updated', description: result.cleanupComplete ? 'Your new photo is ready.' : 'Your new photo is ready. Older photo cleanup will finish shortly.', variant: 'success' });
     } catch (caught) {
       setError(errMsg(caught));
     } finally {
@@ -274,7 +275,7 @@ function PhotoEditorDialog({
       await invalidatePhotoQueries();
       setConfirmRemoval(false);
       setSuccess('Photo removed.');
-      toast({ title: 'Photo removed', description: result.cleanupComplete ? 'The fallback is now shown.' : 'The photo is removed. Older file cleanup will finish shortly.' });
+      toast({ title: 'Photo removed', description: result.cleanupComplete ? 'The fallback is now shown.' : 'The photo is removed. Older file cleanup will finish shortly.', variant: 'success' });
     } catch (caught) {
       setError(errMsg(caught));
       setConfirmRemoval(false);

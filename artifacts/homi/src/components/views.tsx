@@ -76,7 +76,7 @@ export function SummaryMetrics({ s }: { s: Summary }) {
 }
 
 function MetricCard({ label, value, icon: Icon, tone = 'default', testId }: { label: string; value: number; icon: typeof Boxes; tone?: 'default' | 'warn' | 'danger'; testId: string }) {
-  const iconColor = tone === 'warn' ? 'text-[hsl(30_70%_34%)]' : tone === 'danger' ? 'text-destructive' : 'text-primary';
+  const iconColor = tone === 'warn' ? 'text-[hsl(30_70%_34%)] dark:text-[hsl(var(--warn))]' : tone === 'danger' ? 'text-destructive' : 'text-primary';
   return (
     <div data-testid={testId} className="homi-surface rounded-2xl border border-card-border bg-card p-3.5 shadow-sm sm:p-4">
       <div className="flex items-center gap-2 text-muted-foreground">
@@ -141,5 +141,27 @@ export function MemberList({ members }: { members: Member[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+export function MemberAvatarGroup({ members }: { members: Member[] }) {
+  if (members.length === 0) return null;
+  const visible = members.slice(0, 5);
+  const remaining = Math.max(0, members.length - visible.length);
+  return (
+    <div className="flex items-center -space-x-2" role="group" aria-label={`${members.length} household ${members.length === 1 ? 'member' : 'members'}`}>
+      {visible.map((member) => (
+        <MemberPhotoAvatar
+          key={member.userId}
+          member={member}
+          className="h-8 w-8 border-2 border-card"
+        />
+      ))}
+      {remaining > 0 && (
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold text-muted-foreground" aria-label={`${remaining} more`}>
+          +{remaining}
+        </span>
+      )}
+    </div>
   );
 }

@@ -108,5 +108,10 @@ export function collectNewNotificationIds(
 ): string[] {
   const fresh = initialized ? currentIds.filter((id) => !knownIds.has(id)) : [];
   currentIds.forEach((id) => knownIds.add(id));
+  while (knownIds.size > 256) {
+    const oldest = knownIds.values().next().value;
+    if (oldest === undefined) break;
+    knownIds.delete(oldest);
+  }
   return fresh;
 }
