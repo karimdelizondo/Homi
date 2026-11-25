@@ -27,7 +27,7 @@ test("activity filters keep all event types under All and classify supported cha
   assert.equal(activityFilterForType("provider_specific_event"), null);
 });
 
-test("activity groups sort naturally by local calendar date and keep events together", () => {
+test("activity groups events by local date while preserving the API order", () => {
   const first = new Date(2026, 10, 25, 9, 0).toISOString();
   const laterSameDay = new Date(2026, 10, 25, 17, 0).toISOString();
   const priorDay = new Date(2026, 10, 24, 18, 0).toISOString();

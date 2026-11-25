@@ -46,6 +46,7 @@ export function InventoryAgent({ householdId }: { householdId: string }) {
           <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />{busy ? 'Checking stock…' : 'Check my shelf'}
         </Button>
       </div>
+      {busy && <p className="mt-3 text-sm text-muted-foreground" role="status" aria-live="polite">Checking your shelf and preparing recommendations…</p>}
       {error && <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p>}
       {review && (
         <div className="mt-5 border-t border-accent/15 pt-4" aria-live="polite" aria-busy={busy}>

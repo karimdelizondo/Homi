@@ -14,7 +14,7 @@ export function Logo({ light = false, className }: { light?: boolean; className?
       <img
         src={`${import.meta.env.BASE_URL}homi-logo-concept1.png`}
         alt="Homi"
-        className="block h-auto w-[76px] max-w-full sm:w-[120px] lg:w-[132px]"
+        className="block h-auto w-[84px] max-w-full min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]"
       />
     </span>
   );

@@ -97,7 +97,7 @@ function AppShell({ children }: { children: ReactNode }) {
         {NAV.map((n) => {
           const active = loc === n.href;
           return (
-            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} title={n.label} className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[9px] font-semibold leading-tight transition-colors sm:text-[10px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
+            <Link key={n.href} href={n.href} data-testid={`mobile-nav-${n.label.toLowerCase()}`} aria-current={active ? 'page' : undefined} title={n.label} className={cn('flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-semibold leading-tight transition-colors sm:text-[11px]', active ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-secondary/60')}>
               <n.icon className="h-[18px] w-[18px]" aria-hidden="true" />{n.label}
             </Link>
           );

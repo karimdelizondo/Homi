@@ -96,9 +96,9 @@ export function ActivityList({ events }: { events: InventoryEvent[] }) {
     <div className="space-y-6">
       {groups.map((group) => (
         <section key={group.key} aria-labelledby={`activity-day-${group.key}`}>
-          <h2 id={`activity-day-${group.key}`} className="mb-2 border-b border-border/70 pb-2 font-mono text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
+          <h3 id={`activity-day-${group.key}`} className="mb-2 border-b border-border/70 pb-2 font-mono text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
             {group.date ? isToday(group.date) ? 'Today' : isYesterday(group.date) ? 'Yesterday' : format(group.date, 'EEEE, MMMM d, yyyy') : 'Date unavailable'}
-          </h2>
+          </h3>
           <ol className="relative space-y-1 before:absolute before:bottom-4 before:left-[19px] before:top-4 before:w-px before:bg-border">
             {group.events.map((e, idx) => {
               const type = e.eventType.toLowerCase();
@@ -112,7 +112,7 @@ export function ActivityList({ events }: { events: InventoryEvent[] }) {
                   <div className="min-w-0 flex-1 pt-1">
                     <p className="text-sm leading-relaxed"><b>{e.actorName}</b> {verb} <b>{e.itemName}</b></p>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <time dateTime={e.createdAt}>{Number.isNaN(timestamp.getTime()) ? 'Time unavailable' : formatDistanceToNow(timestamp, { addSuffix: true })}</time>
+                      <time dateTime={e.createdAt}>{Number.isNaN(timestamp.getTime()) ? 'Time unavailable' : `${formatDistanceToNow(timestamp, { addSuffix: true })} · ${format(timestamp, 'h:mm a')}`}</time>
                       {simulated && <span className="rounded-full bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">Simulated purchase</span>}
                     </div>
                   </div>
