@@ -5,16 +5,31 @@ import { errMsg, isSetupError, type Health } from '@/lib/util';
 import { cn } from '@/lib/utils';
 
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
+  const logoSrc = `${import.meta.env.BASE_URL}homi-logo-concept1.png`;
+
   return (
     <span className={cn(
       'inline-flex w-fit min-w-0 items-center',
-      light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1',
+      light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1 dark:bg-[hsl(var(--primary))]',
       className,
     )}>
-      <img
-        src={`${import.meta.env.BASE_URL}homi-logo-concept1.png`}
-        alt="Homi"
-        className="block h-auto w-[84px] max-w-full min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]"
+      <span
+        role="img"
+        aria-label="Homi"
+        className={cn(
+          'block aspect-[3/1] w-[84px] max-w-full bg-[hsl(var(--primary))] min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]',
+          light && 'dark:bg-[hsl(var(--primary-foreground))]',
+        )}
+        style={{
+          WebkitMaskImage: `url("${logoSrc}")`,
+          maskImage: `url("${logoSrc}")`,
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskPosition: 'center',
+          maskPosition: 'center',
+          WebkitMaskSize: 'contain',
+          maskSize: 'contain',
+        }}
       />
     </span>
   );
