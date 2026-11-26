@@ -5,3 +5,4 @@
 - [Simulated purchase inventory updates](simulated-purchase-inventory.md) — stock increases only when an admin records a simulation, never from Test Mode contributions alone.
 - [Household deletion allowlist](household-delete-allowlist.md) — new household tables must be included in the guarded deletion RPC’s descendant, RLS, and scoped-delete checks.
 - [Grouped purchase authorization](grouped-purchase-authorization.md) — grouped proposals must guard existing per-item decision and receipt RPCs against authorization bypass.
+- [Development Crossmint migrations](development-crossmint-migrations.md) — prepare Development checkout schema without installing migration 018 automation.
