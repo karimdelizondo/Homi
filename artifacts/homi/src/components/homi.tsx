@@ -2,35 +2,69 @@ import type { ReactNode } from 'react';
 import { Activity, AlertTriangle, Database, PackageOpen, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { errMsg, isSetupError, type Health } from '@/lib/util';
+import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
-  const logoSrc = `${import.meta.env.BASE_URL}homi-logo-concept1.png`;
+  const { activeTheme } = useTheme();
+  const base = import.meta.env.BASE_URL;
 
   return (
     <span className={cn(
       'inline-flex w-fit min-w-0 items-center',
-      light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1 dark:bg-[hsl(var(--primary))]',
+      light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1',
       className,
     )}>
-      <span
-        role="img"
-        aria-label="Homi"
-        className={cn(
-          'block aspect-[3/1] w-[84px] max-w-full bg-[hsl(var(--primary))] min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]',
-          light && 'dark:bg-[hsl(var(--primary-foreground))]',
-        )}
-        style={{
-          WebkitMaskImage: `url("${logoSrc}")`,
-          maskImage: `url("${logoSrc}")`,
-          WebkitMaskRepeat: 'no-repeat',
-          maskRepeat: 'no-repeat',
-          WebkitMaskPosition: 'center',
-          maskPosition: 'center',
-          WebkitMaskSize: 'contain',
-          maskSize: 'contain',
-        }}
-      />
+      {activeTheme === 'sage-peach' ? (
+        <img
+          src={`${base}homi-logo-concept1.png`}
+          alt="Homi"
+          className="block h-auto w-[84px] max-w-full min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]"
+        />
+      ) : (
+        <span
+          role="img"
+          aria-label="Homi"
+          className="relative isolate block aspect-[3/1] w-[84px] max-w-full min-[360px]:w-[104px] sm:w-[120px] lg:w-[132px]"
+        >
+          <img
+            src={`${base}homi-logo-concept1.png`}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-contain"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-[hsl(var(--primary))]"
+            style={{
+              WebkitMaskImage: `url("${base}homi-logo-primary-mask.png")`,
+              maskImage: `url("${base}homi-logo-primary-mask.png")`,
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+              mixBlendMode: 'color',
+            }}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-[hsl(var(--accent))]"
+            style={{
+              WebkitMaskImage: `url("${base}homi-logo-accent-mask.png")`,
+              maskImage: `url("${base}homi-logo-accent-mask.png")`,
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+              mixBlendMode: 'color',
+            }}
+          />
+        </span>
+      )}
     </span>
   );
 }
