@@ -107,7 +107,7 @@ export function MonthlyBudgetCard({
     <>
       <section
         aria-labelledby="monthly-budget-heading"
-        className="homi-surface mb-10 rounded-3xl border border-card-border bg-card p-5 shadow-sm sm:p-6"
+        className="monthly-budget-surface homi-surface rounded-3xl border border-card-border bg-card p-5 shadow-sm sm:p-6"
         data-testid="monthly-budget-card"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

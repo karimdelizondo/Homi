@@ -604,6 +604,16 @@ body {
     );
   box-shadow: inset 0 1px 0 hsl(var(--primary-foreground) / .14);
 }
+.monthly-budget-surface {
+  background-image:
+    radial-gradient(34rem 18rem at 100% 0%, hsl(var(--accent) / .12), transparent 72%),
+    linear-gradient(140deg, hsl(var(--secondary) / .16), transparent 62%);
+}
+.dark .monthly-budget-surface {
+  background-image:
+    radial-gradient(34rem 18rem at 100% 0%, hsl(var(--accent) / .09), transparent 72%),
+    linear-gradient(140deg, hsl(var(--secondary) / .12), transparent 62%);
+}
 .dark .chinook-sky {
   color: hsl(var(--foreground));
   background:

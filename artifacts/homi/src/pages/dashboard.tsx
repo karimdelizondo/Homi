@@ -1,6 +1,6 @@
 import { Link } from 'wouter';
 import { ArrowRight } from 'lucide-react';
-import { useGetSummary, getGetSummaryQueryKey, useListInventory, getListInventoryQueryKey, useListActivity, getListActivityQueryKey } from '@workspace/api-client-react';
+import { useGetSummary, getGetSummaryQueryKey, useListInventory, getListInventoryQueryKey, useListActivity, getListActivityQueryKey, useListPurchases, getListPurchasesQueryKey } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
 import { usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, EmptyState, SkeletonRows } from '@/components/homi';
@@ -8,6 +8,7 @@ import { SummaryBoard, SummaryMetrics, ActivityList } from '@/components/views';
 import { Button } from '@/components/ui/button';
 import { InventoryAgent } from '@/components/inventory-agent';
 import { HouseholdPhoto } from '@/components/photo-surfaces';
+import { MonthlyBudgetCard } from '@/components/monthly-budget-card';
 
 const POLL = { refetchInterval: 20000, refetchOnWindowFocus: true } as const;
 
@@ -18,6 +19,13 @@ export default function Dashboard() {
   const sum = useGetSummary(hid, { query: { enabled: !!hid, queryKey: getGetSummaryQueryKey(hid), ...POLL } });
   const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), ...POLL } });
   const act = useListActivity(hid, { query: { enabled: !!hid, queryKey: getListActivityQueryKey(hid), ...POLL } });
+  const purchases = useListPurchases(hid, {
+    query: {
+      enabled: !!hid,
+      queryKey: getListPurchasesQueryKey(hid),
+      ...POLL,
+    },
+  });
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
   return (
@@ -26,6 +34,43 @@ export default function Dashboard() {
         <Button asChild variant="outline" className="h-10 rounded-full border-primary/20 bg-card px-5 text-primary hover:bg-secondary hover:text-secondary-foreground"><Link href="/inventory" data-testid="link-to-inventory">Open shelf <ArrowRight className="ml-1.5 h-4 w-4" /></Link></Button>
       </PageHead>
       {current && <div className="mb-6 max-w-xl"><HouseholdPhoto household={current} /></div>}
+      {hid && (
+        <div className="mb-7">
+          {purchases.isLoading ? (
+            <div
+              className="homi-surface rounded-3xl border border-card-border bg-card/75 p-5 shadow-sm sm:p-6"
+              role="status"
+              aria-label="Loading monthly household budget"
+            >
+              <div className="h-4 w-36 animate-pulse rounded bg-muted" />
+              <div className="mt-3 h-7 w-52 max-w-full animate-pulse rounded bg-muted/80" />
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className="h-16 animate-pulse rounded-2xl bg-secondary/60" />
+                ))}
+              </div>
+            </div>
+          ) : purchases.error ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/75 px-4 py-3">
+              <p className="text-sm text-muted-foreground">Monthly budget couldn’t load.</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 rounded-full"
+                onClick={() => void purchases.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : purchases.data ? (
+            <MonthlyBudgetCard
+              householdId={hid}
+              budget={purchases.data.monthlyBudget}
+              isAdmin={current?.role === 'admin'}
+            />
+          ) : null}
+        </div>
+      )}
       {sum.isLoading ? <div className="space-y-5" role="status" aria-label="Loading household overview">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-24 animate-pulse rounded-2xl bg-card" />)}
