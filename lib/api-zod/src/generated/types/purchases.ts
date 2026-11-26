@@ -5,6 +5,7 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
+import type { MonthlyPurchaseBudget } from './monthlyPurchaseBudget';
 import type { PurchaseProposal } from './purchaseProposal';
 import type { SimulatedPurchase } from './simulatedPurchase';
 
@@ -13,4 +14,5 @@ export interface Purchases {
   history: SimulatedPurchase[];
   contributionsEnabled: boolean;
   testCheckoutReady: boolean;
+  monthlyBudget: MonthlyPurchaseBudget;
 }

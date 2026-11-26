@@ -66,6 +66,7 @@ export * from './itemUpdate';
 export * from './itemUpdateCategory';
 export * from './member';
 export * from './memberRole';
+export * from './monthlyPurchaseBudget';
 export * from './notification';
 export * from './notificationList';
 export * from './notificationTargetPath';

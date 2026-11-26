@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   getGetPurchasingAgentOverviewQueryKey,
+  getListPurchasesQueryKey,
   useGetPurchasingAgentOverview,
   useSubmitPurchasingAgentRequest,
   useDecidePurchasingAgentProposal,
@@ -156,6 +157,9 @@ export default function PurchasingAgent() {
   const refreshOverview = () => queryClient.invalidateQueries({
     queryKey: getGetPurchasingAgentOverviewQueryKey(householdId),
   });
+  const refreshPurchases = () => queryClient.invalidateQueries({
+    queryKey: getListPurchasesQueryKey(householdId),
+  });
 
   const requestMutation = useSubmitPurchasingAgentRequest();
   const decisionMutation = useDecidePurchasingAgentProposal();
@@ -188,7 +192,7 @@ export default function PurchasingAgent() {
           requestKey.current = null;
           setLatestResult(result);
           setMessage('');
-          await refreshOverview();
+          await Promise.all([refreshOverview(), refreshPurchases()]);
           playSound('ai-complete', userId, { eventKey: `agent-request:${householdId}:${requestEventKey ?? result.activity[0]?.id ?? 'completed'}` });
           toast({ title: 'Draft ready for review', description: 'Nothing was ordered. A household admin must authorize the exact proposal.', variant: 'success' });
         },
@@ -212,7 +216,7 @@ export default function PurchasingAgent() {
       { householdId, data: { monthlyLimitCents: dollars * 100 } },
       {
         onSuccess: async () => {
-          await refreshOverview();
+          await Promise.all([refreshOverview(), refreshPurchases()]);
           toast({ title: 'Household limit updated', description: 'Existing proposals were checked against the new limit.', variant: 'success' });
         },
         onError: (error) => {
@@ -259,7 +263,7 @@ export default function PurchasingAgent() {
       { householdId, proposalId, data: { idempotencyKey: crypto.randomUUID() } },
       {
         onSuccess: async () => {
-          await refreshOverview();
+          await Promise.all([refreshOverview(), refreshPurchases()]);
           playSound('simulated-purchase', userId, { eventKey: `agent-simulation:${householdId}:${proposalId}` });
           toast({
             title: 'Simulation recorded',

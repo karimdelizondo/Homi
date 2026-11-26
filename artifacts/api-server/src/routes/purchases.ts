@@ -29,6 +29,11 @@ import {
   validatePurchasePackageTerms,
 } from "../lib/purchase-inventory";
 import {
+  getHouseholdMonthWindow,
+  summarizeMonthlyPurchaseRecords,
+  type RecordedPurchase,
+} from "../lib/monthly-purchase-budget";
+import {
   createServiceSupabaseClient,
   checkoutSessionMatchesSavedContribution,
   findLatestCheckoutEventsForSessions,
@@ -65,16 +70,65 @@ function checkPurchaseInventoryMigration(error: { code?: string; message: string
 async function loadPurchases(req: Request, householdId: string) {
   const auth = await authenticate(req);
   await requireMember(auth, householdId);
-  const [proposals, allocations, orders] = await Promise.all([
+  const monthWindow = getHouseholdMonthWindow();
+  const pageSize = 1000;
+  const [proposals, allocations, orders, monthlyLimits, firstMonthlyOrders] = await Promise.all([
     auth.db.from("purchase_proposals").select("*")
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(100),
     auth.db.from("expense_allocations").select("*").eq("household_id", householdId),
     auth.db.from("mock_orders").select("*")
       .eq("household_id", householdId).order("created_at", { ascending: false }).limit(100),
+    auth.db.from("homi_agent_limits").select("monthly_limit_cents")
+      .eq("household_id", householdId).maybeSingle(),
+    auth.db.from("mock_orders").select("household_id,total_cents,created_at")
+      .eq("household_id", householdId)
+      .gte("created_at", monthWindow.startsAt)
+      .lt("created_at", monthWindow.endsAt)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(0, pageSize - 1),
   ]);
   checkDb(proposals.error);
   checkDb(allocations.error);
   checkDb(orders.error);
+  checkDb(firstMonthlyOrders.error);
+
+  let limitAvailable = true;
+  let monthlyLimitCents: number | null = null;
+  if (monthlyLimits.error) {
+    if (["PGRST205", "42P01"].includes(monthlyLimits.error.code ?? "")) {
+      limitAvailable = false;
+    } else {
+      checkDb(monthlyLimits.error);
+    }
+  } else if (monthlyLimits.data?.monthly_limit_cents != null) {
+    monthlyLimitCents = Number(monthlyLimits.data.monthly_limit_cents);
+  }
+
+  const monthlyPurchaseRows = [...(firstMonthlyOrders.data ?? [])] as RecordedPurchase[];
+  let monthlyPurchaseOffset = monthlyPurchaseRows.length;
+  while (monthlyPurchaseRows.length >= pageSize) {
+    const { data, error } = await auth.db.from("mock_orders")
+      .select("household_id,total_cents,created_at")
+      .eq("household_id", householdId)
+      .gte("created_at", monthWindow.startsAt)
+      .lt("created_at", monthWindow.endsAt)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(monthlyPurchaseOffset, monthlyPurchaseOffset + pageSize - 1);
+    checkDb(error);
+    const nextPage = (data ?? []) as RecordedPurchase[];
+    monthlyPurchaseRows.push(...nextPage);
+    monthlyPurchaseOffset += nextPage.length;
+    if (nextPage.length < pageSize) break;
+  }
+  const monthlyBudget = summarizeMonthlyPurchaseRecords({
+    householdId,
+    records: monthlyPurchaseRows,
+    window: monthWindow,
+    monthlyLimitCents,
+    limitAvailable,
+  });
   const agentLines = await auth.db.from("homi_agent_proposal_lines")
     .select("purchase_proposal_id").eq("household_id", householdId);
   if (agentLines.error && !["PGRST205", "42P01"].includes(agentLines.error.code ?? "")) {
@@ -207,6 +261,7 @@ async function loadPurchases(req: Request, householdId: string) {
     history,
     contributionsEnabled,
     testCheckoutReady: contributionsEnabled && isTestCheckoutConfigured(),
+    monthlyBudget,
   });
 }
 

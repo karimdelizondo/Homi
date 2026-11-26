@@ -504,6 +504,17 @@ export const listPurchasesResponseHistoryItemInventoryUnitsAddedMin = 0;
 
 export const listPurchasesResponseHistoryItemAllocationsItemAmountCentsMin = 0;
 
+export const listPurchasesResponseMonthlyBudgetMonthKeyRegExp = new RegExp('^\\d{4}-\\d{2}$');
+export const listPurchasesResponseMonthlyBudgetSpentCentsMin = 0;
+
+export const listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMin = 5000;
+export const listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMax = 30000;
+export const listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMultipleOf = 500;
+
+export const listPurchasesResponseMonthlyBudgetRemainingCentsMin = 0;
+
+export const listPurchasesResponseMonthlyBudgetOverBudgetCentsMin = 0;
+
 
 
 export const ListPurchasesResponse = zod.object({
@@ -563,7 +574,16 @@ export const ListPurchasesResponse = zod.object({
 }))
 })),
   "contributionsEnabled": zod.boolean(),
-  "testCheckoutReady": zod.boolean()
+  "testCheckoutReady": zod.boolean(),
+  "monthlyBudget": zod.object({
+  "monthKey": zod.string().regex(listPurchasesResponseMonthlyBudgetMonthKeyRegExp),
+  "monthLabel": zod.string(),
+  "spentCents": zod.number().int().min(listPurchasesResponseMonthlyBudgetSpentCentsMin),
+  "monthlyLimitCents": zod.number().int().min(listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMin).max(listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMax).multipleOf(listPurchasesResponseMonthlyBudgetMonthlyLimitCentsMultipleOf).nullable(),
+  "remainingCents": zod.number().int().min(listPurchasesResponseMonthlyBudgetRemainingCentsMin).nullable(),
+  "overBudgetCents": zod.number().int().min(listPurchasesResponseMonthlyBudgetOverBudgetCentsMin),
+  "limitAvailable": zod.boolean()
+})
 })
 
 

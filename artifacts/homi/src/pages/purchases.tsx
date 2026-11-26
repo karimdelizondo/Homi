@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/use-toast';
 import { playSound } from '@/lib/sound-effects';
 import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
 import { LocalMockCheckoutDemo } from '@/components/local-mock-checkout-demo';
+import { MonthlyBudgetCard } from '@/components/monthly-budget-card';
 import { getApprovedPurchaseForLocalDemo } from '@/lib/approved-purchase-local-demo';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
@@ -447,6 +448,14 @@ export default function Purchases() {
                 </ul>
               )}
             </section>
+
+            {purchases.data && (
+              <MonthlyBudgetCard
+                householdId={householdId}
+                budget={purchases.data.monthlyBudget}
+                isAdmin={isAdmin}
+              />
+            )}
 
             <section aria-labelledby="simulated-history-heading" className="mt-12">
               <div className="mb-4 flex items-center gap-2">

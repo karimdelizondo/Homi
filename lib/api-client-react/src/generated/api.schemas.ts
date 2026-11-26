@@ -643,11 +643,34 @@ export interface SimulatedPurchase {
   allocations: PurchaseAllocation[];
 }
 
+export interface MonthlyPurchaseBudget {
+  /** @pattern ^\d{4}-\d{2}$ */
+  monthKey: string;
+  monthLabel: string;
+  /** @minimum 0 */
+  spentCents: number;
+  /**
+     * @minimum 5000
+     * @maximum 30000
+     * @nullable
+     */
+  monthlyLimitCents: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  remainingCents: number | null;
+  /** @minimum 0 */
+  overBudgetCents: number;
+  limitAvailable: boolean;
+}
+
 export interface Purchases {
   proposals: PurchaseProposal[];
   history: SimulatedPurchase[];
   contributionsEnabled: boolean;
   testCheckoutReady: boolean;
+  monthlyBudget: MonthlyPurchaseBudget;
 }
 
 export type AgentRequestedItemUrgency = typeof AgentRequestedItemUrgency[keyof typeof AgentRequestedItemUrgency];
