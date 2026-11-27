@@ -28,6 +28,8 @@ import {
   type AgentSampleProduct,
 } from "../lib/purchasing-agent";
 import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase";
+import { isTestCheckoutConfigured } from "../lib/stripe-test";
+import { requirePaidPurchaseContributions } from "../lib/purchase-contribution-gate";
 
 const router: IRouter = Router();
 const MODEL = "gemini-3.5-flash-lite";
@@ -118,7 +120,7 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     .select("user_id,joined_at").eq("household_id", householdId).order("joined_at").order("user_id");
   checkDb(householdMembersResult.error);
   const memberRows = householdMembersResult.data ?? [];
-  const [profilesResult, expenseAllocationsResult] = await Promise.all([
+  const [profilesResult, expenseAllocationsResult, contributionResult] = await Promise.all([
     memberRows.length
       ? auth.db.from("profiles").select("id,display_name").in("id", memberRows.map((member) => member.user_id))
       : Promise.resolve({ data: [], error: null }),
@@ -126,9 +128,24 @@ async function loadOverview(auth: AuthContext, householdId: string) {
        ? auth.db.from("expense_allocations").select("proposal_id,user_id,display_name,amount_cents,agent_order_id")
         .eq("household_id", householdId).in("proposal_id", purchaseProposalIds)
       : Promise.resolve({ data: [], error: null }),
+    purchaseProposalIds.length
+      ? auth.db.from("purchase_contributions")
+        .select("id,proposal_id,user_id,amount_cents,currency_code,status,created_at,updated_at")
+        .in("proposal_id", purchaseProposalIds)
+        .order("created_at", { ascending: false })
+      : auth.db.from("purchase_contributions")
+        .select("id,proposal_id,user_id,amount_cents,currency_code,status,created_at,updated_at")
+        .limit(0),
   ]);
   checkDb(profilesResult.error);
   checkDb(expenseAllocationsResult.error);
+  const contributionsEnabled = !contributionResult.error;
+  if (
+    contributionResult.error
+    && !["PGRST205", "42P01"].includes(contributionResult.error.code ?? "")
+  ) {
+    checkDb(contributionResult.error);
+  }
   const names = new Map((profilesResult.data ?? []).map((profile: any) => [profile.id, profile.display_name]));
   const actualAllocations = new Map<string, any[]>();
   const orderAllocations = new Map<string, Map<string, { userId: string; displayName: string; amountCents: number }>>();
@@ -147,6 +164,26 @@ async function loadOverview(auth: AuthContext, householdId: string) {
       });
       orderAllocations.set(allocation.agent_order_id, orderGroup);
     }
+  }
+  const latestContributionKeys = new Set<string>();
+  const contributionsByPurchaseProposal = new Map<string, any[]>();
+  for (const contribution of contributionResult.data ?? []) {
+    const contributionKey = `${contribution.proposal_id}:${contribution.user_id}`;
+    if (latestContributionKeys.has(contributionKey)) continue;
+    latestContributionKeys.add(contributionKey);
+    const rows = contributionsByPurchaseProposal.get(contribution.proposal_id) ?? [];
+    rows.push({
+      id: contribution.id,
+      proposalId: contribution.proposal_id,
+      userId: contribution.user_id,
+      displayName: names.get(contribution.user_id) ?? "Roommate",
+      amountCents: Number(contribution.amount_cents),
+      currencyCode: contribution.currency_code,
+      status: contribution.status,
+      createdAt: contribution.created_at,
+      updatedAt: contribution.updated_at,
+    });
+    contributionsByPurchaseProposal.set(contribution.proposal_id, rows);
   }
   const latestAuthorization = new Map<string, any>();
   for (const authorization of authorizationsResult.data as any[]) {
@@ -183,6 +220,12 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     rationale: row.rationale,
     retailer: row.retailer,
     productUrl: row.product_url,
+    allocations: (actualAllocations.get(row.purchase_proposal_id) ?? []).map((allocation) => ({
+      userId: allocation.user_id,
+      displayName: allocation.display_name,
+      amountCents: Number(allocation.amount_cents),
+    })),
+    contributions: contributionsByPurchaseProposal.get(row.purchase_proposal_id) ?? [],
   });
   const proposalAllocations = (proposalId: string) => {
     const lines = linesByProposal.get(proposalId) ?? [];
@@ -286,6 +329,8 @@ async function loadOverview(auth: AuthContext, householdId: string) {
     },
     remainingRequestsToday: Math.max(0, Math.min(20, Number(remainingResult.data ?? 20))),
     lowStockSuggestions,
+    contributionsEnabled,
+    testCheckoutReady: contributionsEnabled && isTestCheckoutConfigured(),
   });
 }
 
@@ -810,6 +855,16 @@ router.post(
     const body = parse(SubmitAuthorizedAgentProposalBody, req.body);
     const auth = await authenticate(req);
     await requireMember(auth, params.householdId);
+    const { data: lineRows, error: lineError } = await auth.db.from("homi_agent_proposal_lines")
+      .select("purchase_proposal_id")
+      .eq("household_id", params.householdId)
+      .eq("proposal_id", params.proposalId);
+    checkAgentDb(lineError);
+    await requirePaidPurchaseContributions(
+      auth,
+      params.householdId,
+      (lineRows ?? []).map((line: any) => line.purchase_proposal_id),
+    );
     const { data, error } = await auth.db.rpc("homi_agent_submit_mock_order", {
       p_household_id: params.householdId,
       p_proposal_id: params.proposalId,

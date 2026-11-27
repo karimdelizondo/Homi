@@ -19,6 +19,7 @@ import {
   useSubmitPurchasingAgentRequest,
   useDecidePurchasingAgentProposal,
   useSubmitAuthorizedAgentProposal,
+  useStartPurchaseContribution,
   type AgentRecommendation,
   type AgentRequestResult,
   useUpdatePurchasingAgentLimits,
@@ -32,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { PageHead, ErrorPanel } from '@/components/homi';
 import { useToast } from '@/hooks/use-toast';
 import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
+import { getContributionReadiness } from '@/lib/purchase-contribution-readiness';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -164,6 +166,7 @@ export default function PurchasingAgent() {
   const requestMutation = useSubmitPurchasingAgentRequest();
   const decisionMutation = useDecidePurchasingAgentProposal();
   const submitMutation = useSubmitAuthorizedAgentProposal();
+  const contributionMutation = useStartPurchaseContribution();
   const limitsMutation = useUpdatePurchasingAgentLimits();
 
   useEffect(() => {
@@ -253,6 +256,35 @@ export default function PurchasingAgent() {
         onError: (error) => {
           playSound('error', userId, { eventKey: `agent-decision-error:${householdId}:${proposalId}` });
           toast({ title: 'Decision could not be saved', description: errMsg(error), variant: 'destructive' });
+        },
+      },
+    );
+  };
+
+  const startLineContribution = (proposalId: string) => {
+    contributionMutation.mutate(
+      {
+        householdId,
+        proposalId,
+        data: { idempotencyKey: crypto.randomUUID() },
+      },
+      {
+        onSuccess: (result) => {
+          void refreshOverview();
+          if (result.checkoutUrl) {
+            window.location.assign(result.checkoutUrl);
+            return;
+          }
+          toast({
+            title: result.status === 'paid_test' ? 'Already paid in Test Mode' : 'Test contribution not started',
+            description: result.status === 'paid_test'
+              ? 'This household share is already confirmed.'
+              : 'No checkout link was returned. Refresh the page and try again.',
+            variant: result.status === 'paid_test' ? 'success' : 'destructive',
+          });
+        },
+        onError: (error) => {
+          toast({ title: 'Test contribution could not start', description: errMsg(error), variant: 'destructive' });
         },
       },
     );
@@ -515,7 +547,17 @@ export default function PurchasingAgent() {
                 </div>
               ) : (
                 <ul className="space-y-4">
-                  {data.proposals.map((proposal) => (
+                  {data.proposals.map((proposal) => {
+                    const lineReadiness = proposal.lines.map((line) => ({
+                      line,
+                      readiness: getContributionReadiness(line.totalCents, line.allocations, line.contributions),
+                    }));
+                    const allSharesPaid = data.contributionsEnabled
+                      && lineReadiness.length > 0
+                      && lineReadiness.every(({ readiness }) => readiness.ready);
+                    const requiredShares = lineReadiness.reduce((sum, entry) => sum + entry.readiness.requiredCount, 0);
+                    const paidShares = lineReadiness.reduce((sum, entry) => sum + entry.readiness.paidCount, 0);
+                    return (
                     <li key={proposal.id} id={`agent-proposal-${proposal.id}`} data-testid={`agent-proposal-${proposal.id}`} className="homi-surface rounded-[1.75rem] border border-card-border bg-card p-5 shadow-sm sm:p-6">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
@@ -558,6 +600,88 @@ export default function PurchasingAgent() {
                           ))}
                         </ul>
                       </div>
+                      {proposal.status === 'authorized' && (
+                        <section className="mt-4 rounded-2xl border border-border/80 bg-background/60 p-4" aria-label="Shopping list contribution status">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h4 className="text-sm font-semibold">Roommate contributions · Stripe Test Mode</h4>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {data.contributionsEnabled
+                                ? `${paidShares} of ${requiredShares} shares paid`
+                                : 'Payment status unavailable'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            Each positive share must be confirmed before the admin can record this simulated order. Test Mode contributions are not real payments and do not fund a retailer order.
+                          </p>
+                          {!data.contributionsEnabled ? (
+                            <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+                              Contribution records are unavailable, so simulated submission is locked.
+                            </p>
+                          ) : (
+                            <ul className="mt-3 space-y-3">
+                              {lineReadiness.map(({ line, readiness }) => {
+                                const ownShare = line.allocations.find((allocation) => allocation.userId === userId);
+                                const ownStatus = readiness.entries.find((entry) => entry.allocation.userId === userId)?.status;
+                                const canStartCheckout = proposal.status === 'authorized'
+                                  && !!ownShare
+                                  && ownShare.amountCents >= 50
+                                  && ownStatus !== 'paid'
+                                  && data.testCheckoutReady;
+                                return (
+                                  <li key={line.id} className="rounded-xl bg-secondary/35 p-3">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                      <span className="text-sm font-medium">{line.name} · {cad(line.totalCents)}</span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {readiness.paidCount} / {readiness.requiredCount} shares paid
+                                      </span>
+                                    </div>
+                                    <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                                      {readiness.entries.map(({ allocation, status }) => (
+                                        <li key={allocation.userId} className="flex items-center justify-between gap-2 text-xs">
+                                          <span className="min-w-0 truncate">{allocation.displayName ?? 'Roommate'}</span>
+                                          <span className="shrink-0 text-right">
+                                            {cad(allocation.amountCents)} · {allocation.amountCents === 0
+                                              ? 'No share due'
+                                              : status === 'paid' ? 'Paid · Test Mode'
+                                                : status === 'pending' ? 'Pending'
+                                                  : status === 'failed' ? 'Failed'
+                                                    : status === 'cancelled' ? 'Expired'
+                                                      : status === 'invalid' ? 'Split needs review' : 'Not paid'}
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                    {ownShare && ownShare.amountCents > 0 && ownStatus !== 'paid' && (
+                                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                                        <span className="text-xs text-muted-foreground">
+                                          Your share: {cad(ownShare.amountCents)}
+                                          {ownShare.amountCents < 50
+                                            ? ' · below Stripe’s CA$0.50 minimum'
+                                            : ownStatus === 'pending' ? ' · payment pending' : ''}
+                                        </span>
+                                        {canStartCheckout && (
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="rounded-full"
+                                            disabled={contributionMutation.isPending}
+                                            onClick={() => startLineContribution(line.purchaseProposalId)}
+                                          >
+                                            {ownStatus === 'pending' ? 'Continue Test Checkout' : 'Pay my Test Mode share'}
+                                          </Button>
+                                        )}
+                                      </div>
+                                    )}
+                                    {ownShare && ownShare.amountCents >= 50 && ownStatus !== 'paid' && !data.testCheckoutReady && (
+                                      <p className="mt-2 text-xs text-muted-foreground">Test Mode checkout is not configured here; this share cannot be paid yet.</p>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </section>
+                      )}
                       {!!proposal.warnings.length && (
                         <ul className="mt-4 space-y-2 rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm" aria-label="Proposal warnings">
                           {proposal.warnings.map((warning, index) => <li key={`${index}-${warning}`} className="flex gap-2"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{warning}</li>)}
@@ -585,8 +709,12 @@ export default function PurchasingAgent() {
                       )}
                       {isAdmin && proposal.status === 'authorized' && (
                         <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-primary/15 bg-secondary/35 p-4 sm:flex-row sm:items-center">
-                          <p className="mr-auto text-xs text-muted-foreground">Admin action only. Submitting records a simulation; no real payment or retailer order occurs.</p>
-                          <Button className="rounded-full" disabled={submitMutation.isPending} onClick={() => submitAuthorized(proposal.id)}>
+                          <p className="mr-auto text-xs text-muted-foreground">
+                            {allSharesPaid
+                              ? 'All household shares are confirmed in Test Mode. Recording updates Homi inventory only; no real payment or retailer order occurs.'
+                              : `${paidShares} of ${requiredShares} household shares are paid. All positive shares must be confirmed before recording.`}
+                          </p>
+                          <Button className="rounded-full" disabled={submitMutation.isPending || !allSharesPaid} onClick={() => submitAuthorized(proposal.id)}>
                             <PackageCheck className="mr-2 h-4 w-4" aria-hidden="true" />Record simulated order
                           </Button>
                         </div>
@@ -599,7 +727,8 @@ export default function PurchasingAgent() {
                         />
                       )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </section>

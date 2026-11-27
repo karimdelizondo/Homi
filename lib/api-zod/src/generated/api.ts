@@ -608,6 +608,10 @@ export const getPurchasingAgentOverviewResponseProposalsItemLinesItemTaxCentsMin
 
 
 
+export const getPurchasingAgentOverviewResponseProposalsItemLinesItemAllocationsItemAmountCentsMin = 0;
+
+export const getPurchasingAgentOverviewResponseProposalsItemLinesItemContributionsItemAmountCentsMin = 0;
+
 export const getPurchasingAgentOverviewResponseProposalsItemAllocationsItemAmountCentsMin = 0;
 
 
@@ -616,6 +620,10 @@ export const getPurchasingAgentOverviewResponseProposalsItemAllocationsItemAmoun
 export const getPurchasingAgentOverviewResponseOrdersItemLinesItemTaxCentsMin = 0;
 
 
+
+export const getPurchasingAgentOverviewResponseOrdersItemLinesItemAllocationsItemAmountCentsMin = 0;
+
+export const getPurchasingAgentOverviewResponseOrdersItemLinesItemContributionsItemAmountCentsMin = 0;
 
 export const getPurchasingAgentOverviewResponseOrdersItemAllocationsItemAmountCentsMin = 0;
 
@@ -682,7 +690,23 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "unitsPerPackage": zod.number().int().min(1),
   "rationale": zod.string(),
   "retailer": zod.string(),
-  "productUrl": zod.string().url()
+  "productUrl": zod.string().url(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemLinesItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseProposalsItemLinesItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 })),
   "allocations": zod.array(zod.object({
   "userId": zod.string().uuid(),
@@ -721,7 +745,23 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "unitsPerPackage": zod.number().int().min(1),
   "rationale": zod.string(),
   "retailer": zod.string(),
-  "productUrl": zod.string().url()
+  "productUrl": zod.string().url(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseOrdersItemLinesItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(getPurchasingAgentOverviewResponseOrdersItemLinesItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 })),
   "allocations": zod.array(zod.object({
   "userId": zod.string().uuid(),
@@ -755,7 +795,9 @@ export const GetPurchasingAgentOverviewResponse = zod.object({
   "parLevel": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemParLevelMin),
   "suggestedQuantity": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemSuggestedQuantityMin),
   "usualMonthlyConsumption": zod.number().min(getPurchasingAgentOverviewResponseLowStockSuggestionsItemUsualMonthlyConsumptionMin).nullable()
-}))
+})),
+  "contributionsEnabled": zod.boolean(),
+  "testCheckoutReady": zod.boolean()
 })
 
 
@@ -832,6 +874,10 @@ export const submitPurchasingAgentRequestResponseProposalOneShippingCentsMin = 0
 export const submitPurchasingAgentRequestResponseProposalOneLinesItemTaxCentsMin = 0;
 
 
+
+export const submitPurchasingAgentRequestResponseProposalOneLinesItemAllocationsItemAmountCentsMin = 0;
+
+export const submitPurchasingAgentRequestResponseProposalOneLinesItemContributionsItemAmountCentsMin = 0;
 
 export const submitPurchasingAgentRequestResponseProposalOneAllocationsItemAmountCentsMin = 0;
 
@@ -917,7 +963,23 @@ export const SubmitPurchasingAgentRequestResponse = zod.object({
   "unitsPerPackage": zod.number().int().min(1),
   "rationale": zod.string(),
   "retailer": zod.string(),
-  "productUrl": zod.string().url()
+  "productUrl": zod.string().url(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneLinesItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitPurchasingAgentRequestResponseProposalOneLinesItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 })),
   "allocations": zod.array(zod.object({
   "userId": zod.string().uuid(),
@@ -968,6 +1030,10 @@ export const decidePurchasingAgentProposalResponseLinesItemTaxCentsMin = 0;
 
 
 
+export const decidePurchasingAgentProposalResponseLinesItemAllocationsItemAmountCentsMin = 0;
+
+export const decidePurchasingAgentProposalResponseLinesItemContributionsItemAmountCentsMin = 0;
+
 export const decidePurchasingAgentProposalResponseAllocationsItemAmountCentsMin = 0;
 
 
@@ -1000,7 +1066,23 @@ export const DecidePurchasingAgentProposalResponse = zod.object({
   "unitsPerPackage": zod.number().int().min(1),
   "rationale": zod.string(),
   "retailer": zod.string(),
-  "productUrl": zod.string().url()
+  "productUrl": zod.string().url(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(decidePurchasingAgentProposalResponseLinesItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(decidePurchasingAgentProposalResponseLinesItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 })),
   "allocations": zod.array(zod.object({
   "userId": zod.string().uuid(),
@@ -1030,6 +1112,10 @@ export const SubmitAuthorizedAgentProposalBody = zod.object({
 export const submitAuthorizedAgentProposalResponseLinesItemTaxCentsMin = 0;
 
 
+
+export const submitAuthorizedAgentProposalResponseLinesItemAllocationsItemAmountCentsMin = 0;
+
+export const submitAuthorizedAgentProposalResponseLinesItemContributionsItemAmountCentsMin = 0;
 
 export const submitAuthorizedAgentProposalResponseAllocationsItemAmountCentsMin = 0;
 
@@ -1061,7 +1147,23 @@ export const SubmitAuthorizedAgentProposalResponse = zod.object({
   "unitsPerPackage": zod.number().int().min(1),
   "rationale": zod.string(),
   "retailer": zod.string(),
-  "productUrl": zod.string().url()
+  "productUrl": zod.string().url(),
+  "allocations": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitAuthorizedAgentProposalResponseLinesItemAllocationsItemAmountCentsMin)
+})),
+  "contributions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "displayName": zod.string(),
+  "amountCents": zod.number().int().min(submitAuthorizedAgentProposalResponseLinesItemContributionsItemAmountCentsMin),
+  "currencyCode": zod.enum(['CAD']),
+  "status": zod.enum(['pending_test', 'paid_test', 'failed_test', 'cancelled_test']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 })),
   "allocations": zod.array(zod.object({
   "userId": zod.string().uuid(),

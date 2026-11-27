@@ -96,6 +96,8 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "This proposal already has a decision.",
       "Household membership is not valid for an expense split.",
       "Only approved proposals can be recorded as simulated purchases.",
+      "The household contribution split is incomplete; no simulated purchase was recorded.",
+      "Every household contribution must be paid in Test Mode before recording a simulated purchase.",
       "Request key required.",
       "This request key was already used for a different action.",
       "A proposal and request key are required.",

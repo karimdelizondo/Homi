@@ -22,6 +22,7 @@ import {
 } from "@workspace/api-zod";
 import { authenticate, checkDb, HttpError, requireMember } from "../lib/supabase";
 import { assertExactEqualSplit } from "../lib/expense-splits";
+import { requirePaidPurchaseContributions } from "../lib/purchase-contribution-gate";
 import {
   calculatePackageTotalCents,
   defaultUnitsPerPackage,
@@ -379,6 +380,7 @@ router.post("/households/:householdId/purchase-proposals/:proposalId/record-simu
   const body = parse(RecordSimulatedPurchaseBody, req.body);
   const auth = await authenticate(req);
   await requireMember(auth, householdId, true);
+  await requirePaidPurchaseContributions(auth, householdId, [proposalId]);
   const { error } = await auth.db.rpc("homi_record_simulated_purchase_and_update_inventory", {
     p_household_id: householdId,
     p_proposal_id: proposalId,

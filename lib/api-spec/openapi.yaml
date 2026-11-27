@@ -947,7 +947,7 @@ components:
         limitAvailable: { type: boolean }
     PurchasingAgentOverview:
       type: object
-      required: [requests, proposals, orders, limits, preferences, remainingRequestsToday, lowStockSuggestions]
+      required: [requests, proposals, orders, limits, preferences, remainingRequestsToday, lowStockSuggestions, contributionsEnabled, testCheckoutReady]
       properties:
         requests:
           type: array
@@ -964,6 +964,8 @@ components:
         lowStockSuggestions:
           type: array
           items: { $ref: "#/components/schemas/AgentLowStockSuggestion" }
+        contributionsEnabled: { type: boolean }
+        testCheckoutReady: { type: boolean }
     AgentLowStockSuggestion:
       type: object
       required: [inventoryItemId, itemName, category, currentQuantity, unit, lowThreshold, parLevel, suggestedQuantity, usualMonthlyConsumption]
@@ -1030,7 +1032,7 @@ components:
           items: { $ref: "#/components/schemas/AgentProduct" }
     AgentProposalLine:
       type: object
-      required: [id, purchaseProposalId, sku, name, brand, category, size, quantity, unitPriceCents, taxCents, totalCents, inventoryItemId, inventoryUnit, unitsPerPackage, rationale, retailer, productUrl]
+      required: [id, purchaseProposalId, sku, name, brand, category, size, quantity, unitPriceCents, taxCents, totalCents, inventoryItemId, inventoryUnit, unitsPerPackage, rationale, retailer, productUrl, allocations, contributions]
       properties:
         id: { type: string, format: uuid }
         purchaseProposalId: { type: string, format: uuid }
@@ -1049,6 +1051,12 @@ components:
         rationale: { type: string }
         retailer: { type: string }
         productUrl: { type: string, format: uri }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseAllocation" }
+        contributions:
+          type: array
+          items: { $ref: "#/components/schemas/PurchaseContribution" }
     AgentProposal:
       type: object
       required: [id, requestId, householdId, status, subtotalCents, taxCents, shippingCents, totalCents, remainingMonthlyCents, warnings, lines, allocations, createdByName, createdAt, authorizationExpiresAt, authorizedByName, decisionComment]

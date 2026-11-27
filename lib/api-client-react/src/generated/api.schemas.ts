@@ -748,6 +748,8 @@ export interface AgentProposalLine {
   rationale: string;
   retailer: string;
   productUrl: string;
+  allocations: PurchaseAllocation[];
+  contributions: PurchaseContribution[];
 }
 
 export interface AgentProposal {
@@ -860,6 +862,8 @@ export interface PurchasingAgentOverview {
      */
   remainingRequestsToday: number;
   lowStockSuggestions: AgentLowStockSuggestion[];
+  contributionsEnabled: boolean;
+  testCheckoutReady: boolean;
 }
 
 export type AgentProductStockStatus = typeof AgentProductStockStatus[keyof typeof AgentProductStockStatus];

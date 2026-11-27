@@ -26,7 +26,7 @@ test('Stripe contribution return and reconciliation do not play financial-succes
 
 test('pending purchase and assistant actions disable repeated submissions', () => {
   assert.match(purchases, /disabled=\{decision\.isPending\}/);
-  assert.match(purchases, /disabled=\{record\.isPending\}/);
+  assert.match(purchases, /disabled=\{record\.isPending \|\| !purchases\.data\?\.contributionsEnabled \|\| !contributionReadiness\.ready\}/);
   assert.match(agent, /disabled=\{requestMutation\.isPending/);
-  assert.match(agent, /disabled=\{submitMutation\.isPending\}/);
+  assert.match(agent, /disabled=\{submitMutation\.isPending \|\| !allSharesPaid\}/);
 });

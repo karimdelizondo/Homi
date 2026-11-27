@@ -5,6 +5,8 @@
  * Homi household, inventory, AI, and product discovery API
  * OpenAPI spec version: 0.1.0
  */
+import type { PurchaseAllocation } from './purchaseAllocation';
+import type { PurchaseContribution } from './purchaseContribution';
 
 export interface AgentProposalLine {
   id: string;
@@ -29,4 +31,6 @@ export interface AgentProposalLine {
   rationale: string;
   retailer: string;
   productUrl: string;
+  allocations: PurchaseAllocation[];
+  contributions: PurchaseContribution[];
 }

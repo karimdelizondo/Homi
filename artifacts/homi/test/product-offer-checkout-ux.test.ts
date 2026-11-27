@@ -106,5 +106,6 @@ test('local demo, simulated purchase, and Stripe Test Mode contribution stay dis
   assert.match(purchasesPage, /No retailer order or real payment occurs/);
   assert.match(purchasesPage, /Stripe Test Mode contribution/);
   assert.match(purchasesPage, /TEST PAYMENT · CONTRIBUTION ONLY/);
-  assert.match(purchasesPage, /not pooled and cannot complete or fund this purchase[\s\S]*?update inventory/);
+  assert.match(purchasesPage, /A confirmed Test Mode share is required before an admin can record Homi’s simulation/);
+  assert.match(purchasesPage, /not a real payment, does not fund a retailer order, and does not update inventory/);
 });

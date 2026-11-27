@@ -24,4 +24,6 @@ export interface PurchasingAgentOverview {
      */
   remainingRequestsToday: number;
   lowStockSuggestions: AgentLowStockSuggestion[];
+  contributionsEnabled: boolean;
+  testCheckoutReady: boolean;
 }

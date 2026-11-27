@@ -76,6 +76,10 @@ test("migration applies stock changes atomically and prevents duplicate incremen
     new URL("artifacts/api-server/src/routes/homi.ts", root),
     "utf8",
   );
+  const contributionGateMigration = readFileSync(
+    new URL("supabase/migrations/020_purchase_contribution_simulation_gate.sql", root),
+    "utf8",
+  );
 
   assert.match(migration, /add column package_count integer not null default 1/i);
   assert.match(migration, /add column units_per_package integer not null default 1/i);
@@ -95,12 +99,40 @@ test("migration applies stock changes atomically and prevents duplicate incremen
   assert.doesNotMatch(migration, /^\s*delete\s+from\s+public\./im);
   assert.doesNotMatch(migration, /grant\s+(insert|update|delete|all)\s+on\s+public\.inventory_items\s+to\s+authenticated/i);
 
+  assert.match(contributionGateMigration, /public\.purchase_contributions/i);
+  assert.match(contributionGateMigration, /before insert on public\.mock_orders/i);
+  assert.match(contributionGateMigration, /v_allocated_total <> v_proposal\.estimated_total_cents/i);
+  assert.match(contributionGateMigration, /allocation\.amount_cents > 0[\s\S]*?contribution\.amount_cents = allocation\.amount_cents[\s\S]*?contribution\.currency_code = 'CAD'[\s\S]*?contribution\.status = 'paid_test'/i);
+  assert.match(contributionGateMigration, /set search_path = pg_catalog/i);
+  assert.match(contributionGateMigration, /revoke all on function public\.homi_require_paid_purchase_contributions/i);
+  assert.doesNotMatch(contributionGateMigration, /grant execute on function public\.homi_require_paid_purchase_contributions/i);
+
   assert.match(purchasesRoute, /homi_create_purchase_proposal/);
   assert.match(purchasesRoute, /p_package_count: packageCount/);
   assert.match(purchasesRoute, /homi_record_simulated_purchase_and_update_inventory/);
+  assert.match(purchasesRoute, /requirePaidPurchaseContributions\(auth, householdId, \[proposalId\]\)[\s\S]*?homi_record_simulated_purchase_and_update_inventory/);
   assert.match(purchasesRoute, /inventoryUnitsAdded: Number\(order\.inventory_units_added \?\? 0\)/);
   assert.match(purchasePage, /getListInventoryQueryKey\(householdId\)/);
   assert.match(purchasePage, /getGetSummaryQueryKey\(householdId\)/);
   assert.match(purchasePage, /getListActivityQueryKey\(householdId\)/);
+  assert.match(purchasePage, /!contributionReadiness\.ready/);
   assert.match(activityRoute, /result_snapshot\?\.source === "simulated_purchase" \? "purchased"/);
+});
+
+test("Purchasing Agent shares use the same contribution gate before simulated submission", () => {
+  const agentRoute = readFileSync(
+    new URL("artifacts/api-server/src/routes/purchasing-agent.ts", root),
+    "utf8",
+  );
+  const agentPage = readFileSync(
+    new URL("artifacts/homi/src/pages/purchasing-agent.tsx", root),
+    "utf8",
+  );
+  assert.match(agentRoute, /purchase_contributions/);
+  assert.match(agentRoute, /contributionsByPurchaseProposal/);
+  assert.match(agentRoute, /testCheckoutReady: contributionsEnabled && isTestCheckoutConfigured\(\)/);
+  assert.match(agentRoute, /await requirePaidPurchaseContributions\([\s\S]*?homi_agent_submit_mock_order/);
+  assert.match(agentPage, /getContributionReadiness\(line\.totalCents, line\.allocations, line\.contributions\)/);
+  assert.match(agentPage, /disabled=\{submitMutation\.isPending \|\| !allSharesPaid\}/);
+  assert.match(agentPage, /startLineContribution\(line\.purchaseProposalId\)/);
 });

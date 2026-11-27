@@ -26,6 +26,7 @@ import { playSound } from '@/lib/sound-effects';
 import { CrossmintCheckoutPanel } from '@/components/crossmint-checkout-panel';
 import { LocalMockCheckoutDemo } from '@/components/local-mock-checkout-demo';
 import { getApprovedPurchaseForLocalDemo } from '@/lib/approved-purchase-local-demo';
+import { getContributionReadiness } from '@/lib/purchase-contribution-readiness';
 
 const cad = (cents: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
@@ -263,10 +264,10 @@ export default function Purchases() {
       <div className="mb-7 flex items-start gap-3 rounded-2xl border border-border bg-secondary/50 p-4 text-sm">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
         <p>
-          Homi records proposals and simulated purchases. When an admin records a simulation, Homi adds the
-          proposal’s saved package quantity to household inventory once. Stripe Test Mode contributions remain
-          demonstrations only: they do not fund a purchase, transfer money, place a retailer order, or change
-          inventory by themselves. Calgary stock and local checkout prices remain unverified.
+          Homi records proposals and simulated purchases. An admin can record the simulation only after each
+          positive household share is confirmed in Stripe Test Mode. These are sandbox-only contributions: they
+          are not real payments, do not fund an actual retailer order, and do not change inventory by themselves.
+          The simulation then adds the proposal’s saved package quantity to household inventory once.
         </p>
       </div>
       {purchases.data && !purchases.data.contributionsEnabled && (
@@ -306,6 +307,11 @@ export default function Purchases() {
                             ? 'Failed · Test Mode'
                             : 'Checkout expired · Test Mode'
                       : 'Not started';
+                    const contributionReadiness = getContributionReadiness(
+                      proposal.estimatedTotalCents,
+                      proposal.allocations,
+                      proposal.contributions,
+                    );
                     const mayStartOwnContribution = purchases.data?.testCheckoutReady === true
                       && proposal.status === 'approved'
                       && !!ownAllocation
@@ -362,8 +368,8 @@ export default function Purchases() {
                             </span>
                           </div>
                           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            Separate from both the local checkout demo and Homi’s simulated purchase record.
-                            Test payments are not pooled and cannot complete or fund this purchase or update inventory.
+                            A confirmed Test Mode share is required before an admin can record Homi’s simulation.
+                            It is not a real payment, does not fund a retailer order, and does not update inventory.
                           </p>
                           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary/50 px-3 py-2">
                             <span className="mr-auto text-sm">Your estimated amount: <span className="font-mono font-semibold">{cad(ownAllocation.amountCents)}</span></span>
@@ -399,6 +405,41 @@ export default function Purchases() {
                         </section>
                       )}
 
+                      {proposal.status === 'approved' && (
+                        <section className="mt-4 rounded-2xl border border-border/80 bg-background/60 p-4" aria-label="Household contribution status">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h4 className="text-sm font-semibold">Household contributions</h4>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {purchases.data?.contributionsEnabled
+                                ? `${contributionReadiness.paidCount} of ${contributionReadiness.requiredCount} shares paid`
+                                : 'Payment status unavailable'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                            Every positive share must be confirmed as paid in Stripe Test Mode before the simulated purchase can be recorded.
+                          </p>
+                          {!purchases.data?.contributionsEnabled ? (
+                            <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+                              Contribution records are not available, so recording is locked.
+                            </p>
+                          ) : (
+                            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {contributionReadiness.entries.map(({ allocation, status }) => (
+                                <li key={allocation.userId} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/45 px-3 py-2 text-sm">
+                                  <span className="min-w-0 truncate">{allocation.displayName ?? 'Roommate'}</span>
+                                  <span className="shrink-0 text-right">
+                                    <span className="font-mono text-xs">{cad(allocation.amountCents)}</span>
+                                    <span className={`ml-2 text-xs ${status === 'paid' ? 'font-medium text-primary' : 'text-muted-foreground'}`}>
+                                      {allocation.amountCents === 0 ? 'No share due' : status === 'paid' ? 'Paid · Test Mode' : status === 'pending' ? 'Pending' : status === 'failed' ? 'Failed' : status === 'cancelled' ? 'Expired' : status === 'invalid' ? 'Split needs review' : 'Not paid'}
+                                    </span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </section>
+                      )}
+
                       <div className="mt-4 flex flex-wrap items-center gap-2">
                         <span className="mr-auto text-xs text-muted-foreground">
                           {proposal.decisionByName
@@ -422,12 +463,14 @@ export default function Purchases() {
                             <span className="rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
                               Admin · Homi simulation
                             </span>
-                            <Button className="rounded-full" disabled={record.isPending}
+                            <Button className="rounded-full" disabled={record.isPending || !purchases.data?.contributionsEnabled || !contributionReadiness.ready}
                               onClick={() => record.mutate({ householdId, proposalId: proposal.id, data: { idempotencyKey: crypto.randomUUID() } })}>
                               Record simulated purchase
                             </Button>
                             <p className="max-w-sm text-xs leading-relaxed text-muted-foreground sm:text-right">
-                              Records Homi’s simulated purchase and inventory update. No retailer order or real payment occurs.
+                              {contributionReadiness.ready
+                                ? 'Records Homi’s simulation and inventory update. No retailer order or real payment occurs.'
+                                : 'Locked until every positive household share is confirmed in Test Mode.'}
                             </p>
                           </div>
                         )}
