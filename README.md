@@ -1,59 +1,73 @@
 # Homi
 
-Shared household essentials, without one roommate doing all the work.
+**Shared household essentials, without one roommate doing all the work.**
 
-Homi is an ENTI 333 student prototype for 2–5 Calgary roommates. The approved first milestone is account access, private households, and shared inventory. All future orders must be simulated and all future payment demonstrations test-only.
+Homi is a student-built household inventory and purchasing-coordination prototype for **ENTI 333 L01, Fall 2026** at the **University of Calgary**, taught by **Dr. Mohammad Keyhani**. It helps roommates track shared essentials, coordinate approved purchase proposals, and see what may need replenishing. It does not automatically buy products.
 
-## Current state
+## Features
 
-The M1 application code and Supabase migration are prepared. **The migration has not been applied by the agent.** Login connects to Supabase Auth; household and inventory features require the reviewed SQL setup below. Multi-user isolation and persistent CRUD are not yet verified.
+- **Households and shared shelf:** Supabase email authentication, household membership and roles, invitations, inventory, stock activity, and household-scoped access controls.
+- **Starter packs:** optional, editable suggestions for common shared essentials. Suggested targets are not recorded as on-hand stock.
+- **Predictive replenishment:** deterministic estimates based on recorded consumption history, with insufficient-history and out-of-stock states. Forecasts are estimates, not measured guarantees or automatic orders.
+- **Purchasing Agent:** Gemini-assisted suggestions and product search results. Search listings, provider prices, availability, and retailer compatibility are not independently verified.
+- **Proposal and purchase flow:** household approval controls are preserved. “Simulated purchase” records are demonstrations, not retailer orders.
+- **Stripe contributions:** Stripe-hosted **Test Mode** contributions only. They do not pool funds, place an order, or represent live payments.
+- **Crossmint checkout:** a server-side adapter, guarded routes, readiness UI, and a local mock demonstration exist. The local demonstration does not call Crossmint. Real retailer execution remains unavailable/disabled behind independent safety gates; no live merchant checkout is part of this project demo.
+- **Appearance and accessibility:** Homi’s three colour themes, responsive layouts, and accessible interaction states.
 
-An explicitly labeled **read-only fictional sample home** is available through “Explore sample home.” It is not an authenticated session, a saved household, or proof of database persistence.
+## Important limitations
 
-## Setup
+- Crossmint Agent Checkouts is **not demonstrated against a live merchant** here. A configured API key or installed schema alone does not establish retailer compatibility or safe cart-only behaviour. Keep `CROSSMINT_AGENT_CHECKOUTS_ENABLED` unset/false and retain the hard-coded execution gates.
+- Stripe is configured for test-only contribution flows; live charging is not part of the application.
+- The app’s sample/demo route has a known API-schema mismatch and may fail to load. It is not a substitute for signing in to an isolated test household.
+- Third-party search data can contain unverified prices or availability. No accuracy or retailer fulfillment is promised.
+- Supabase schema changes are manual SQL files; running the app or building it does not apply migrations. The contents of any live database must be verified in that Supabase project.
+- The repository documents a prototype, not a commercially ready purchasing service. It does not provide pooled household funds, automatic ordering, payment authorization for Crossmint, or production retailer fulfillment.
 
-Follow [docs/SETUP.md](docs/SETUP.md) for Supabase configuration, migration review/application, Auth redirects, and manual acceptance checks.
+## Repository layout
 
-Required configuration names:
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY` — publishable or legacy **anon** key, never service-role/secret
-- `DISABLE_LIVE_PURCHASING=true`
+| Path | Purpose |
+| --- | --- |
+| `artifacts/homi/` | React, TypeScript, and Vite web application |
+| `artifacts/api-server/` | Express API, authentication-bound household routes, provider adapters, and tests |
+| `lib/api-spec/` | OpenAPI contract and generated client/schema packages |
+| `lib/db/`, `lib/api-zod/`, `lib/api-client-react/` | Shared database types, validation, and frontend API client |
+| `supabase/migrations/` | Manually reviewed Supabase schema migrations |
+| `supabase/manual/` | Manual SQL fixes and Development-only setup guidance |
+| `docs/` | Product, implementation, setup, and safety documentation |
+| `scripts/` | Read-only checks and development verification scripts |
 
-No service-role key, Gemini key, Stripe key, SerpApi key, or Crossmint key is required for M1.
+## Getting started
 
-## Development
+Use Node.js and pnpm versions compatible with the workspace, install dependencies with `pnpm install --frozen-lockfile`, then follow [the setup guide](docs/SETUP.md). Replit Preview uses the configured Homi and API workflows.
 
-This pnpm workspace contains:
-- `artifacts/homi`: mobile-responsive React/TypeScript frontend.
-- `artifacts/api-server`: Express API using verified Supabase user tokens.
-- `lib/api-spec/openapi.yaml`: API contract; shared generated hooks and validators.
-- `supabase/migrations/001_homi_m1.sql`: transactional database setup and RLS.
-- `docs`: original PRD, provider decisions, build plan, and current setup instructions.
+Configuration is supplied through Replit Secrets or the local environment. **Never commit secret values or a `.env` file.** The setup guide lists the required variable names and explains the Original-versus-Development selection. A publishable Supabase key may be exposed to the browser by design; service-role keys must remain server-side.
 
-Use the managed frontend and API workflows in Replit Preview.
+## Checks
+
+The repository has no single root test script. Run the existing checks from the workspace root:
 
 ```sh
 pnpm run typecheck
-pnpm --filter @workspace/api-spec run codegen
-node scripts/src/check-supabase.mjs
+pnpm --filter @workspace/homi exec tsx --test test/*.test.ts
+pnpm --filter @workspace/api-server exec tsx --test test/*.test.ts test/*.test.mjs
 ```
 
-The read-only check reports status and schema availability; it never prints credentials or user records. It cannot inspect privileged structure, policies, or apply migrations.
+Build instructions and the workspace build caveat are in [the setup guide](docs/SETUP.md). Tests use mocks and fixtures; they do not prove live provider or database behaviour.
 
-## What M1 implements
-- Supabase email/password account registration, verification handling, login, password recovery, and sign-out.
-- Create a household; join with an expiring single-use invitation; see roommates.
-- Add, edit, delete, and consume inventory; configure units, thresholds, categories, and manual low-stock flags.
-- Stock summary and recorded inventory activity.
-- Polling/refocus refresh for shared data, optimistic edit version checks, atomic stock/event operations, and idempotent consumption.
-- Household RLS and restricted transactional write functions, pending application and authenticated validation.
+## Project documentation
 
-## What is not implemented
+- [Setup and verification](docs/SETUP.md)
+- [Crossmint safety status and pilot checklist](docs/crossmint-agent-checkouts-pilot.md)
+- [Homi Development migration sequence](supabase/manual/development/README.md)
+- [Product requirements](docs/PRD.md)
 
-Gemini agents, purchasing proposals, split calculation, payments, checkout, order history, persistent notifications, Cron, and configurable budget rules belong to later milestones. There are no real purchases or pooled roommate funds. Fictional sample activity is clearly distinguished from household activity.
+Older milestone reports in `docs/` are retained as historical implementation evidence; their status statements should be read with their dates and not assumed to describe current database state.
 
-## Course deliverables
+## Course repository
 
-See the [PRD](docs/PRD.md) and [build plan](docs/BUILD_PLAN.md). The documentation package specifies a December 2, 2026, 11:59 p.m. submission deadline, GitHub link, public article, video walkthrough, and presentation.
+The ENTI 333 course outline asks for a professional repository with a README, an open-source license, and clear documentation of the app, features, and technical components. The repository URL must be submitted through D2L. App deployment is optional. This repository is prepared for that documentation deliverable; check its GitHub visibility and safety status before sharing the URL.
 
-The team must choose a public repository license before publishing. The workspace scaffold's package metadata is not a team license decision.
+## License
+
+Homi-authored project material is provided under the [MIT License](LICENSE). Third-party dependencies, logos, and other assets remain subject to their respective licenses and ownership. The listed contributor copyright line does not independently establish ownership of every brand asset.

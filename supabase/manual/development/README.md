@@ -4,6 +4,15 @@ This sequence is **only for the Homi Development Supabase project**. It does
 not apply itself, does not touch Original Homi, and does not enable Crossmint.
 The existing adapter, API routes, UI, and mock tests are reused.
 
+## Reported application status
+
+On 2026-11-27, the project owner reported that files 016, 017, the Development
+`shelf_suggestions` compatibility file, and 019 had been applied to Homi
+Development and that the SQL verification checks passed. This is recorded as a
+user-reported result, not an independent live database check. Re-run the
+read-only checks in the intended Supabase project before relying on its current
+schema. No corresponding status is claimed for Original Homi.
+
 ## Before running SQL
 
 1. Confirm the Supabase dashboard is showing **Homi Development** (verify its

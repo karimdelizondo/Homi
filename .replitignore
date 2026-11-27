@@ -6,3 +6,4 @@
 
 # Local previews, build artifacts, and test output.
 /generated-artifacts/
+/attached_assets/
