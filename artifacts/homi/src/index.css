@@ -580,6 +580,9 @@
 }
 
 .font-display { font-family: var(--app-font-serif); font-optical-sizing: auto; letter-spacing: -0.035em; }
+.dark .homi-logo-artwork {
+  image-rendering: -webkit-optimize-contrast;
+}
 body {
   background-image:
     radial-gradient(46rem 38rem at -7% 4%, hsl(var(--secondary) / .24), transparent 70%),

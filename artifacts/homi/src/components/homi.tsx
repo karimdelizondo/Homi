@@ -11,7 +11,7 @@ export function Logo({ light = false, className }: { light?: boolean; className?
 
   return (
     <span className={cn(
-      'inline-flex w-fit min-w-0 items-center',
+      'homi-logo-artwork inline-flex w-fit min-w-0 items-center',
       light && 'self-start rounded-lg bg-[hsl(42_43%_95%)] p-1',
       className,
     )}>

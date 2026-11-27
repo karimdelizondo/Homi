@@ -154,7 +154,7 @@ export function ProfilePhotoEditor({
       currentPath={ownPhoto}
       title="Your profile photo"
       description="A photo helps your roommates recognize you. Your complete image stays uncropped."
-      fallback={<div className="flex min-h-[168px] items-center justify-center rounded-2xl bg-secondary text-4xl font-semibold text-secondary-foreground">{initials(name)}</div>}
+      fallback={<div className="flex w-full min-h-[168px] items-center justify-center rounded-2xl bg-secondary text-4xl font-semibold text-secondary-foreground">{initials(name)}</div>}
     />
   );
 }
