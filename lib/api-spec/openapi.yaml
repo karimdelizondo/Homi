@@ -111,6 +111,24 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Member" }
+  /households/{householdId}/members/{memberUserId}:
+    delete:
+      operationId: removeHouseholdMember
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+        - name: memberUserId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Regular member removed; shared household history and user account are preserved
+        "403":
+          description: Only an administrator of this household may remove a regular member
+        "404":
+          description: Household unavailable
+        "503":
+          description: The reviewed household member removal migration is unavailable
   /households/{householdId}/ai/inventory-review:
     post:
       operationId: runInventoryReview

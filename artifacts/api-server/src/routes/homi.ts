@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
   CreateHouseholdBody, JoinHouseholdBody, DeleteHouseholdParams, CreateInviteParams, RevokeHouseholdInvitesParams, ListMembersParams,
+  RemoveHouseholdMemberParams,
   GetSummaryParams, ListInventoryParams, CreateItemParams, CreateItemBody,
   UpdateItemParams, UpdateItemBody, DeleteItemParams, ConsumeItemParams, ConsumeItemBody,
   ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
@@ -12,6 +13,7 @@ import {
 } from "@workspace/api-zod";
 import { authenticate, publicConfig, checkDb, requireMember, mapHousehold, mapItem, HttpError } from "../lib/supabase";
 import { invokeHouseholdDeletion } from "../lib/household-deletion";
+import { invokeHouseholdMemberRemoval } from "../lib/household-member-removal";
 import { drainPhotoCleanup } from "../lib/photo-cleanup";
 import { demoHome } from "../lib/demo";
 import {
@@ -149,6 +151,21 @@ router.get("/households/:householdId/members", async (req, res): Promise<void> =
     userId: r.user_id, role: r.role, displayName: r.profiles?.display_name ?? "Roommate",
     joinedAt: r.joined_at, photoPath: r.profiles?.photo_path ?? null,
   }))));
+});
+router.delete("/households/:householdId/members/:memberUserId", sensitiveLimit, async (req, res): Promise<void> => {
+  const { householdId, memberUserId } = parse(RemoveHouseholdMemberParams, req.params);
+  const auth = await authenticate(req);
+  await invokeHouseholdMemberRemoval(
+    (requestedHouseholdId) => requireMember(auth, requestedHouseholdId, true),
+    async (name, args) => {
+      const { error } = await auth.db.rpc(name, args);
+      return { error };
+    },
+    householdId,
+    memberUserId,
+    checkDb,
+  );
+  res.status(204).send();
 });
 router.get("/households/:householdId/summary", async (req, res): Promise<void> => {
   const { householdId } = parse(GetSummaryParams, req.params);

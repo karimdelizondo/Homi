@@ -5,6 +5,7 @@ import { fmtQty, health } from '@/lib/util';
 import { Meter } from '@/components/homi';
 import { MemberPhotoAvatar } from '@/components/photo-surfaces';
 import { groupActivityByLocalDate } from '@/lib/activity-filters';
+import { Button } from '@/components/ui/button';
 
 export function SummaryBoard({ s, items }: { s: Summary; items?: InventoryItem[] }) {
   const total = Math.max(s.totalItems, 1);
@@ -127,17 +128,41 @@ export function ActivityList({ events }: { events: InventoryEvent[] }) {
   );
 }
 
-export function MemberList({ members }: { members: Member[] }) {
+export function MemberList({
+  members,
+  canRemoveMember,
+  onRemoveMember,
+  removalPending = false,
+}: {
+  members: Member[];
+  canRemoveMember?: (member: Member) => boolean;
+  onRemoveMember?: (member: Member) => void;
+  removalPending?: boolean;
+}) {
   return (
     <ul className="divide-y divide-border">
       {members.map((m) => (
         <li key={m.userId} data-testid={`row-member-${m.userId}`} className="flex items-center gap-3 py-3">
           <MemberPhotoAvatar member={m} />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <p className="font-medium">{m.displayName}</p>
             <p className="text-xs text-muted-foreground">Joined {new Date(m.joinedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
           </div>
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${m.role === 'admin' ? 'bg-primary text-primary-foreground' : 'bg-secondary'}`}>{m.role}</span>
+          {canRemoveMember?.(m) && onRemoveMember && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0 rounded-full text-destructive hover:text-destructive"
+              aria-label={`Remove ${m.displayName} from household`}
+              data-testid={`button-remove-member-${m.userId}`}
+              disabled={removalPending}
+              onClick={() => onRemoveMember(m)}
+            >
+              Remove
+            </Button>
+          )}
         </li>
       ))}
     </ul>

@@ -112,6 +112,14 @@ export const ListMembersResponseItem = zod.object({
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
 
 
+export const RemoveHouseholdMemberParams = zod.object({
+  "householdId": zod.coerce.string().uuid(),
+  "memberUserId": zod.coerce.string().uuid()
+})
+
+export const RemoveHouseholdMemberResponse = zod.void()
+
+
 export const RunInventoryReviewParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

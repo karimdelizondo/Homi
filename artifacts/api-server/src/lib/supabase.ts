@@ -120,6 +120,7 @@ export function checkDb(error: { code?: string; message: string } | null): void 
       "This proposal is no longer awaiting an administrator decision.",
       "Household spending limits are unavailable.",
       "A proposal detail changed; review the refreshed proposal before authorizing.",
+      "Only a regular household member can be removed.",
     ];
     throw new HttpError(400, safe.includes(error.message) ? error.message : "Some item details are invalid. Check your entries.");
   }

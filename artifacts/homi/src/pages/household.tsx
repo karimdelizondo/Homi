@@ -3,13 +3,14 @@ import { Link, useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, Copy, Lock, Trash2, UserPlus } from 'lucide-react';
 import {
-  useListMembers, getListMembersQueryKey, useCreateInvite, useRevokeHouseholdInvites, useDeleteHousehold,
-  type Household, type Invite,
+  useListMembers, getListMembersQueryKey, getGetSummaryQueryKey, useCreateInvite, useRevokeHouseholdInvites,
+  useDeleteHousehold, useRemoveHouseholdMember, type Household, type Invite, type Member,
 } from '@workspace/api-client-react';
 import { useHousehold } from '@/lib/household';
 import { afterHouseholdDeletion } from '@/lib/household-state';
 import { householdMembershipQueryKey } from '@/lib/household-selection-state';
 import { useAuth } from '@/lib/auth';
+import { canRemoveHouseholdMember } from '@/lib/household-member-removal';
 import { errMsg, formatInviteCode, usePageMeta } from '@/lib/util';
 import { PageHead, ErrorPanel, SkeletonRows } from '@/components/homi';
 import { MemberAvatarGroup, MemberList } from '@/components/views';
@@ -26,9 +27,42 @@ import {
 export default function HouseholdPage() {
   usePageMeta('Household', 'Roommates, invites and settings for your Homi household.');
   const { current, households } = useHousehold();
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const hid = current?.id ?? '';
   const isAdmin = current?.role === 'admin';
+  const removeMember = useRemoveHouseholdMember();
+  const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
   const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
+
+  const closeMemberRemoval = (open: boolean) => {
+    if (removeMember.isPending) return;
+    if (!open) {
+      setMemberToRemove(null);
+      removeMember.reset();
+    }
+  };
+  const confirmMemberRemoval = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (!memberToRemove || removeMember.isPending) return;
+    const removedMember = memberToRemove;
+    removeMember.mutate({ householdId: hid, memberUserId: removedMember.userId }, {
+      onSuccess: async () => {
+        setMemberToRemove(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: getListMembersQueryKey(hid) }),
+          queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey(hid) }),
+        ]);
+        toast({
+          title: 'Roommate removed',
+          description: `${removedMember.displayName} no longer has access to ${current?.name ?? 'this household'}. Shared history was kept.`,
+          variant: 'success',
+        });
+      },
+    });
+  };
+
   return (
     <>
       <PageHead eyebrow={current?.name ?? ''} title="Household" description="Roommates, invitations, and shared household settings.">
@@ -45,7 +79,17 @@ export default function HouseholdPage() {
             <span className="font-mono text-xs text-muted-foreground">{members.data?.length ?? 0} of 5</span>
           </div>
           <div className="mt-3">
-            {members.isLoading ? <SkeletonRows n={2} /> : members.error ? <ErrorPanel error={members.error} onRetry={() => void members.refetch()} /> : <MemberList members={members.data ?? []} />}
+            {members.isLoading ? <SkeletonRows n={2} /> : members.error ? <ErrorPanel error={members.error} onRetry={() => void members.refetch()} /> : (
+              <MemberList
+                members={members.data ?? []}
+                canRemoveMember={(member) => canRemoveHouseholdMember(member, isAdmin, session?.user.id)}
+                onRemoveMember={(member) => {
+                  removeMember.reset();
+                  setMemberToRemove(member);
+                }}
+                removalPending={removeMember.isPending}
+              />
+            )}
           </div>
         </section>
         <div className="space-y-5">
@@ -70,6 +114,37 @@ export default function HouseholdPage() {
           </section>
         </div>
       </div>
+      <AlertDialog open={!!memberToRemove} onOpenChange={closeMemberRemoval}>
+        <AlertDialogContent data-testid="dialog-remove-household-member" className="rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">
+              Remove {memberToRemove?.displayName} from {current?.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              They will lose access to this household, but their Homi account and profile will remain.
+              Shared purchase, expense, inventory, and activity history will be kept for the remaining members.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {removeMember.error && (
+            <p role="alert" data-testid="status-remove-household-member-error" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+              {errMsg(removeMember.error)}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-remove-household-member" disabled={removeMember.isPending}>
+              Keep roommate
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="button-confirm-remove-household-member"
+              onClick={confirmMemberRemoval}
+              disabled={!memberToRemove || removeMember.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {removeMember.isPending ? 'Removing…' : 'Remove roommate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
