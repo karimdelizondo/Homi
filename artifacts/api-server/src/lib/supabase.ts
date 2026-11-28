@@ -74,6 +74,9 @@ export function checkDb(error: { code?: string; message: string } | null): void 
   if (error.code === "P0002") throw new HttpError(404, "This record is not available in your household.");
   if (["PT409", "40001"].includes(error.code ?? "")) throw new HttpError(409, "A roommate changed this item. Refresh and try again.");
   if (error.code === "23505") throw new HttpError(409, "This action has already been recorded.");
+  if (error.code === "22023" && error.message === "This member has an unpaid approved-purchase contribution; resolve it before removal.") {
+    throw new HttpError(409, error.message, "MEMBER_HAS_UNPAID_PURCHASE_CONTRIBUTION");
+  }
   if (error.code === "22023" && error.message === "Only an approved proposal can start a test contribution.") {
     throw new HttpError(409, "Only approved proposals can start a test contribution.");
   }

@@ -11,6 +11,7 @@ const migration = readFileSync(
   new URL("../../../supabase/migrations/021_household_member_removal.sql", import.meta.url),
   "utf8",
 );
+const routeSource = readFileSync(new URL("../src/routes/homi.ts", import.meta.url), "utf8");
 const functionBody = migration.match(
   /create function public\.homi_remove_household_member[\s\S]*?\$function\$([\s\S]*?)\$function\$/i,
 )?.[1];
@@ -74,6 +75,17 @@ test("cross-household authorization failure cannot invoke removal", async () => 
   assert.equal(rpcCalled, false);
 });
 
+test("authenticated route checks admin access and uses the requested household and member IDs", () => {
+  const route = routeSource.match(
+    /router\.delete\("\/households\/:householdId\/members\/:memberUserId"[\s\S]*?res\.status\(204\)\.send\(\);/,
+  )?.[0];
+  assert.ok(route, "member-removal route is registered");
+  assert.match(route, /authenticate\(req\)/);
+  assert.match(route, /requireMember\(auth,\s*requestedHouseholdId,\s*true\)/);
+  assert.match(route, /householdId,\s*memberUserId/);
+  assert.match(route, /auth\.db\.rpc\(name,\s*args\)/);
+});
+
 test("database authorization and missing-household errors remain non-success responses", async () => {
   await assert.rejects(
     invokeHouseholdMemberRemoval(async () => undefined, async () => ({
@@ -89,6 +101,20 @@ test("database authorization and missing-household errors remain non-success res
   );
 });
 
+test("unpaid approved-purchase shares block removal with a conflict response", async () => {
+  await assert.rejects(
+    invokeHouseholdMemberRemoval(async () => undefined, async () => ({
+      error: {
+        code: "22023",
+        message: "This member has an unpaid approved-purchase contribution; resolve it before removal.",
+      },
+    }), householdId, memberUserId, checkDb),
+    (error: unknown) => error instanceof HttpError
+      && error.status === 409
+      && error.code === "MEMBER_HAS_UNPAID_PURCHASE_CONTRIBUTION",
+  );
+});
+
 test("migration rejects self, owner, and non-member targets and no-ops on repeats", () => {
   assert.ok(functionBody, "function body is present");
   assert.match(functionBody, /homi_private\.require_member\(p_household_id,\s*true\)/i);
@@ -97,6 +123,17 @@ test("migration rejects self, owner, and non-member targets and no-ops on repeat
   assert.match(functionBody, /p_member_user_id\s*=\s*v_owner_id/i);
   assert.match(functionBody, /v_member_role\s*<>\s*'member'/i);
   assert.match(functionBody, /if not found then\s+return;\s+end if/i);
+  assert.match(functionBody, /status = 'awaiting_approval'[\s\S]*order by proposal\.id\s+for update/i);
+});
+
+test("migration blocks removal when an approved purchase share is unpaid", () => {
+  assert.ok(functionBody, "function body is present");
+  assert.match(functionBody, /expense_allocations[\s\S]*purchase_proposals[\s\S]*purchase_contributions/i);
+  assert.match(functionBody, /allocation\.amount_cents\s*>\s*0/i);
+  assert.match(functionBody, /proposal\.status\s*=\s*'approved'/i);
+  assert.match(functionBody, /contribution\.status\s*=\s*'paid_test'/i);
+  assert.match(functionBody, /unpaid approved-purchase contribution; resolve it before removal/i);
+  assert.match(migration, /purchase_contributions[\s\S]*has_table_privilege[\s\S]*household_members[\s\S]*'DELETE'/i);
 });
 
 test("migration deletes only the exact household membership and preserves shared records", () => {

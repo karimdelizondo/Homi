@@ -33,6 +33,7 @@ test("confirmation explains that shared history and the user's account remain", 
   assert.match(householdPage, /They will lose access to this household/);
   assert.match(householdPage, /Homi account and profile will remain/);
   assert.match(householdPage, /Shared purchase, expense, inventory, and activity history will be kept/);
+  assert.match(householdPage, /unpaid share for an approved purchase, removal will be blocked until it is paid/);
   assert.match(householdPage, /button-confirm-remove-household-member/);
 });
 

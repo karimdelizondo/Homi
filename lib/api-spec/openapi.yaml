@@ -127,6 +127,8 @@ paths:
           description: Only an administrator of this household may remove a regular member
         "404":
           description: Household unavailable
+        "409":
+          description: The member has an unpaid share for an approved purchase
         "503":
           description: The reviewed household member removal migration is unavailable
   /households/{householdId}/ai/inventory-review:

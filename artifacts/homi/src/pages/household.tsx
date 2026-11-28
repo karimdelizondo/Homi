@@ -123,6 +123,7 @@ export default function HouseholdPage() {
             <AlertDialogDescription>
               They will lose access to this household, but their Homi account and profile will remain.
               Shared purchase, expense, inventory, and activity history will be kept for the remaining members.
+              If they have an unpaid share for an approved purchase, removal will be blocked until it is paid.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {removeMember.error && (

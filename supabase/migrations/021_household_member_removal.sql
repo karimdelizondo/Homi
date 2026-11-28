@@ -4,6 +4,52 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '15s';
 
+do $preflight$
+declare
+  v_missing_tables text;
+begin
+  select string_agg(expected.table_name, ', ' order by expected.table_name)
+    into v_missing_tables
+    from unnest(array[
+      'public.households',
+      'public.household_members',
+      'public.purchase_proposals',
+      'public.expense_allocations',
+      'public.purchase_contributions',
+      'public.mock_orders'
+    ]::text[]) as expected(table_name)
+   where pg_catalog.to_regclass(expected.table_name) is null;
+
+  if v_missing_tables is not null then
+    raise exception 'Member removal migration stopped; required tables are missing: %', v_missing_tables
+      using errcode = '55000';
+  end if;
+
+  if exists (
+    select 1
+      from unnest(array[
+        'public.households',
+        'public.household_members',
+        'public.purchase_proposals',
+        'public.expense_allocations',
+        'public.purchase_contributions',
+        'public.mock_orders'
+      ]::text[]) as expected(table_name)
+      join pg_catalog.pg_class as relation
+        on relation.oid = pg_catalog.to_regclass(expected.table_name)
+     where not relation.relrowsecurity
+  ) then
+    raise exception 'Member removal migration stopped because a required table has RLS disabled.'
+      using errcode = '55000';
+  end if;
+
+  if pg_catalog.has_table_privilege('authenticated', 'public.household_members', 'DELETE') then
+    raise exception 'Member removal migration stopped because direct membership deletion is enabled.'
+      using errcode = '55000';
+  end if;
+end;
+$preflight$;
+
 create function public.homi_remove_household_member(
   p_household_id uuid,
   p_member_user_id uuid
@@ -41,6 +87,15 @@ begin
   -- cannot leave a stale administrator authorization in effect.
   perform homi_private.require_member(p_household_id, true);
 
+  -- Serialize against the existing proposal-decision RPC, which locks each
+  -- awaiting proposal before creating its household contribution allocations.
+  perform proposal.id
+    from public.purchase_proposals as proposal
+   where proposal.household_id = p_household_id
+     and proposal.status = 'awaiting_approval'
+   order by proposal.id
+   for update;
+
   if p_member_user_id = auth.uid() or p_member_user_id = v_owner_id then
     raise exception 'Only a regular household member can be removed.' using errcode = '22023';
   end if;
@@ -58,6 +113,30 @@ begin
   end if;
   if v_member_role <> 'member' then
     raise exception 'Only a regular household member can be removed.' using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1
+      from public.expense_allocations as allocation
+      join public.purchase_proposals as proposal
+        on proposal.id = allocation.proposal_id
+       and proposal.household_id = allocation.household_id
+     where allocation.household_id = p_household_id
+       and allocation.user_id = p_member_user_id
+       and allocation.amount_cents > 0
+       and proposal.status = 'approved'
+       and not exists (
+         select 1
+           from public.purchase_contributions as contribution
+          where contribution.proposal_id = allocation.proposal_id
+            and contribution.user_id = allocation.user_id
+            and contribution.amount_cents = allocation.amount_cents
+            and contribution.currency_code = 'CAD'
+            and contribution.status = 'paid_test'
+       )
+  ) then
+    raise exception 'This member has an unpaid approved-purchase contribution; resolve it before removal.'
+      using errcode = '22023';
   end if;
 
   -- Remove only the membership edge. Keep the account, profile, expenses,
