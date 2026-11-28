@@ -41,20 +41,52 @@ being tested; do not use broad wildcard redirects.
 
 Only configure providers needed for the feature being demonstrated:
 
-- Gemini server requests: `GEMINI_API_KEY`.
-- Product search: `SERPAPI_API_KEY`. Search prices and availability are not
-  verified retailer quotes.
-- Stripe Test Mode contributions: `HOMI_DEV_STRIPE_SECRET_KEY`,
-  `HOMI_DEV_STRIPE_WEBHOOK_SECRET`, and the development test-checkout setting.
-  Use only the development test environment. Do not use live-mode keys.
-- Crossmint: `CROSSMINT_API_KEY` is server-side only. Keep
-  `CROSSMINT_AGENT_CHECKOUTS_ENABLED` unset/false. The code has additional
-  hard-coded execution-safety gates; this project does not document a
-  production-ready retailer checkout.
+Use the following names and placeholders only as a configuration reference.
+The angle-bracket values are not credentials and must not be copied as if they
+were working values:
+
+```dotenv
+# Normal app target: use the intended Supabase project.
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+
+# Optional server-side provider credentials; configure in Replit Secrets.
+GEMINI_API_KEY=<set-in-Replit-Secrets>
+SERPAPI_API_KEY=<set-in-Replit-Secrets>
+
+# Optional Development-only Stripe Test Mode configuration.
+HOMI_DEV_STRIPE_SECRET_KEY=<test-mode-secret-in-Replit-Secrets>
+HOMI_DEV_STRIPE_WEBHOOK_SECRET=<test-webhook-secret-in-Replit-Secrets>
+HOMI_DEV_TEST_CHECKOUT_ENABLED=false
+
+# Crossmint stays disabled; the local checkout demonstration is mocked.
+CROSSMINT_API_KEY=<server-side-key-in-Replit-Secrets>
+CROSSMINT_AGENT_CHECKOUTS_ENABLED=false
+```
+
+For a separate Development API process, set
+`NODE_ENV=development`, `HOMI_USE_DEVELOPMENT_BACKEND=true`,
+`HOMI_DEV_SUPABASE_URL=https://<development-project-ref>.supabase.co`, and
+`HOMI_DEV_SUPABASE_PUBLISHABLE_KEY=<development-publishable-key>` **only on
+that process**. Do not set the selection flag globally in the shared Original
+Homi workflow. Use `HOMI_DEV_SUPABASE_SECRET_KEY` or
+`HOMI_ORIGINAL_SUPABASE_SECRET_KEY` only when a reviewed server operation
+requires them; they are server-only.
+
+`GEMINI_API_KEY` is used for server-side AI requests.
+`SERPAPI_API_KEY` enables product search; search prices and availability are
+not verified retailer quotes. Stripe variables above are for Development Test
+Mode only; do not use live-mode keys. Leave the test-checkout flag false unless
+you are intentionally testing a configured Stripe Test Mode flow.
+`CROSSMINT_API_KEY` is server-side only.
+Keep `CROSSMINT_AGENT_CHECKOUTS_ENABLED` unset or false: the code also has
+hard-coded execution-safety gates, and Homi does not have a production-ready
+retailer checkout.
 
 Never add credentials to Vite/browser-prefixed variables. The repository
 ignores `.env` files and `attached_assets/`; review `git status` before any
-commit.
+commit. This repository does not include a `.env.example`; configure actual
+secrets through Replit Secrets, not a committed environment file.
 
 ## Database setup
 
@@ -73,6 +105,15 @@ should be applied only as explicitly reviewed for the intended database.
 Historical SQL, audit files, and test reports in `docs/` are retained as
 project evidence; their contents may describe a prior database state. A file
 being present does not mean it has been applied to any Supabase project.
+
+Household-admin member removal additionally requires manual review and
+application of `supabase/migrations/021_household_member_removal.sql` to the
+intended database. The migration removes only a regular member's household
+membership, preserves the account and shared history, and blocks removal while
+an approved-purchase share is unpaid. It is not run automatically by app
+startup or build. Verify the migration's preflight and the target project
+before relying on the feature; do not infer database state from the source
+file.
 
 ## Install, run, test, and build
 
