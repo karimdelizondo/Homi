@@ -1,10 +1,10 @@
 import { AlertCircle, ArrowRight, Clock3, PackageCheck, TrendingDown } from "lucide-react";
 import { Link } from "wouter";
-import type { InventoryEvent, InventoryItem } from "@workspace/api-client-react";
+import type { ConsumptionEvent, InventoryItem } from "@workspace/api-client-react";
 import { calculateReplenishmentForecasts } from "@/lib/predictive-replenishment";
 import { fmtQty } from "@/lib/util";
 
-export function UpcomingNeeds({ inventory, events }: { inventory: InventoryItem[]; events: InventoryEvent[] }) {
+export function UpcomingNeeds({ inventory, events }: { inventory: InventoryItem[]; events: ConsumptionEvent[] }) {
   const forecasts = calculateReplenishmentForecasts(inventory, events);
   const visible = forecasts.filter((forecast) =>
     forecast.status === "out"
@@ -76,7 +76,7 @@ export function UpcomingNeeds({ inventory, events }: { inventory: InventoryItem[
       {insufficient > 0 && (
         <p data-testid="text-upcoming-needs-history" className="mt-4 flex items-start gap-2 border-t border-border/70 pt-3 text-xs leading-relaxed text-muted-foreground">
           <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Not enough usage history yet for {insufficient} {insufficient === 1 ? "item" : "items"}. Forecasts need at least 3 recorded consumption events spanning 14 days with matching item names and units.
+          Not enough usage history yet for {insufficient} {insufficient === 1 ? "item" : "items"}. Forecasts need at least 3 recorded consumption events spanning 14 days for the same shelf item and unit.
         </p>
       )}
     </section>

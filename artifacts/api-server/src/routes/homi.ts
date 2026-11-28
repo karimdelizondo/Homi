@@ -5,7 +5,7 @@ import {
   RemoveHouseholdMemberParams,
   GetSummaryParams, ListInventoryParams, CreateItemParams, CreateItemBody,
   UpdateItemParams, UpdateItemBody, DeleteItemParams, ConsumeItemParams, ConsumeItemBody,
-  ListActivityParams, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
+  ListActivityParams, ListConsumptionEventsParams, ListConsumptionEventsResponse, GetConfigResponse, ListHouseholdsResponse, CreateHouseholdResponse,
   JoinHouseholdResponse, CreateInviteResponse, ListMembersResponse, GetSummaryResponse,
   ListInventoryResponse, CreateItemResponse, UpdateItemResponse, ConsumeItemResponse,
   ListActivityResponse, GetDemoResponse, RunInventoryReviewResponse, SearchProductOffersBody,
@@ -464,5 +464,39 @@ router.get("/households/:householdId/activity", async (req, res): Promise<void> 
     eventType: r.result_snapshot?.source === "simulated_purchase" ? "purchased" : r.event_type,
     delta: Number(r.delta), unit: r.unit, createdAt: r.created_at,
   }))));
+});
+router.get("/households/:householdId/consumption-events", async (req, res): Promise<void> => {
+  const { householdId } = parse(ListConsumptionEventsParams, req.params);
+  const auth = await authenticate(req);
+  await requireMember(auth, householdId);
+
+  const windowEnd = new Date();
+  const windowStart = new Date(windowEnd.getTime() - 90 * 24 * 60 * 60 * 1000);
+  const pageSize = 500;
+  const events: Array<{ id: string; itemId: string; delta: number; unit: string; createdAt: string }> = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await auth.db.from("inventory_events")
+      .select("id,item_id,delta,unit,created_at")
+      .eq("household_id", householdId)
+      .eq("event_type", "consumed")
+      .lt("delta", 0)
+      .not("item_id", "is", null)
+      .gte("created_at", windowStart.toISOString())
+      .lte("created_at", windowEnd.toISOString())
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    checkDb(error);
+    const page = data ?? [];
+    events.push(...page.map((row) => ({
+      id: row.id,
+      itemId: row.item_id,
+      delta: Number(row.delta),
+      unit: row.unit,
+      createdAt: row.created_at,
+    })));
+    if (page.length < pageSize) break;
+  }
+  res.json(ListConsumptionEventsResponse.parse(events));
 });
 export default router;

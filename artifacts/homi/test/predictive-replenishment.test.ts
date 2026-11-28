@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { InventoryEvent, InventoryItem } from "@workspace/api-client-react";
+import type { ConsumptionEvent, InventoryItem } from "@workspace/api-client-react";
 import { calculateReplenishmentForecasts } from "../src/lib/predictive-replenishment";
 
 const now = new Date("2026-11-25T12:00:00.000Z");
@@ -25,13 +25,11 @@ function item(overrides: Partial<InventoryItem> = {}): InventoryItem {
 
 function event(
   dayOffset: number,
-  overrides: Partial<InventoryEvent> = {},
-): InventoryEvent {
+  overrides: Partial<ConsumptionEvent> = {},
+): ConsumptionEvent {
   return {
     id: `event-${dayOffset}`,
-    itemName: "Dish soap",
-    actorName: "Roommate",
-    eventType: "consumed",
+    itemId: "item-1",
     delta: -1,
     unit: "bottles",
     createdAt: new Date(now.getTime() - dayOffset * 86400000).toISOString(),
@@ -54,16 +52,16 @@ test("forecast is explainable and derives days remaining only from matching reco
   assert.equal(result.lastConsumedAt, event(0).createdAt);
 });
 
-test("restocks, simulated purchases, adjustments, positive consumption deltas, and mismatched units are ignored", () => {
+test("positive deltas, events for other item IDs, and mismatched units are ignored", () => {
   const result = calculateReplenishmentForecasts([item()], [
     event(21),
-    event(14, { eventType: "purchased", delta: 12 }),
-    event(7, { eventType: "adjusted", delta: -3 }),
+    event(14, { itemId: "another-item" }),
+    event(7, { delta: -3 }),
     event(2, { delta: 1 }),
     event(0, { unit: "packages" }),
   ], now)[0];
   assert.equal(result.status, "insufficient");
-  if (result.status === "insufficient") assert.equal(result.eventCount, 1);
+  if (result.status === "insufficient") assert.equal(result.eventCount, 2);
 });
 
 test("forecast requires at least three events spanning fourteen days", () => {
@@ -83,17 +81,13 @@ test("zero stock is marked out now even without history and sorts before estimat
   assert.equal(results[0].estimatedDaysRemaining, 0);
 });
 
-test("missing, invalid, ambiguous, or incompatible data never yields an invented forecast", () => {
+test("missing, invalid, or incompatible data never yields an invented forecast", () => {
   const noHistory = calculateReplenishmentForecasts([item()], [], now)[0];
   const invalid = calculateReplenishmentForecasts([item({ quantity: Number.NaN })], [event(14), event(7), event(0)], now)[0];
   const noUnit = calculateReplenishmentForecasts([item({ unit: " " })], [event(14), event(7), event(0)], now)[0];
-  const ambiguous = calculateReplenishmentForecasts([
-    item({ id: "one" }), item({ id: "two" }),
-  ], [event(14), event(7), event(0)], now);
   assert.equal(noHistory.status, "insufficient");
   assert.equal(invalid.status, "invalid");
   assert.equal(noUnit.status, "invalid");
-  assert.ok(ambiguous.every((result) => result.status === "insufficient"));
 });
 
 test("future and older-than-window activity does not influence usage", () => {
@@ -105,11 +99,14 @@ test("future and older-than-window activity does not influence usage", () => {
   assert.equal(result.status, "insufficient");
 });
 
-test("equivalent singular and plural names/units match, but households remain isolated by input scope", () => {
-  const result = calculateReplenishmentForecasts(
-    [item({ name: "Dish soaps", unit: "bottle" })],
-    [event(14, { itemName: "Dish soap", unit: "bottles" }), event(7), event(0)],
+test("duplicate item names remain unambiguous because use is matched by item ID", () => {
+  const results = calculateReplenishmentForecasts(
+    [item({ id: "item-1", name: "Dish soap" }), item({ id: "item-2", name: "Dish soap" })],
+    [event(14), event(7), event(0)],
     now,
-  )[0];
-  assert.equal(result.status, "forecast");
+  );
+  const forecast = results.find((result) => result.item.id === "item-1");
+  const noHistory = results.find((result) => result.item.id === "item-2");
+  assert.equal(forecast?.status, "forecast");
+  assert.equal(noHistory?.status, "insufficient");
 });

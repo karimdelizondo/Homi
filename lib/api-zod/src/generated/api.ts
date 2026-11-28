@@ -492,6 +492,20 @@ export const ListActivityResponseItem = zod.object({
 export const ListActivityResponse = zod.array(ListActivityResponseItem)
 
 
+export const ListConsumptionEventsParams = zod.object({
+  "householdId": zod.coerce.string().uuid()
+})
+
+export const ListConsumptionEventsResponseItem = zod.object({
+  "id": zod.string(),
+  "itemId": zod.string().uuid(),
+  "delta": zod.number(),
+  "unit": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListConsumptionEventsResponse = zod.array(ListConsumptionEventsResponseItem)
+
+
 export const ListPurchasesParams = zod.object({
   "householdId": zod.coerce.string().uuid()
 })

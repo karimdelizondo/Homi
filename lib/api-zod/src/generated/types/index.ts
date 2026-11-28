@@ -46,6 +46,7 @@ export * from './appConfig';
 export * from './checkoutConfirmation';
 export * from './checkoutConfirmationStatus';
 export * from './checkoutSessionConfirmationInput';
+export * from './consumptionEvent';
 export * from './consumptionInput';
 export * from './demoHome';
 export * from './healthStatus';

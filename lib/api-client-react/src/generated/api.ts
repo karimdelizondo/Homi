@@ -39,6 +39,7 @@ import type {
   AppConfig,
   CheckoutConfirmation,
   CheckoutSessionConfirmationInput,
+  ConsumptionEvent,
   ConsumptionInput,
   DemoHome,
   HealthStatus,
@@ -1828,6 +1829,101 @@ export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListActivityQueryOptions(householdId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListConsumptionEventsUrl = (householdId: string,) => {
+
+
+
+
+  return `/api/households/${householdId}/consumption-events`
+}
+
+export const listConsumptionEvents = async (householdId: string, options?: Parameters<typeof customFetch>[1]): Promise<ConsumptionEvent[]> => {
+
+  return customFetch<ConsumptionEvent[]>(getListConsumptionEventsUrl(householdId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConsumptionEventsQueryKey = (householdId: string,) => {
+    return [
+    `/api/households/${householdId}/consumption-events`
+    ] as const;
+    }
+
+
+export const getListConsumptionEventsQueryOptions = <TData = Awaited<ReturnType<typeof listConsumptionEvents>>, TError = ErrorType<unknown>>(householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConsumptionEventsQueryKey(householdId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConsumptionEvents>>> = ({ signal }) => listConsumptionEvents(householdId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: householdId !== null && householdId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListConsumptionEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listConsumptionEvents>>>
+export type ListConsumptionEventsQueryError = ErrorType<unknown>
+
+
+export function useListConsumptionEvents<TData = Awaited<ReturnType<typeof listConsumptionEvents>>, TError = ErrorType<unknown>>(
+ householdId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConsumptionEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listConsumptionEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListConsumptionEvents<TData = Awaited<ReturnType<typeof listConsumptionEvents>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConsumptionEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listConsumptionEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListConsumptionEvents<TData = Awaited<ReturnType<typeof listConsumptionEvents>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListConsumptionEvents<TData = Awaited<ReturnType<typeof listConsumptionEvents>>, TError = ErrorType<unknown>>(
+ householdId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsumptionEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListConsumptionEventsQueryOptions(householdId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

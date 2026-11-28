@@ -286,6 +286,19 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/InventoryEvent" }
+  /households/{householdId}/consumption-events:
+    get:
+      operationId: listConsumptionEvents
+      parameters:
+        - { $ref: "#/components/parameters/HouseholdId" }
+      responses:
+        "200":
+          description: Consumption events from the prior 90 days, ordered oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ConsumptionEvent" }
   /households/{householdId}/purchases:
     get:
       operationId: listPurchases
@@ -831,6 +844,15 @@ components:
         delta: { type: number }
         unit: { type: string }
         createdAt: { type: string }
+    ConsumptionEvent:
+      type: object
+      required: [id, itemId, delta, unit, createdAt]
+      properties:
+        id: { type: string }
+        itemId: { type: string, format: uuid }
+        delta: { type: number }
+        unit: { type: string }
+        createdAt: { type: string, format: date-time }
     PurchaseAllocation:
       type: object
       required: [userId, displayName, amountCents]

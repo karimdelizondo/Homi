@@ -1,4 +1,4 @@
-import type { InventoryEvent, InventoryItem } from "@workspace/api-client-react";
+import type { ConsumptionEvent, InventoryItem } from "@workspace/api-client-react";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LOOKBACK_DAYS = 90;
@@ -43,12 +43,6 @@ export type ReplenishmentForecast =
       lastConsumedAt: null;
     };
 
-function normalizeName(value: string): string {
-  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
-    .split(/\s+/).map((word) => word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word).join(" ");
-}
-
 function normalizeUnit(value: string): string {
   const normalized = value.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "").trim();
   if (!normalized) return "";
@@ -57,16 +51,14 @@ function normalizeUnit(value: string): string {
     : normalized;
 }
 
-function isConsumption(event: InventoryEvent): boolean {
-  const type = event.eventType.trim().toLowerCase();
-  return (type === "consumed" || type === "consume")
-    && Number.isFinite(event.delta)
+function isConsumption(event: ConsumptionEvent): boolean {
+  return Number.isFinite(event.delta)
     && event.delta < 0;
 }
 
 export function calculateReplenishmentForecasts(
   inventory: InventoryItem[],
-  events: InventoryEvent[],
+  events: ConsumptionEvent[],
   now = new Date(),
 ): ReplenishmentForecast[] {
   const nowMs = now.getTime();
@@ -74,12 +66,6 @@ export function calculateReplenishmentForecasts(
     const timestamp = Date.parse(event.createdAt);
     return Number.isFinite(timestamp) && timestamp <= nowMs && timestamp >= nowMs - LOOKBACK_DAYS * DAY_MS;
   });
-  const itemNameCounts = new Map<string, number>();
-  for (const item of inventory) {
-    const name = normalizeName(item.name);
-    itemNameCounts.set(name, (itemNameCounts.get(name) ?? 0) + 1);
-  }
-
   return inventory.map((item): ReplenishmentForecast => {
     const quantity = Number(item.quantity);
     if (quantity === 0) {
@@ -94,16 +80,9 @@ export function calculateReplenishmentForecasts(
         dailyUse: null, eventCount: 0, observationDays: 0, lastConsumedAt: null,
       };
     }
-    const normalizedName = normalizeName(item.name);
-    if (!normalizedName || itemNameCounts.get(normalizedName) !== 1) {
-      return {
-        item, status: "insufficient", estimatedDaysRemaining: null,
-        dailyUse: null, eventCount: 0, observationDays: 0, lastConsumedAt: null,
-      };
-    }
     const matching = recentEvents
       .filter((event) => isConsumption(event)
-        && normalizeName(event.itemName) === normalizedName
+        && event.itemId === item.id
         && normalizeUnit(event.unit) === normalizeUnit(item.unit))
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     const firstAt = matching[0] ? Date.parse(matching[0].createdAt) : NaN;

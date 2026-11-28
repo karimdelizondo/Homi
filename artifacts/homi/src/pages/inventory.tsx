@@ -5,8 +5,8 @@ import {
   useListInventory,
   getListInventoryQueryKey,
   getGetPurchasingAgentOverviewQueryKey,
-  useListActivity,
-  getListActivityQueryKey,
+  useListConsumptionEvents,
+  getListConsumptionEventsQueryKey,
   useListMembers,
   getListMembersQueryKey,
   useCreateItem,
@@ -51,7 +51,7 @@ export default function Inventory() {
   const hid = current?.id ?? '';
   const invalidate = useInvalidateHousehold(hid);
   const inv = useListInventory(hid, { query: { enabled: !!hid, queryKey: getListInventoryQueryKey(hid), refetchInterval: 20000, refetchOnWindowFocus: true } });
-  const activity = useListActivity(hid, { query: { enabled: !!hid, queryKey: getListActivityQueryKey(hid), refetchOnWindowFocus: true } });
+  const consumption = useListConsumptionEvents(hid, { query: { enabled: !!hid, queryKey: getListConsumptionEventsQueryKey(hid), refetchOnWindowFocus: true } });
   const members = useListMembers(hid, { query: { enabled: !!hid, queryKey: getListMembersQueryKey(hid), refetchOnWindowFocus: true } });
   const [filter, setFilter] = useState<Filter>('All');
   const [q, setQ] = useState('');
@@ -155,11 +155,11 @@ export default function Inventory() {
         : (
           <>
             {inv.data?.length ? (
-              activity.isLoading
+              consumption.isLoading
                 ? <div className="mb-6 h-36 animate-pulse rounded-3xl bg-card" role="status" aria-label="Loading usage history" />
-                : activity.error
+                : consumption.error
                   ? <p className="mb-6 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">Usage forecasts are unavailable right now. Shelf counts and restock targets are unchanged.</p>
-                  : <div className="mb-6"><UpcomingNeeds inventory={inv.data} events={activity.data ?? []} /></div>
+                  : <div className="mb-6"><UpcomingNeeds inventory={inv.data} events={consumption.data ?? []} /></div>
             ) : null}
             <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
               <div className="flex gap-1.5 overflow-x-auto pb-1">

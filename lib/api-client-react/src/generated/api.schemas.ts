@@ -433,6 +433,14 @@ export interface InventoryEvent {
   createdAt: string;
 }
 
+export interface ConsumptionEvent {
+  id: string;
+  itemId: string;
+  delta: number;
+  unit: string;
+  createdAt: string;
+}
+
 export interface PurchaseAllocation {
   userId: string;
   displayName: string;
