@@ -18,9 +18,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ProductOfferControlsPanel } from "@/components/product-offer-controls-panel";
 import { useToast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/util";
+import {
+  getOfferPricePrefill,
+  parseCadCents,
+  type OfferPriceSource,
+} from "@/lib/purchase-offer-price";
 import {
   DEFAULT_PRODUCT_OFFER_FILTERS,
   filterAndSortProductOffers,
@@ -67,14 +73,6 @@ function exclusionReasonLabel(
     case "result_limit": return "Result exceeded Homi’s processing limit";
     default: return "Listing did not pass the delivery checks";
   }
-}
-
-function parseCadCents(value: string): number | null {
-  const normalized = value.trim().replace(/[$\s]/g, "").replace(/,/g, "");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, fraction = ""] = normalized.split(".");
-  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
 
 function defaultUnitsPerPackage(itemName: string): number {
@@ -215,6 +213,8 @@ export function ProductOffersDialog({
   const [postalCode, setPostalCode] = useState("");
   const [proposalOffer, setProposalOffer] = useState<ProductOffer | null>(null);
   const [estimatedPackageCad, setEstimatedPackageCad] = useState("");
+  const [priceSource, setPriceSource] = useState<OfferPriceSource>("manual");
+  const [unconfirmedPriceAccepted, setUnconfirmedPriceAccepted] = useState(false);
   const [packageCount, setPackageCount] = useState("1");
   const [unitsPerPackage, setUnitsPerPackage] = useState("1");
   const [proposalKey, setProposalKey] = useState(() => crypto.randomUUID());
@@ -265,6 +265,7 @@ export function ProductOffersDialog({
     listedCadCents !== null && parsedPackagePrice === listedCadCents
       ? "listing_price"
       : "household_estimate";
+  const needsUnconfirmedPriceAcceptance = priceSource === "unconfirmed_listing";
 
   useEffect(() => {
     if (!proposalOffer) return;
@@ -280,10 +281,10 @@ export function ProductOffersDialog({
 
   const startProposal = (offer: ProductOffer) => {
     setProposalOffer(offer);
-    const cents = offer.currencyConfirmed && offer.currencyCode === "CAD"
-      ? parseCadCents(offer.listedPrice ?? "")
-      : null;
-    setEstimatedPackageCad(cents === null ? "" : (cents / 100).toFixed(2));
+    const prefill = getOfferPricePrefill(offer);
+    setEstimatedPackageCad(prefill.value);
+    setPriceSource(prefill.source);
+    setUnconfirmedPriceAccepted(false);
     setPackageCount("1");
     setUnitsPerPackage(String(defaultUnitsPerPackage(item.name)));
     setProposalKey(crypto.randomUUID());
@@ -293,6 +294,7 @@ export function ProductOffersDialog({
     if (
       !proposalOffer?.productUrl
       || parsedPackagePrice === null
+      || (needsUnconfirmedPriceAcceptance && !unconfirmedPriceAccepted)
       || estimatedTotalCents === null
       || !validUnitsPerPackage
       || inventoryUnitsAdded === null
@@ -643,11 +645,34 @@ export function ProductOffersDialog({
                 value={estimatedPackageCad}
                 onChange={(event) => {
                   setEstimatedPackageCad(event.target.value);
+                  setPriceSource("manual");
+                  setUnconfirmedPriceAccepted(false);
                   setProposalKey(crypto.randomUUID());
                 }}
                 aria-invalid={estimatedPackageCad !== "" && parsedPackagePrice === null}
               />
             </label>
+            {needsUnconfirmedPriceAcceptance && (
+              <div role="group" className="mt-3 flex max-w-xl items-start gap-2 rounded-xl border border-border bg-card/70 p-3 text-sm">
+                <Checkbox
+                  data-testid="checkbox-confirm-unconfirmed-price"
+                  className="mt-0.5"
+                  checked={unconfirmedPriceAccepted}
+                  onCheckedChange={(checked) => setUnconfirmedPriceAccepted(checked === true)}
+                  aria-labelledby="text-unconfirmed-price-confirmation"
+                  aria-describedby="text-unconfirmed-price-disclaimer"
+                />
+                <div>
+                  <p id="text-unconfirmed-price-confirmation" className="font-medium">
+                    Use the listed amount as a household CAD estimate.
+                  </p>
+                  <p id="text-unconfirmed-price-disclaimer" className="mt-1 text-xs text-muted-foreground">
+                    Listing currency: {proposalOffer?.currencyCode ?? "unconfirmed"}. No conversion is applied;
+                    confirm the current CAD price with the retailer.
+                  </p>
+                </div>
+              </div>
+            )}
             <p className="mt-2 text-sm">
               Estimated total: <strong>{estimatedTotalCents === null ? "—" : formatCadCents(estimatedTotalCents)}</strong>
             </p>
@@ -655,9 +680,15 @@ export function ProductOffersDialog({
               Simulated inventory increase: <strong>{inventoryUnitsAdded === null ? "—" : `+${inventoryUnitsAdded} ${item.unit}`}</strong>
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
-              {estimateBasis === "listing_price"
+              {priceSource === "unconfirmed_listing"
+                ? "The numeric amount is prefilled from the provider listing, but its currency is not confirmed as CAD. Confirm the retailer’s current price before using it."
+                : estimateBasis === "listing_price"
                 ? "Price per package is prefilled from a provider listing marked CAD; final price, tax, delivery, and stock remain unverified."
-                : "Enter a household-estimated price per package in CAD; the provider price is not treated as a CAD quote."}
+                : priceSource === "confirmed_cad_listing"
+                  ? "The provider-listed CAD amount is prefilled as a household estimate; the price, tax, delivery, and stock are not verified."
+                  : proposalOffer.listedPrice
+                    ? "Enter a household-estimated price per package in CAD; the provider price is not treated as a CAD quote."
+                    : "No single readable amount was supplied. Enter a household-estimated price per package in CAD."}
               {" "}The total scales with package count. Inventory changes only when an admin records the simulated purchase; Stripe Test Mode payments alone never change stock.
             </p>
             {estimatedPackageCad !== "" && parsedPackagePrice === null && (
@@ -681,6 +712,7 @@ export function ProductOffersDialog({
               disabled={
                 createProposal.isPending
                 || parsedPackagePrice === null
+                || (needsUnconfirmedPriceAcceptance && !unconfirmedPriceAccepted)
                 || !validPackageCount
                 || !validUnitsPerPackage
                 || estimatedTotalCents === null

@@ -337,7 +337,7 @@ export default function Purchases() {
                           <p className="mt-1 text-xs text-muted-foreground">
                             {proposal.estimateBasis === 'listing_price'
                               ? `Based on provider listing${proposal.currencyCode ? ` (${proposal.currencyCode})` : ''}; local price, tax and availability unverified.`
-                              : 'Household-entered CAD estimate; not a retailer quote.'}
+                              : 'Household CAD estimate; not a verified retailer quote.'}
                           </p>
                         </div>
                         <div className="rounded-2xl bg-secondary/60 p-3">
