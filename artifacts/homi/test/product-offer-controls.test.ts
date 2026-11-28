@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { ProductOffer } from "@workspace/api-client-react";
 import {
   DEFAULT_PRODUCT_OFFER_FILTERS,
-  comparableUnitPrice,
   filterAndSortProductOffers,
   hasActiveOfferFilters,
-  hasComparableUnitPrices,
-  hasCustomerRatings,
   listedPriceAmount,
   resetProductOfferFilters,
   shouldExpandExcludedResults,
   updateRetailerFilter,
   type ProductOfferFilters,
 } from "../src/lib/product-offer-controls";
+
+const controlsPanel = readFileSync(
+  new URL("../src/components/product-offer-controls-panel.tsx", import.meta.url),
+  "utf8",
+);
 
 function offer(overrides: Partial<ProductOffer> = {}): ProductOffer {
   return {
@@ -124,49 +127,10 @@ test("default order remains untouched, and reset restores the relevance presenta
   assert.equal(hasActiveOfferFilters(DEFAULT_PRODUCT_OFFER_FILTERS), false);
 });
 
-test("missing rating and unverified unit data never become comparable values", () => {
-  const unknown = offer({
-    listedPrice: null,
-    currencyCode: null,
-    currencyConfirmed: false,
-    packageQuantity: null,
-    packageUnit: null,
-    calculatedUnitPrice: null,
-  });
-  assert.equal(comparableUnitPrice(unknown), null);
-  assert.equal(hasComparableUnitPrices([unknown]), false);
-  assert.equal(hasCustomerRatings([unknown]), false);
-});
-
-test("unit-price sort requires confirmed comparable CAD package data", () => {
-  const verified = offer({
-    id: "verified",
-    currencyCode: "CAD",
-    currencyConfirmed: true,
-    localPriceStatus: "local_price_verified",
-    eligibleForLocalPriceRanking: true,
-    packageQuantity: 2,
-    packageUnit: "litres",
-    calculatedUnitPrice: "$2.50",
-  });
-  const unverified = offer({
-    id: "unverified",
-    currencyCode: "CAD",
-    currencyConfirmed: true,
-    localPriceStatus: "provider_listing_only",
-    eligibleForLocalPriceRanking: false,
-    packageQuantity: 1,
-    packageUnit: "litre",
-    calculatedUnitPrice: "$1.00",
-  });
-  assert.equal(comparableUnitPrice(verified), 2.5);
-  assert.equal(comparableUnitPrice(unverified), null);
-  assert.equal(hasComparableUnitPrices([verified, unverified]), true);
-  assert.deepEqual(
-    filterAndSortProductOffers([unverified, verified], [], filters({ sort: "unit-price" }))
-      .offers.map((entry) => entry.id),
-    ["verified", "unverified"],
-  );
+test("unavailable unit-price and customer-rating sort choices are omitted", () => {
+  assert.doesNotMatch(controlsPanel, /value="unit-price"/);
+  assert.doesNotMatch(controlsPanel, /value="rating-desc"/);
+  assert.doesNotMatch(controlsPanel, /status-unit-price-unavailable|status-rating-unavailable/);
 });
 
 test("retailer toggles and excluded-results expansion remain predictable", () => {

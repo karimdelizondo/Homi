@@ -16,8 +16,6 @@ export function ProductOfferControlsPanel({
   onReset,
   matchingCount,
   totalCount,
-  unitPriceAvailable,
-  ratingAvailable,
 }: {
   offers: ProductOffer[];
   excludedOffers: ProductOffer[];
@@ -26,8 +24,6 @@ export function ProductOfferControlsPanel({
   onReset: () => void;
   matchingCount: number;
   totalCount: number;
-  unitPriceAvailable: boolean;
-  ratingAvailable: boolean;
 }) {
   const retailers = useMemo(
     () => [...new Set([...offers, ...excludedOffers]
@@ -80,12 +76,6 @@ export function ProductOfferControlsPanel({
             <option value="relevance">Relevance (default)</option>
             <option value="price-asc">Listed price: low to high</option>
             <option value="price-desc">Listed price: high to low</option>
-            <option value="unit-price" disabled={!unitPriceAvailable}>
-              Best unit price{unitPriceAvailable ? "" : " (not verified)"}
-            </option>
-            <option value="rating-desc" disabled={!ratingAvailable}>
-              Customer rating: high to low (unavailable)
-            </option>
           </select>
         </label>
 
@@ -189,16 +179,6 @@ export function ProductOfferControlsPanel({
         </p>
       </div>
 
-      {!unitPriceAvailable && (
-        <p className="text-xs text-muted-foreground" data-testid="status-unit-price-unavailable">
-          Best unit price is unavailable: these results do not provide verified comparable CAD prices and package quantities.
-        </p>
-      )}
-      {!ratingAvailable && (
-        <p className="text-xs text-muted-foreground" data-testid="status-rating-unavailable">
-          Customer-rating sorting and filtering are unavailable because provider results contain no genuine rating data.
-        </p>
-      )}
       {(filters.delivery === "calgary" || filters.delivery === "canadian") && (
         <p className="text-xs text-muted-foreground" data-testid="status-provider-delivery-filter">
           This filter reflects the wording in provider listings and Homi’s classification. It does not confirm retailer stock, service coverage, or delivery at checkout.

@@ -3,8 +3,7 @@ import type { ProductOffer } from "@workspace/api-client-react";
 export type OfferSort =
   | "relevance"
   | "price-asc"
-  | "price-desc"
-  | "unit-price";
+  | "price-desc";
 
 export type OfferDeliveryFilter =
   | "all"
@@ -55,32 +54,6 @@ function inputPriceAmount(value: string): number | null {
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
-/**
- * A unit-price comparison is enabled only when Homi has an explicitly
- * comparable CAD amount and the provider marked its local price as verified.
- */
-export function comparableUnitPrice(offer: ProductOffer): number | null {
-  if (
-    !offer.currencyConfirmed
-    || offer.currencyCode !== "CAD"
-    || offer.localPriceStatus !== "local_price_verified"
-    || !offer.eligibleForLocalPriceRanking
-    || offer.packageQuantity === null
-    || offer.packageQuantity <= 0
-    || !offer.packageUnit
-  ) return null;
-  return listedPriceAmount(offer.calculatedUnitPrice);
-}
-
-export function hasComparableUnitPrices(offers: ProductOffer[]): boolean {
-  return offers.some((offer) => comparableUnitPrice(offer) !== null);
-}
-
-/** The current ProductOffer API has no genuine customer-rating field. */
-export function hasCustomerRatings(_offers: ProductOffer[]): boolean {
-  return false;
-}
-
 export function updateRetailerFilter(
   selected: string[],
   retailer: string,
@@ -121,12 +94,8 @@ function compareOffers(
   sort: ProductOfferFilters["sort"],
 ): number {
   if (sort === "relevance") return 0;
-  const firstValue = sort === "unit-price"
-    ? comparableUnitPrice(first)
-    : listedPriceAmount(first.listedPrice);
-  const secondValue = sort === "unit-price"
-    ? comparableUnitPrice(second)
-    : listedPriceAmount(second.listedPrice);
+  const firstValue = listedPriceAmount(first.listedPrice);
+  const secondValue = listedPriceAmount(second.listedPrice);
 
   // Offers without a usable amount remain visible, after priced offers.
   if (firstValue === null) return secondValue === null ? 0 : 1;

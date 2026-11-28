@@ -25,8 +25,6 @@ import {
   DEFAULT_PRODUCT_OFFER_FILTERS,
   filterAndSortProductOffers,
   hasActiveOfferFilters,
-  hasComparableUnitPrices,
-  hasCustomerRatings,
   resetProductOfferFilters,
   shouldExpandExcludedResults,
   type ProductOfferFilters,
@@ -243,8 +241,6 @@ export function ProductOffersDialog({
   );
   const totalFetchedListings = offers.length + excludedOffers.length;
   const matchingListingsCount = filteredListings.offers.length + filteredListings.excludedOffers.length;
-  const unitPriceAvailable = hasComparableUnitPrices([...offers, ...excludedOffers]);
-  const ratingAvailable = hasCustomerRatings([...offers, ...excludedOffers]);
   const keepDefaultTierGrouping = !hasActiveOfferFilters(filters);
   const excludedResultsOpen = excludedExpanded
     || shouldExpandExcludedResults(filters, filteredListings.excludedOffers.length);
@@ -488,8 +484,6 @@ export function ProductOffersDialog({
               }}
               matchingCount={matchingListingsCount}
               totalCount={totalFetchedListings}
-              unitPriceAvailable={unitPriceAvailable}
-              ratingAvailable={ratingAvailable}
             />
 
             {totalFetchedListings > 0 && matchingListingsCount === 0 ? (
